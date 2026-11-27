@@ -135,6 +135,24 @@ export function canViewNewsArticle(
 }
 
 /**
+ * Per-row gate for the author's blog surface `/{username}/{slug}`.
+ * Same ladder as canViewNewsArticle, except `blog-only` is readable by everyone
+ * here: blog-only means "kept off the main news surface, shown on the blog".
+ * The author and platform admins always see their own post.
+ */
+export function canViewBlogArticle(
+  article: NewsViewRow,
+  ctx: NewsVisibilityContext,
+): boolean {
+  const userRole = resolveSessionUserRole(ctx.userRole)
+  if (isPlatformAdmin(userRole)) return true
+  if (ctx.userId && article.authorId && ctx.userId === article.authorId) return true
+  const visibility = (article.visibility ?? 'public') as NewsVisibility
+  if (visibility === 'blog-only') return true
+  return canViewNewsArticle(article, ctx)
+}
+
+/**
  * Filters a news article array in-memory, using full access logic per article.
  *
  * @param articles - Array of NewsViewRow (or subclass)

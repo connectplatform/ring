@@ -84,10 +84,25 @@ async function getOpportunityData(
         throw new OpportunityNotFoundError(id)
       }
       const serialized = mapDbRowToSerializedOpportunity(id, result.data)
+      const { canViewOpportunity } = await import('@/features/opportunities/lib/opportunity-visibility-filter')
+      const { UserRolesArray } = await import('@/features/auth/user-role')
+      // Same gate as signed-in viewers: status (no draft/archived), visibility, confidentiality.
       if (
-        serialized.isConfidential ||
-        (serialized.visibility && serialized.visibility !== 'public')
+        !canViewOpportunity(
+          {
+            visibility: serialized.visibility,
+            isConfidential: serialized.isConfidential,
+            createdBy: serialized.createdBy,
+            organizationId: serialized.organizationId,
+            status: serialized.status,
+          },
+          { userRole: UserRolesArray.visitor },
+        )
       ) {
+        // Draft/archived rows read as not found for guests (no existence leak).
+        if (serialized.visibility === 'public' && !serialized.isConfidential) {
+          throw new OpportunityNotFoundError(id)
+        }
         throw new OpportunityAccessDeniedError('Authentication required')
       }
       const [attached] = await attachOpportunityFeedFields([serialized], {})

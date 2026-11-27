@@ -35,6 +35,7 @@ export type AdminPageContext =
   | 'crm-tasks'
   | 'crm-task-escrows'
   | 'crm-orders'
+  | 'crm-settings'
   | 'processes'
   | 'subscriptions'
   | 'web3'
@@ -403,6 +404,7 @@ export function resolveRailSection(pageContext: AdminPageContext): AdminRailSect
     case 'crm-tasks':
     case 'crm-task-escrows':
     case 'crm-orders':
+    case 'crm-settings':
       return 'email'
     case 'dao':
       return 'dao'

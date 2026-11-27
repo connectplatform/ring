@@ -88,11 +88,30 @@ describe('buildAdminSupermenuModel', () => {
   it('gives members Content & Blog without Dashboard', () => {
     const model = build('member')
     expect(model.dashboardItem).toBeNull()
-    expect(model.groups.map((g) => g.id)).toEqual(['content'])
+    // Commerce holds the member AI CRM (membership feature next to the store).
+    expect(model.groups.map((g) => g.id)).toEqual(['content', 'commerce'])
     expect(leafLabelsInGroup(model.groups, 'content')).toEqual(
       expect.arrayContaining(['My News', 'Create Article']),
     )
     expect(model.groups.some((g) => g.id === 'community')).toBe(false)
+  })
+
+  it('gives members an AI CRM subsection next to the store', () => {
+    const model = build('member', { hasVendor: true })
+    const ids = leafIds(model.groups)
+    expect(ids).toEqual(
+      expect.arrayContaining(['vendor-dashboard', 'ai-crm-inbox', 'ai-crm-drafts', 'ai-crm-settings']),
+    )
+    const commerce = model.groups.find((g) => g.id === 'commerce')!
+    const headings = commerce.entries.filter((e) => e.kind === 'heading').map((e) => e.id)
+    expect(headings).toEqual(['vendor-heading', 'ai-crm-heading'])
+    const settings = commerce.entries.find((e) => e.kind === 'link' && e.id === 'ai-crm-settings')
+    expect(settings && settings.kind === 'link' ? settings.href : '').toBe('/admin/crm/settings')
+  })
+
+  it('does not duplicate the AI CRM subsection for platform admins', () => {
+    const model = build('admin')
+    expect(leafIds(model.groups).some((id) => id.startsWith('ai-crm-'))).toBe(false)
   })
 
   it('adds vendor subsection for vendor-members', () => {

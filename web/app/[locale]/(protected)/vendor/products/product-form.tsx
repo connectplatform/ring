@@ -34,7 +34,8 @@ import { createVendorProduct, updateVendorProduct, deleteVendorProduct } from '@
 import { createAdminStoreProduct, updateAdminStoreProduct, deleteAdminStoreProduct } from '@/app/_actions/admin-store-erp'
 import type { AdminVendorOption } from '@/app/_actions/admin-store-erp'
 import VendorEntitySelect from '@/components/admin/vendor-entity-select'
-import { STORE_PRODUCT_CATEGORIES } from '@/lib/zod/store-product'
+import { useStoreCategories } from '@/hooks/use-store-categories'
+import { storeCategoryLabel } from '@/features/store/lib/store-categories'
 import { ProductCategoryDroplist } from '@/components/store/product-category-droplist'
 import { resolveVendorEntityId } from '@/features/store/lib/product-document'
 import { ROUTES } from '@/constants/routes'
@@ -72,7 +73,6 @@ interface ProductFormProps {
   inheritedReferralPercent?: number
 }
 
-const PRODUCT_CATEGORIES = [...STORE_PRODUCT_CATEGORIES]
 const HAS_NICHE_PRODUCT_FIELDS = getProductFieldsPreset() !== 'platform'
 
 export default function ProductForm({
@@ -89,6 +89,8 @@ export default function ProductForm({
   const tAdminPage = useTranslations('modules.admin.storeHub.productsPage')
   const tAdminForm = useTranslations('modules.admin.storeHub.productsPage.form')
   const tCat = useTranslations('vendor.onboarding.categories')
+  const storeCategories = useStoreCategories()
+  const PRODUCT_CATEGORIES = storeCategories.map((category) => category.slug)
   const router = useRouter()
   const { currency, convertPrice, formatPrice: formatCurrencyPrice } = useStorePaymentMethods()
   const currencySymbol = getCurrencySymbol(currency as StorePaymentMethods)
@@ -198,7 +200,13 @@ export default function ProductForm({
     })
   }, [])
 
-  const categoryLabel = (slug: string) => (tCat.has(slug) ? tCat(slug) : slug)
+  const categoryLabel = (slug: string) =>
+    storeCategoryLabel(
+      storeCategories.find((category) => category.slug === slug),
+      locale,
+      (key) => (tCat.has(key) ? tCat(key) : key),
+      slug,
+    )
 
   const handleDelete = () => {
     if (!existingProduct?.id) return
@@ -612,9 +620,7 @@ export default function ProductForm({
                 if (next.fields.name) setNameInput(next.fields.name)
                 if (
                   next.fields.category &&
-                  PRODUCT_CATEGORIES.includes(
-                    next.fields.category as (typeof PRODUCT_CATEGORIES)[number],
-                  )
+                  PRODUCT_CATEGORIES.includes(next.fields.category)
                 ) {
                   setSelectedCategory(next.fields.category)
                 }

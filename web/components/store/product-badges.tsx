@@ -11,7 +11,26 @@ import {
   Leaf, Sprout, CloudOff, Shield, Link as LinkIcon, Award, Heart, Tractor,
   Zap, Droplet, Sun, BadgeCheck, Star
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { getClientNativeTokenSymbol } from '@/lib/ring-config-client'
 import { cn } from '@/lib/utils'
+
+/** ring-config tokens.nativeToken.symbol (or tokenSymbol), via getNativeTokenSymbol. */
+function useNativeTokenBadgeCopy() {
+  const t = useTranslations('modules.store.productBadges')
+  const symbol = getClientNativeTokenSymbol()
+  return {
+    symbol,
+    rewardsTitle: t('tokenRewards', { symbol }),
+    bonus: (percent: number) => t('tokenBonus', { percent, symbol }),
+    short: (percent: number) => t('tokenShort', { percent, symbol }),
+    amountBonus: (amount: number) => t('tokenAmountBonus', { amount, symbol }),
+    hint: (percent: number, reason?: string) =>
+      reason
+        ? t('tokenRewardsHintReason', { percent, symbol, reason })
+        : t('tokenRewardsHint', { percent, symbol }),
+  }
+}
 
 interface BadgeProps {
   className?: string
@@ -48,6 +67,7 @@ export function OrganicBadge({ className, showTooltip = true }: BadgeProps) {
  * Regenerative Agriculture Badge
  */
 export function RegenerativeBadge({ className, showTooltip = true }: BadgeProps) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 flex items-center gap-1', className)}>
       <Sprout className="w-3 h-3" />
@@ -64,7 +84,7 @@ export function RegenerativeBadge({ className, showTooltip = true }: BadgeProps)
         <TooltipContent>
           <p className="font-semibold">Regenerative Agriculture</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">Practices that restore soil health and biodiversity</p>
-          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">+10% DAAR Bonus</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">{token.bonus(10)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -75,6 +95,7 @@ export function RegenerativeBadge({ className, showTooltip = true }: BadgeProps)
  * Carbon Negative Badge
  */
 export function CarbonNegativeBadge({ className, showTooltip = true }: BadgeProps) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 flex items-center gap-1', className)}>
       <CloudOff className="w-3 h-3" />
@@ -91,7 +112,7 @@ export function CarbonNegativeBadge({ className, showTooltip = true }: BadgeProp
         <TooltipContent>
           <p className="font-semibold">Carbon Negative Production</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">Removes more CO2 than it produces</p>
-          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">+15% DAAR Bonus</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">{token.bonus(15)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -102,6 +123,7 @@ export function CarbonNegativeBadge({ className, showTooltip = true }: BadgeProp
  * FSMA 204 Compliance Badge
  */
 export function FSMAComplianceBadge({ traceabilityScore, className, showTooltip = true }: BadgeProps & { traceabilityScore?: number }) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400 flex items-center gap-1', className)}>
       <Shield className="w-3 h-3" />
@@ -125,7 +147,7 @@ export function FSMAComplianceBadge({ traceabilityScore, className, showTooltip 
               Traceability Score: {traceabilityScore}%
             </p>
           )}
-          <p className="text-xs text-blue-600 dark:text-blue-400 font-medium">+75 DAARION Bonus</p>
+          <p className="text-xs text-blue-600 dark:text-blue-400 font-medium">{token.amountBonus(75)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -136,6 +158,7 @@ export function FSMAComplianceBadge({ traceabilityScore, className, showTooltip 
  * Blockchain Traceability Badge
  */
 export function BlockchainBadge({ className, showTooltip = true }: BadgeProps) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400 flex items-center gap-1', className)}>
       <LinkIcon className="w-3 h-3" />
@@ -152,7 +175,7 @@ export function BlockchainBadge({ className, showTooltip = true }: BadgeProps) {
         <TooltipContent>
           <p className="font-semibold">Blockchain Verified</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">Full supply chain recorded on blockchain</p>
-          <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">+100 DAARION Bonus</p>
+          <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">{token.amountBonus(100)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -163,6 +186,7 @@ export function BlockchainBadge({ className, showTooltip = true }: BadgeProps) {
  * Fair Trade Badge
  */
 export function FairTradeBadge({ className, showTooltip = true }: BadgeProps) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400 flex items-center gap-1', className)}>
       <Heart className="w-3 h-3" />
@@ -179,7 +203,7 @@ export function FairTradeBadge({ className, showTooltip = true }: BadgeProps) {
         <TooltipContent>
           <p className="font-semibold">Fair Trade Certified</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">Ethical labor practices and fair prices</p>
-          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">+5% DAAR Bonus</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">{token.bonus(5)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -190,6 +214,7 @@ export function FairTradeBadge({ className, showTooltip = true }: BadgeProps) {
  * Local (<100km) Badge
  */
 export function LocalBadge({ distance, className, showTooltip = true }: BadgeProps & { distance?: number }) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400 flex items-center gap-1', className)}>
       <Tractor className="w-3 h-3" />
@@ -210,7 +235,7 @@ export function LocalBadge({ distance, className, showTooltip = true }: BadgePro
           {distance && (
             <p className="text-xs text-gray-600 dark:text-gray-400">{distance.toFixed(1)} km from you</p>
           )}
-          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">+3% DAAR Bonus</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">{token.bonus(3)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -221,6 +246,7 @@ export function LocalBadge({ distance, className, showTooltip = true }: BadgePro
  * Renewable Energy Badge
  */
 export function RenewableEnergyBadge({ className, showTooltip = true }: BadgeProps) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-400 flex items-center gap-1', className)}>
       <Sun className="w-3 h-3" />
@@ -237,7 +263,7 @@ export function RenewableEnergyBadge({ className, showTooltip = true }: BadgePro
         <TooltipContent>
           <p className="font-semibold">Renewable Energy Powered</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">Produced using 100% renewable energy</p>
-          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">+4% DAAR Bonus</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">{token.bonus(4)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -300,6 +326,7 @@ export function NonGMOBadge({ className, showTooltip = true }: BadgeProps) {
  * Animal Welfare Badge
  */
 export function AnimalWelfareBadge({ className, showTooltip = true }: BadgeProps) {
+  const token = useNativeTokenBadgeCopy()
   const badge = (
     <Badge className={cn('bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-400 flex items-center gap-1', className)}>
       <Heart className="w-3 h-3" />
@@ -316,7 +343,7 @@ export function AnimalWelfareBadge({ className, showTooltip = true }: BadgeProps
         <TooltipContent>
           <p className="font-semibold">Animal Welfare Certified</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">Humane treatment and living conditions</p>
-          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">+3% DAAR Bonus</p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">{token.bonus(3)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -350,26 +377,31 @@ export function PremiumQualityBadge({ grade, className, showTooltip = true }: Ba
 }
 
 /**
- * DAAR Rewards Indicator
+ * Native-token rewards indicator (symbol from ring-config tokens.nativeToken).
  */
-export function DaarRewardsBadge({ bonus, reason, className }: { bonus: number; reason?: string; className?: string }) {
+export function NativeTokenRewardsBadge({ bonus, reason, className }: { bonus: number; reason?: string; className?: string }) {
+  const token = useNativeTokenBadgeCopy()
+  if (!token.symbol) return null
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Badge className={cn('bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 flex items-center gap-1', className)}>
             <Zap className="w-3 h-3 fill-emerald-600" />
-            <span className="font-bold">+{bonus}% DAAR</span>
+            <span className="font-bold">{token.short(bonus)}</span>
           </Badge>
         </TooltipTrigger>
         <TooltipContent>
-          <p className="font-semibold">DAAR Token Rewards</p>
+          <p className="font-semibold">{token.rewardsTitle}</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            Earn {bonus}% bonus DAAR tokens{reason && `: ${reason}`}
+            {token.hint(bonus, reason)}
           </p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
   )
 }
+
+/** @deprecated Use NativeTokenRewardsBadge. Kept so existing imports keep working. */
+export const DaarRewardsBadge = NativeTokenRewardsBadge
 

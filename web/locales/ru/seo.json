@@ -518,5 +518,15 @@
   "fileCabinet": {
     "title": "Файловый шкаф",
     "description": "Ваш личный файловый менеджер Ring."
+  },
+  "support": {
+    "title": "Поддержать Ring Platform",
+    "description": "Поддержите свободную open-source платформу Ring донатом PayPal на support@ring-platform.org — или хостингом вашего проекта на Ringdom.",
+    "keywords": [
+      "Ring Platform",
+      "support",
+      "donate",
+      "open source"
+    ]
   }
 }

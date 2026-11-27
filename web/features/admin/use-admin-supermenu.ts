@@ -93,8 +93,14 @@ export function useAdminSupermenu(
       nftTemplates: labelOfAdminNav(labels, 'web3Nft', 'NFT Templates'),
       nftMint: labelOfAdminNav(labels, 'web3NftMint', 'NFT Mint'),
       web3Settings: labelOfAdminNav(labels, 'web3Settings', 'Web3 Settings'),
+      aiCrmHeading: tAdmin('aiCrm.heading' as never),
+      aiCrmInbox: tAdmin('aiCrm.inbox' as never),
+      aiCrmDrafts: tAdmin('aiCrm.drafts' as never),
+      aiCrmTasks: tAdmin('aiCrm.tasks' as never),
+      aiCrmContacts: tAdmin('aiCrm.contacts' as never),
+      aiCrmSettings: tAdmin('aiCrm.settings' as never),
     }),
-    [labels, tNav, tNews],
+    [labels, tAdmin, tNav, tNews],
   )
 
   const model = useMemo(

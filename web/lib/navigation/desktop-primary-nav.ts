@@ -96,6 +96,8 @@ export function resolvePackAsideNav(
   if (getPresetPack() !== 'evolvement') return []
   const desktop = getPrimaryNavManifest().desktop
   const skipIds = new Set(desktop.map((item) => item.id))
+  // Orders belongs under Store on the signed-in desktop rail, not the overflow list.
+  if (skipIds.has('store')) skipIds.add('orders')
   const skipHrefs = new Set(desktop.map((item) => item.href(locale)))
   return getResolvedPlatformMenuItems(locale)
     .filter((item) => !skipIds.has(item.id) && !skipHrefs.has(item.href))

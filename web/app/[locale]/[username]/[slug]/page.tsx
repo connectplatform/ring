@@ -18,6 +18,8 @@ import { NewsMarkdownView } from '@/features/news/lib/news-markdown-view'
 import { CurtainPageProvider } from '@/features/curtain/components/curtain-page-context'
 import { setRequestLocale } from 'next-intl/server'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
+import { auth } from '@/auth'
+import { canViewBlogArticle } from '@/features/news/lib/news-visibility-filter'
 
 type Params = { locale: string; username: string; slug: string }
 
@@ -36,7 +38,19 @@ async function getBlogPost(username: string, slug: string, locale: string) {
     pagination: { limit: 1 },
   })
   if (!result.success || result.data.length === 0) return null
-  return mapNewsDocument(result.data[0])
+  const article = mapNewsDocument(result.data[0])
+  // Enforce the article's visibility (subscriber/member/confidential) for this viewer.
+  // Hidden rows behave exactly like missing ones (404, no title in metadata).
+  const session = await auth()
+  if (
+    !canViewBlogArticle(article, {
+      userId: session?.user?.id,
+      userRole: session?.user?.role ?? null,
+    })
+  ) {
+    return null
+  }
+  return article
 }
 
 export async function generateMetadata({

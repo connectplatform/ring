@@ -1,0 +1,28 @@
+{
+  "title": "Підтримати Ring Platform",
+  "subtitle": "Допоможіть вільній open-source платформі Ring розвиватися",
+  "body": "Ring Platform — безкоштовна та відкрита. Кожен реліз — оновлення React 19, AI-мітчинг, real-time оркестрація, інструменти для white-label клонів — створює невелика віддана команда. Якщо Ring Platform допоміг вам запустити проєкт, підтримайте його майбутнє.",
+  "donateTitle": "Підтримка через PayPal",
+  "donateBody": "Впевнений внесок іде безпосередньо команді розробки, оплачує хостинг спільноти, документацію та наступні функції публічного roadmap.",
+  "donateEmail": "support@ring-platform.org",
+  "donateCta": "Задонатити через PayPal",
+  "donateHint": "PayPal → {email}. Кожна сума має значення.",
+  "otherWaysTitle": "Інші способи підтримати",
+  "ways": {
+    "hosting": {
+      "title": "Хостинг вашого проєкту на Ringdom",
+      "description": "Керований хостинг Ring Platform — найпрямiший спосіб фінансувати розробку й отримати production-інфраструктуру."
+    },
+    "selfhost": {
+      "title": "Self-host Ring Platform",
+      "description": "Безкоштовно назавжди. Поставте зірку репозиторію, повідомляйте про баги, надсилайте pull requests."
+    },
+    "community": {
+      "title": "Приєднуйтесь до спільноти",
+      "description": "Відповідайте на запитання, діліться своїм клоном, допомагайте новим поселенцям знайти шлях."
+    }
+  },
+  "gratitude": "Дякуємо за підтримку open source. Ваш внесок тримає Ring вільним, незалежним і таким, що рухається вперед.",
+  "metaTitle": "Підтримати Ring Platform",
+  "metaDescription": "Підтримайте вільну open-source платформу Ring донатом PayPal на support@ring-platform.org — або хостингом вашого проєкту на Ringdom."
+}

@@ -55,23 +55,58 @@ export function buildOpportunityVisibilityFilters(
   return filters
 }
 
+/**
+ * Lifecycle statuses only the owner (and platform admins) may read.
+ * A missing status normalizes to `draft` (see lifecycle-status.ts), so it is hidden too.
+ */
+export const OWNER_ONLY_OPPORTUNITY_STATUSES = ['draft', 'archived'] as const
+
+export function isOwnerOnlyOpportunityStatus(status: unknown): boolean {
+  if (typeof status !== 'string' || status.trim() === '') return true
+  return (OWNER_ONLY_OPPORTUNITY_STATUSES as readonly string[]).includes(status.trim())
+}
+
+/**
+ * DB filter that keeps owner-only statuses out of shared lists (applied in SQL,
+ * before LIMIT, so pages are never short). Null when the role is unrestricted.
+ * NOT (status = ANY(...)) also drops rows with no status, matching the
+ * `missing = draft` rule.
+ */
+export function buildOpportunityStatusFilters(role: string | null | undefined): DbFilter[] {
+  const parsed = parseUserRolesArray(role) ?? resolveSessionUserRole(role) ?? UserRolesArray.visitor
+  if (isPlatformAdmin(parsed as UserRolesArray)) return []
+  return [{ field: 'status', operator: 'not-in', value: [...OWNER_ONLY_OPPORTUNITY_STATUSES] }]
+}
+
 export interface OpportunityViewRow {
   visibility?: OpportunityVisibility | string
   isConfidential?: boolean
   createdBy?: string
   anonymousPoster?: boolean
   organizationId?: string | null
+  /** Lifecycle status. Draft/archived (or missing) rows are owner/admin only. */
+  status?: string | null
 }
 
 /**
- * Row-level access after fetch (by-id, slug detail).
- * Auth is required upstream; this gates visibility + confidentiality.
+ * Row-level access after fetch (by-id, slug detail, guest detail, petition sign).
+ * Gates lifecycle status, visibility and confidentiality. Guests pass
+ * `userRole: visitor` with no userId.
  */
 export function canViewOpportunity(
   opportunity: OpportunityViewRow,
   ctx: OpportunityVisibilityContext,
 ): boolean {
-  const userRole = assertKnownUserRole(ctx.userRole)
+  const userRole =
+    ctx.userRole === UserRolesArray.visitor ? UserRolesArray.visitor : assertKnownUserRole(ctx.userRole)
+  const isOwner = Boolean(ctx.userId && opportunity.createdBy && ctx.userId === opportunity.createdBy)
+
+  if (isOwner || isPlatformAdmin(userRole)) {
+    // Owners and platform admins keep full access to their drafts/archived rows,
+    // still subject to the confidentiality gate below for non-admin owners.
+  } else if (isOwnerOnlyOpportunityStatus(opportunity.status)) {
+    return false
+  }
 
   if (opportunity.isConfidential && !hasConfidentialAccess(userRole)) {
     return false

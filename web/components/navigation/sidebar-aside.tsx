@@ -4,18 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, forwardRef } from 're
 import { Link, usePathname, toAppHref } from '@/i18n/routing'
 import { useWindowSearchString } from '@/hooks/use-window-search-string'
 import { useLocale, useTranslations } from 'next-intl'
-import {
-  Wallet,
-  Heart,
-  Copy,
-  Check,
-  Coins,
-  Globe,
-  Zap,
-  Rocket,
-  Calculator,
-  Map,
-} from 'lucide-react'
+import { Wallet, Copy, Check } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import {
   hasConfidentialAccess,
@@ -23,11 +12,10 @@ import {
   resolveSessionUserRole,
 } from '@/features/auth/user-role'
 import { cn } from '@/lib/utils'
-import { ROUTES } from '@/constants/routes'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
 import { getClientNativeTokenSymbol } from '@/lib/ring-config-client'
-import { hideEmpireAsideGroups } from '@/lib/navigation/empire-aside'
+import { hideEmpireAsideGroups, resolveEmpireAsideGroups } from '@/lib/navigation/empire-aside'
 import type { Locale } from '@/i18n/shared'
 import {
   resolveDesktopPrimaryNav,
@@ -75,7 +63,7 @@ export const SidebarAside = forwardRef<HTMLDivElement, SidebarAsideProps>(
     const userRole = resolveSessionUserRole(session?.user?.role)
     const showAdminToggle = hasMemberPrivileges(session?.user?.role)
     const hideEmpireExtras = hideEmpireAsideGroups()
-    const hideConcepts = hasConfidentialAccess(userRole) || hideEmpireExtras
+    const confidential = hasConfidentialAccess(userRole)
 
     useEffect(() => {
       setMounted(true)
@@ -99,6 +87,10 @@ export const SidebarAside = forwardRef<HTMLDivElement, SidebarAsideProps>(
 
     const primaryItems = resolveDesktopPrimaryNav(locale, tNav, pathname, search)
     const packAsideItems = resolvePackAsideNav(locale, tNav, pathname)
+    const asideGroups = useMemo(
+      () => resolveEmpireAsideGroups({ locale, tNav, pathname, nativeSymbol, confidential }),
+      [confidential, locale, nativeSymbol, pathname, tNav],
+    )
 
     const navigationItems: NavigationItem[] = useMemo(() => {
       const items: NavigationItem[] = primaryItems.map((item) => ({
@@ -109,7 +101,7 @@ export const SidebarAside = forwardRef<HTMLDivElement, SidebarAsideProps>(
       }))
 
       if (hideEmpireExtras && packAsideItems.length > 0) {
-        items.push({ divider: 'divider-systems', href: '#', label: '', icon: null })
+        items.push({ divider: 'divider-systems', href: '#', label: tNav('sidebar.systems'), icon: null })
         for (const item of packAsideItems) {
           const Icon = getPrimaryNavIcon(item.icon)
           items.push({
@@ -121,69 +113,21 @@ export const SidebarAside = forwardRef<HTMLDivElement, SidebarAsideProps>(
         }
       }
 
-      if (!hideConcepts) {
-        items.push(
-          { divider: 'divider-concepts', href: '#', label: '', icon: null },
-          {
-            href: ROUTES.TOKEN_ECONOMY(locale),
-            label: `${nativeSymbol} ${tNav('sidebar.economics')}`,
-            icon: <Coins className={ICON} strokeWidth={1.5} />,
-          },
-          {
-            href: ROUTES.ABOUT_PUBLISHER(locale),
-            label: tNav('sidebar.appPublisher'),
-            icon: <Heart className={ICON} strokeWidth={1.5} />,
-          },
-          {
-            href: ROUTES.GLOBAL_IMPACT(locale),
-            label: tNav('sidebar.globalImpact'),
-            icon: <Globe className={ICON} strokeWidth={1.5} />,
-          },
-          {
-            href: ROUTES.AI_WEB3(locale),
-            label: tNav('sidebar.aiMeetsWeb3'),
-            icon: <Zap className={ICON} strokeWidth={1.5} />,
-          },
-        )
-      }
-
-      if (!hideEmpireExtras) {
-        items.push(
-          { divider: 'divider-docs', href: '#', label: '', icon: null },
-          {
-            href: ROUTES.DOCS_GETTING_STARTED(locale),
-            label: tNav('sidebar.quickStart'),
-            icon: <Rocket className={ICON} strokeWidth={1.5} />,
-          },
-          {
-            href: ROUTES.CALCULATOR(locale),
-            label: tNav('sidebar.calculatorCta'),
-            icon: <Calculator className={ICON} strokeWidth={1.5} />,
-          },
-          {
-            href: ROUTES.ROADMAP(locale),
-            label: tNav('sidebar.roadmap'),
-            icon: <Map className={ICON} strokeWidth={1.5} />,
-          },
-        )
+      // Concepts / Get Started / clone extra groups (lib/navigation/empire-aside.ts).
+      for (const group of asideGroups) {
+        items.push({ divider: `divider-${group.id}`, href: '#', label: group.label, icon: null })
+        for (const entry of group.items) {
+          const Icon = getPrimaryNavIcon(entry.icon)
+          items.push({
+            href: entry.href,
+            label: entry.label,
+            icon: <Icon className={ICON} strokeWidth={1.5} />,
+          })
+        }
       }
 
       return items
-    }, [
-      hideConcepts,
-      hideEmpireExtras,
-      locale,
-      nativeSymbol,
-      packAsideItems,
-      primaryItems,
-      tNav,
-    ])
-
-    const dividerLabels: Record<string, string> = {
-      'divider-concepts': tNav('sidebar.concepts', { default: 'Platform Concepts' }),
-      'divider-docs': tNav('sidebar.getStarted'),
-      'divider-systems': tNav('sidebar.systems'),
-    }
+    }, [asideGroups, hideEmpireExtras, packAsideItems, primaryItems, tNav])
 
     const walletAddress = session?.user?.wallets?.[0]?.address
 
@@ -239,7 +183,7 @@ export const SidebarAside = forwardRef<HTMLDivElement, SidebarAsideProps>(
                         className="h-px w-[calc(100%-32px)] mx-4 bg-border shadow-2xs shadow-white/80"
                       />
                       <h2 className="text-[var(--color-contrast-low)] text-[12px] mb-1.5 mt-2 pl-4">
-                        {dividerLabels[item.divider] ?? ''}
+                        {item.label}
                       </h2>
                     </div>
                   )

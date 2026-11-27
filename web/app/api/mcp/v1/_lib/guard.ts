@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { verifyServiceToken } from '@/lib/auth/service-token'
+import { verifyMcpToken } from '@/lib/auth/service-token'
 import { runWithMcpActor, type McpActor } from '@/lib/auth/mcp-actor-context'
 import { mcpError } from '@/app/api/mcp/v1/_lib/respond'
 
@@ -12,26 +12,43 @@ export type McpRouteHandler = (
   context?: RouteContext
 ) => Promise<Response>
 
-// HOC: Protects API routes by requiring a valid service token and injecting the actor into context.
-// TODO: Consider using Next.js middleware (Next16, /middleware.ts) for centralized authentication logic.
-export function withMcpGuard(handler: McpRouteHandler) {
+export interface McpGuardOptions {
+  /**
+   * Scopes a member-issued (scoped) key must hold to call this route.
+   * Omit it and scoped keys get 403: default deny. Only email CRM routes opt in.
+   */
+  allowScoped?: string[]
+}
+
+/** Default-deny decision for scoped actors (exported for tests). */
+export function scopedActorDenial(actor: McpActor, options?: McpGuardOptions): string | null {
+  if (!actor.scope) return null
+  const required = options?.allowScoped
+  if (!required || required.length === 0) {
+    return 'This key is limited to email CRM routes'
+  }
+  const missing = required.filter((scope) => !actor.scope!.scopes.includes(scope))
+  if (missing.length > 0) return `This key lacks scope: ${missing.join(', ')}`
+  return null
+}
+
+// HOC: requires a valid ring-mcp key and binds the actor for the request.
+export function withMcpGuard(handler: McpRouteHandler, options?: McpGuardOptions) {
   return async (request: NextRequest, context?: RouteContext) => {
-    // Verify the request's service token for authentication
-    const verified = verifyServiceToken(request)
+    const verified = await verifyMcpToken(request)
     if (verified.ok === false) {
-      // If token verification fails, respond with error and 401 Unauthorized
-      return mcpError(verified.error, 401)
+      return mcpError(verified.error, verified.status)
     }
 
+    const denial = scopedActorDenial(verified.actor, options)
+    if (denial) return mcpError(denial, 403)
+
     try {
-      // Run handler with verified actor injected into context for authorization
-      // TODO: Explore use of React19/Next16 server actions to streamline async actor context propagation.
       return await runWithMcpActor(
         verified.actor,
         () => handler(request, verified.actor, context)
       )
     } catch (error) {
-      // Catch and respond with any unhandled exceptions, masking underlying error details
       const message = error instanceof Error ? error.message : String(error)
       return mcpError(message, 500)
     }

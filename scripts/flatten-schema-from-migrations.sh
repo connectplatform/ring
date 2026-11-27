@@ -47,13 +47,17 @@ if [[ -f "$BACKUP" ]]; then
   psql_flat -v ON_ERROR_STOP=0 -f "$BACKUP" >/tmp/flatten-schema.log 2>&1 || true
 fi
 
-echo "==> Apply migrations (skip legacy 001_email_crm_schema.sql)"
+echo "==> Apply migrations (skip legacy 001_email_crm_schema.sql and *.down.sql)"
 OK=0
 FAIL=0
 while IFS= read -r -d '' f; do
   base="$(basename "$f")"
   if [[ "$base" == "001_email_crm_schema.sql" ]]; then
     echo "  SKIP $base"
+    continue
+  fi
+  # Rollback files are not part of the forward chain (sort puts X.down.sql before X.sql).
+  if [[ "$base" == *.down.sql ]]; then
     continue
   fi
   if psql_flat -v ON_ERROR_STOP=1 -f "$f" >/tmp/flatten-mig-one.log 2>&1; then

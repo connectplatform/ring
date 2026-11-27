@@ -530,6 +530,7 @@ export default function BottomNavigation() {
     const docsOnBar = hasDocsSlot && !(isMemberPlus && hasAdminSupermenu)
     return getResolvedPlatformMenuItems(locale, {
       excludeIds: docsOnBar ? ['docs'] : [],
+      signedIn: isLoggedIn,
     }).map((item) => ({
       id: item.id,
       title: resolveNavLabel(t, item.labelKeys),
@@ -540,7 +541,7 @@ export default function BottomNavigation() {
       href: item.href,
       isActive: sidebarPathIsActive(pathname, item.href, locale),
     }))
-  }, [hasAdminSupermenu, isMemberPlus, locale, pathname, t])
+  }, [hasAdminSupermenu, isLoggedIn, isMemberPlus, locale, pathname, t])
 
   const closeMenus = useCallback(() => {
     setShowOpportunitySelector(false)

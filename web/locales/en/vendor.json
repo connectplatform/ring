@@ -127,7 +127,8 @@
     "boostSalesTips": {
       "photos": "Add high-quality product photos for 3x more views",
       "inventory": "Update inventory daily for better search ranking",
-      "quality": "Highlight verified listings and clear docs for better discovery"
+      "quality": "Highlight verified listings and clear docs for better discovery",
+      "regenerative": "Highlight sustainability for {symbol} bonuses"
     },
     "resourcesTitle": "Vendor Resources",
     "resourcesDescription": "Learn how to maximize your store's potential",
@@ -310,7 +311,7 @@
       "stock": "Stock Quantity",
       "stockHint": "Available units",
       "stockPlaceholder": "50",
-      "daarPrice": "DAAR Token Price (Optional)",
+      "daarPrice": "{symbol} Token Price (Optional)",
       "daarPriceHint": "Auto-calculated from UAH price if left empty",
       "description": "Short Description",
       "descriptionHint": "Brief product description (max 5000 characters)",
@@ -508,8 +509,8 @@
         "description": "Sales automatically processed, commissions calculated, payouts scheduled"
       },
       "ringRewards": {
-        "title": "RING Token Rewards",
-        "description": "Earn community rewards and RING tokens for quality listings and verified sales"
+        "title": "{symbol} Token Rewards",
+        "description": "Earn community rewards and {symbol} tokens for quality listings and verified sales"
       },
       "trustTier": {
         "title": "Trust Tier System",
@@ -541,6 +542,12 @@
       "vendors": "50+ Vendors",
       "activation": "Instant Activation",
       "security": "Secure Platform"
+    },
+    "membershipGate": {
+      "title": "Membership required to open a store",
+      "body": "Opening a vendor store is a Ring membership feature. Activate your membership to set up your store, sell products and use the AI CRM.",
+      "cta": "Activate membership",
+      "error": "An active Ring membership is required to open a vendor store."
     }
   }
 }

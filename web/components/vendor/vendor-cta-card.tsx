@@ -26,6 +26,7 @@ import { Store, Sparkles, TrendingUp, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/constants/routes'
 import { cn } from '@/lib/utils'
+import { getClientNativeTokenSymbol } from '@/lib/ring-config-client'
 import type { Locale } from '@/i18n/shared'
 
 interface VendorCTACardProps {
@@ -36,6 +37,7 @@ export default function VendorCTACard({ className }: VendorCTACardProps) {
   const { data: session } = useSession()
   const locale = useLocale() as Locale
   const t = useTranslations('modules.store')
+  const nativeSymbol = getClientNativeTokenSymbol()
   const [mounted, setMounted] = useState(false)
   const [isVendor, setIsVendor] = useState(false)
   const [checking, setChecking] = useState(true)
@@ -181,7 +183,7 @@ export default function VendorCTACard({ className }: VendorCTACardProps) {
             <div className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
               <Zap className="w-3 h-3 text-emerald-600" />
             </div>
-            <span>{t('filters.vendorBenefitRewards')}</span>
+            <span>{t('filters.vendorBenefitRewards', { symbol: nativeSymbol })}</span>
           </motion.li>
         </ul>
 

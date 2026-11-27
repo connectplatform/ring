@@ -23,6 +23,11 @@ export interface EmailDraft {
   sentAt: Date | null
   sentMessageId: string | null
   createdAt: Date
+  /** Member owner. Null = platform-owned. */
+  ownerUserId?: string | null
+  channelId?: string | null
+  /** Audit: user who sent it (owner or platform admin). Null for auto-send. */
+  sentBy?: string | null
 }
 
 export interface DraftCreateInput {
@@ -34,6 +39,8 @@ export interface DraftCreateInput {
   modelUsed: string
   modelReasoning?: string
   toolsUsed?: ToolUsageRecord[]
+  ownerUserId?: string | null
+  channelId?: string | null
 }
 
 export interface DraftUpdateInput {
@@ -41,6 +48,8 @@ export interface DraftUpdateInput {
   draftHtml?: string
   status?: DraftStatus
   editNotes?: string
+  reviewedBy?: string | null
+  reviewedAt?: Date | null
 }
 
 export interface DraftApprovalResult {
@@ -60,13 +69,19 @@ export interface AutoSendConfig {
   excludeHighPriority: boolean
 }
 
+export interface DraftScopeFilter {
+  ownerUserId?: string
+  channelIds?: string[]
+}
+
 export interface DraftRepository {
   findById(id: string): Promise<EmailDraft | null>
   findByMessageId(messageId: string): Promise<EmailDraft | null>
   findByThreadId(threadId: string): Promise<EmailDraft[]>
-  findPending(limit?: number): Promise<EmailDraft[]>
+  findPending(limit?: number, filter?: DraftScopeFilter): Promise<EmailDraft[]>
   create(input: DraftCreateInput): Promise<EmailDraft>
   update(id: string, input: DraftUpdateInput): Promise<EmailDraft>
-  markSent(id: string, sentMessageId: string): Promise<EmailDraft>
-  countTodayAutoSends(): Promise<number>
+  markSent(id: string, sentMessageId: string, sentBy?: string | null): Promise<EmailDraft>
+  /** Per owner when ownerUserId is given (member daily cap), else platform-wide. */
+  countTodayAutoSends(ownerUserId?: string | null): Promise<number>
 }

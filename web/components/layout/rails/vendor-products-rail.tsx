@@ -10,6 +10,8 @@ import { useRouter } from 'next/navigation'
 import { Plus, TrendingUp, Leaf, BookOpen, Settings } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { useTranslations } from 'next-intl'
+import { getClientNativeTokenSymbol } from '@/lib/ring-config-client'
 
 export interface VendorProductsRailProps {
   locale: string
@@ -18,6 +20,8 @@ export interface VendorProductsRailProps {
 
 export function VendorProductsRail({ locale, onNavigate }: VendorProductsRailProps) {
   const router = useRouter()
+  const t = useTranslations('vendor.dashboard')
+  const nativeSymbol = getClientNativeTokenSymbol()
 
   const navigate = (href: string) => {
     router.push(href)
@@ -54,7 +58,7 @@ export function VendorProductsRail({ locale, onNavigate }: VendorProductsRailPro
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div className="flex items-start gap-2"><span className="text-emerald-500">📸</span><p>High-quality photos increase sales by 3x</p></div>
-          <div className="flex items-start gap-2"><span className="text-emerald-500">🌱</span><p>Highlight sustainability for DAAR bonuses</p></div>
+          <div className="flex items-start gap-2"><span className="text-emerald-500">🌱</span><p>{t('boostSalesTips.regenerative', { symbol: nativeSymbol })}</p></div>
           <div className="flex items-start gap-2"><span className="text-emerald-500">💰</span><p>Competitive pricing attracts more buyers</p></div>
         </CardContent>
       </Card>

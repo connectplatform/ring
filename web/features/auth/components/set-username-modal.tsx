@@ -53,7 +53,14 @@ export default function SetUsernameModal({
     }
   }, [open, currentUsername, currentPublicProfile])
 
-  const siteUrl = typeof window !== 'undefined' ? window.location.origin : ''
+  // SSR-safe origin: `window.location` is absent during SSR, so a bare
+  // `typeof window` branch would render a relative preview on the server and an
+  // absolute one on the client → hydration mismatch. Gate on `mounted`.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+  const siteUrl = mounted ? window.location.origin : ''
   /** Public profile URL without locale prepend (global SSOT in this widget). */
   const publicPagePreview = username
     ? `${siteUrl.replace(/^https?:\/\//, '')}/${username}`

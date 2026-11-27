@@ -9,6 +9,8 @@ import type {
   TaskSearchParams,
   EmailTask,
 } from '@/features/email-crm/types/task'
+import type { DatabaseFilter } from '@/lib/database/interfaces/IDatabaseService'
+import { scopeDbFilters } from '@/features/email-crm/lib/crm-scope'
 import { parseIsoDate, queryDocs, readDoc, upsertDoc, deleteDoc } from '@/features/email-crm/lib/jsonb-collection'
 
 const COLLECTION = 'email_tasks'
@@ -32,6 +34,8 @@ function hydrateTask(id: string, raw: Record<string, unknown>): EmailTask {
     completionNotes: raw.completionNotes != null ? String(raw.completionNotes) : null,
     createdAt: parseIsoDate(raw.createdAt) ?? new Date(),
     updatedAt: parseIsoDate(raw.updatedAt) ?? new Date(),
+    ownerUserId: raw.ownerUserId != null ? String(raw.ownerUserId) : null,
+    channelId: raw.channelId != null ? String(raw.channelId) : null,
   }
 }
 
@@ -53,6 +57,8 @@ function toStored(task: Partial<EmailTask>): Record<string, unknown> {
     completionNotes: task.completionNotes,
     createdAt: task.createdAt?.toISOString(),
     updatedAt: task.updatedAt?.toISOString(),
+    ownerUserId: task.ownerUserId ?? null,
+    channelId: task.channelId ?? null,
   }
 }
 
@@ -92,6 +98,8 @@ export class JsonbTaskRepository implements TaskRepository {
       completionNotes: null,
       createdAt: now,
       updatedAt: now,
+      ownerUserId: input.ownerUserId ?? null,
+      channelId: input.channelId ?? null,
     }
     await upsertDoc(COLLECTION, id, toStored(task))
     return task
@@ -122,7 +130,15 @@ export class JsonbTaskRepository implements TaskRepository {
   }
 
   async search(params: TaskSearchParams): Promise<EmailTask[]> {
-    const filters = []
+    const filters: DatabaseFilter[] = [...scopeDbFilters(params)]
+    if (params.status) {
+      const statuses = Array.isArray(params.status) ? params.status : [params.status]
+      filters.push(
+        statuses.length === 1
+          ? { field: 'status', operator: '=', value: statuses[0] }
+          : { field: 'status', operator: 'in', value: statuses },
+      )
+    }
     if (params.threadId) {
       filters.push({ field: 'threadId', operator: '=', value: params.threadId })
     }
@@ -137,6 +153,7 @@ export class JsonbTaskRepository implements TaskRepository {
       collection: COLLECTION,
       filters,
       orderBy: [{ field: 'createdAt', direction: 'desc' }],
+      // Owner, channel and status filter in SQL; JS below only refines.
       limit: 500,
     })).map((row) => hydrateTask(row.id, row))
 

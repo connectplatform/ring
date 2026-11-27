@@ -25,6 +25,7 @@ export type LocaleFileId =
   | 'about'
   | 'about-publisher'
   | 'calculator'
+  | 'support'
   | 'roadmap'
   | 'terms'
   | 'filters'
@@ -100,6 +101,7 @@ const PUBLIC_CONTENT: LocaleFileId[] = [
   'comments',
   'about-publisher',
   'calculator',
+  'support',
   'roadmap',
   'global-impact',
   'tokenomics',
@@ -157,6 +159,7 @@ const ALL_FILES: LocaleFileId[] = [
   'about',
   'about-publisher',
   'calculator',
+  'support',
   'roadmap',
   'terms',
   'filters',

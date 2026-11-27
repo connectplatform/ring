@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, connection } from 'next/server'
-import { requireEmailAdmin } from '@/features/email-crm/lib/admin-auth'
+import { requireCrmScope } from '@/features/email-crm/lib/admin-auth'
+import { crmAuthErrorResponse, crmNotFound, loadThreadInScope } from '@/features/email-crm/lib/crm-route-helpers'
 import { EmailThreadService } from '@/features/email-crm/services/email-thread-service'
 import {
   isUnsubscribeUrlAllowlisted,
@@ -13,12 +14,11 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   await connection()
-  const authResult = await requireEmailAdmin()
-  if ('error' in authResult) {
-    return NextResponse.json({ error: authResult.error }, { status: authResult.status })
-  }
+  const authResult = await requireCrmScope()
+  if ('error' in authResult) return crmAuthErrorResponse(authResult)
 
   const { id } = await params
+  if (!(await loadThreadInScope(id, authResult.scope))) return crmNotFound('Thread not found')
   const thread = await EmailThreadService.getThread(id)
   if (!thread?.unsubscribeUrl) {
     return NextResponse.json(

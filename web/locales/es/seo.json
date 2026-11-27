@@ -518,5 +518,15 @@
   "fileCabinet": {
     "title": "Archivador",
     "description": "Tu gestor de archivos personal de Ring."
+  },
+  "support": {
+    "title": "Apoya Ring Platform",
+    "description": "Apoya la plataforma libre Ring con una donación PayPal a support@ring-platform.org — o aloja tu proyecto en Ringdom.",
+    "keywords": [
+      "Ring Platform",
+      "support",
+      "donate",
+      "open source"
+    ]
   }
 }

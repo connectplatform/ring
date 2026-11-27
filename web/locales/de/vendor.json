@@ -91,7 +91,8 @@
     "boostSalesTips": {
       "photos": "Hochwertige Produktfotos hinzufügen für 3× mehr Aufrufe",
       "inventory": "Inventar täglich aktualisieren für besseres Ranking",
-      "quality": "Verifizierte Listings und klare Docs hervorheben für bessere Entdeckung"
+      "quality": "Verifizierte Listings und klare Docs hervorheben für bessere Entdeckung",
+      "regenerative": "Nachhaltigkeit hervorheben für {symbol}-Boni"
     },
     "resourcesTitle": "Vendor-Ressourcen",
     "resourcesDescription": "Erfahren Sie, wie Sie das Potenzial Ihres Stores maximieren",
@@ -274,7 +275,7 @@
       "stock": "Verfügbare Kapazität / Stückzahl",
       "stockHint": "Verfügbare Einheiten oder Slots",
       "stockPlaceholder": "50",
-      "daarPrice": "DAAR-Token-Preis (optional)",
+      "daarPrice": "{symbol}-Token-Preis (optional)",
       "daarPriceHint": "Wird aus UAH abgeleitet, wenn leer",
       "description": "Kurzbeschreibung",
       "descriptionHint": "Kurztext (max. 5000 Zeichen)",
@@ -472,8 +473,8 @@
         "description": "Bestellungen, Provisionen und Auszahlungen entlang der Marketplace-Pipeline."
       },
       "ringRewards": {
-        "title": "RING-Token-Rewards",
-        "description": "Community-Rewards und RING-Token für Qualitätslistings und verifizierte Verkäufe verdienen"
+        "title": "{symbol}-Token-Rewards",
+        "description": "Community-Rewards und {symbol}-Token für Qualitätslistings und verifizierte Verkäufe verdienen"
       },
       "trustTier": {
         "title": "Vertrauen & Verifizierung",
@@ -505,6 +506,12 @@
       "vendors": "50+ Vendors",
       "activation": "Schnelle Aktivierung",
       "security": "Sichere Plattform"
+    },
+    "membershipGate": {
+      "title": "Mitgliedschaft erforderlich, um einen Shop zu eröffnen",
+      "body": "Einen Verkäufer-Shop zu eröffnen ist eine Funktion der Ring-Mitgliedschaft. Aktiviere deine Mitgliedschaft, um deinen Shop einzurichten, Produkte zu verkaufen und das AI CRM zu nutzen.",
+      "cta": "Mitgliedschaft aktivieren",
+      "error": "Für einen Verkäufer-Shop ist eine aktive Ring-Mitgliedschaft erforderlich."
     }
   }
 }

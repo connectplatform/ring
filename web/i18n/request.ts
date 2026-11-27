@@ -3,6 +3,7 @@ import { getRequestConfig } from 'next-intl/server'
 import { buildMessages } from '@/lib/i18n'
 import { resolveMessageScope } from '@/lib/i18n/message-scopes'
 import { routing } from './routing-config'
+import { withStoreCategoryLabels } from '@/features/store/services/store-category-messages'
 
 export default getRequestConfig(async ({ requestLocale }) => {
   const locale = (await requestLocale) ?? routing.defaultLocale
@@ -27,6 +28,6 @@ export default getRequestConfig(async ({ requestLocale }) => {
 
   return {
     locale: finalLocale,
-    messages: await buildMessages(finalLocale, scope),
+    messages: await withStoreCategoryLabels(await buildMessages(finalLocale, scope), finalLocale),
   }
 })

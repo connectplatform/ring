@@ -11,6 +11,7 @@ import {
   ListTodo,
   MessageCircle,
   Gamepad2,
+  Package,
   ShoppingCart,
   User,
   Wallet,
@@ -192,6 +193,12 @@ export function SidebarIdentityPanel({ variant = 'split', className }: SidebarId
         href: ROUTES.CART(locale),
         rail: <ShoppingCart className="size-[18px]" strokeWidth={1.5} />,
         aside: <AsideLabel title={tStore('cart.title')} count={cartCount} />,
+      },
+      orders: {
+        key: 'orders',
+        href: ROUTES.STORE_ORDERS(locale),
+        rail: <Package className="size-[18px]" strokeWidth={1.5} />,
+        aside: <AsideLabel title={tNav('myOrders')} />,
       },
       favorites: {
         key: 'favorites',

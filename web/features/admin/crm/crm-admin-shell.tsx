@@ -4,6 +4,8 @@ import React from 'react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { usePathname } from 'next/navigation'
+import { useSession } from 'next-auth/react'
+import { isPlatformAdmin } from '@/features/auth/user-role'
 import AdminWrapper from '@/components/wrappers/admin-wrapper'
 import { buildModulesAdminLabels } from '@/features/admin/admin-labels'
 import type { AdminPageContext } from '@/features/admin/admin-nav-config'
@@ -20,16 +22,24 @@ export type CrmPageContext = Extract<
   | 'crm-analytics'
   | 'crm-tasks'
   | 'crm-task-escrows'
+  | 'crm-settings'
 >
 
-const CRM_TABS: Array<{ id: CrmPageContext; href: (locale: Locale) => string; labelKey: string }> = [
-  { id: 'crm-orders', href: ROUTES.ADMIN_CRM_ORDERS, labelKey: 'crmOrders' },
+const CRM_TABS: Array<{
+  id: CrmPageContext
+  href: (locale: Locale) => string
+  labelKey: string
+  /** Platform-only tabs are hidden from members (their routes stay admin-only). */
+  adminOnly?: boolean
+}> = [
+  { id: 'crm-orders', href: ROUTES.ADMIN_CRM_ORDERS, labelKey: 'crmOrders', adminOnly: true },
   { id: 'crm-inbox', href: ROUTES.ADMIN_CRM_INBOX, labelKey: 'emailInbox' },
   { id: 'crm-drafts', href: ROUTES.ADMIN_CRM_DRAFTS, labelKey: 'emailDrafts' },
   { id: 'crm-contacts', href: ROUTES.ADMIN_CRM_CONTACTS, labelKey: 'emailContacts' },
   { id: 'crm-tasks', href: ROUTES.ADMIN_CRM_TASKS, labelKey: 'emailTasks' },
-  { id: 'crm-task-escrows', href: ROUTES.ADMIN_CRM_TASK_ESCROWS, labelKey: 'crmTaskEscrows' },
-  { id: 'crm-analytics', href: ROUTES.ADMIN_CRM_ANALYTICS, labelKey: 'emailAnalytics' },
+  { id: 'crm-task-escrows', href: ROUTES.ADMIN_CRM_TASK_ESCROWS, labelKey: 'crmTaskEscrows', adminOnly: true },
+  { id: 'crm-analytics', href: ROUTES.ADMIN_CRM_ANALYTICS, labelKey: 'emailAnalytics', adminOnly: true },
+  { id: 'crm-settings', href: ROUTES.ADMIN_CRM_SETTINGS, labelKey: 'aiCrm.settings' },
 ]
 
 /**
@@ -46,6 +56,9 @@ export function CrmAdminShell({
   const pathname = usePathname() || ''
   const tAdmin = useTranslations('modules.admin')
   const labels = buildModulesAdminLabels((key, ...args) => tAdmin(key as never, ...(args as never[])))
+  const { data: session } = useSession()
+  const isAdmin = isPlatformAdmin(session?.user?.role)
+  const tabs = CRM_TABS.filter((tab) => isAdmin || !tab.adminOnly)
 
   return (
     <AdminWrapper
@@ -59,7 +72,7 @@ export function CrmAdminShell({
           aria-label="CRM sections"
           className="flex gap-1 overflow-x-auto border-b pb-2"
         >
-          {CRM_TABS.map((tab) => {
+          {tabs.map((tab) => {
             const href = tab.href(locale)
             const pathSuffix = tab.id.replace(/^crm-/, '')
             const active =

@@ -46,7 +46,8 @@ export default async function StorePage({ params }: { params: Promise<{ locale: 
   // Validate locale against supported locales; fallback to default locale if invalid
   const validLocale = routing.locales.includes(locale as Locale) ? locale : routing.defaultLocale
 
-  // TODO: Consider using the "useLocale" or segmentConfig features for locale extraction and validation in React 19/Next 16.
+  // Set the request locale for SSR and client hydration
+  setRequestLocale(validLocale)
 
   // One client reference. StoreWrapper and StorePageClient are children of
   // StoreScreen, which the locale shell already evaluates.

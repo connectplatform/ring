@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator'
 import { ROUTES } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
 import { Sparkles, TrendingUp, BarChart3, BookOpen, CheckCircle, Bot, Coins, Gift } from 'lucide-react'
+import { getClientNativeTokenSymbol } from '@/lib/ring-config-client'
 
 export interface VendorStartRailProps {
   locale: string
@@ -35,6 +36,8 @@ export function VendorStartRail({ locale, progressPercent = 75, onNavigate }: Ve
   const router = useRouter()
   const t = useTranslations('vendor')
   const resolvedLocale = locale as Locale
+  const nativeSymbol = getClientNativeTokenSymbol()
+  const tokenValues = { symbol: nativeSymbol }
 
   const navigate = (href: string) => {
     router.push(href)
@@ -83,8 +86,8 @@ export function VendorStartRail({ locale, progressPercent = 75, onNavigate }: Ve
                   <Icon className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-medium mb-0.5">{t(`startWrapper.benefits.${key}.title`)}</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{t(`startWrapper.benefits.${key}.description`)}</p>
+                  <h3 className="text-sm font-medium mb-0.5">{t(`startWrapper.benefits.${key}.title`, tokenValues)}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{t(`startWrapper.benefits.${key}.description`, tokenValues)}</p>
                 </div>
               </li>
             )

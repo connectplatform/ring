@@ -16,6 +16,7 @@ import type {
   DraftApprovalResult,
   AutoSendConfig,
   DraftRepository,
+  DraftScopeFilter,
 } from '@/features/email-crm/types/draft'
 
 export type {
@@ -59,6 +60,20 @@ const DEFAULT_AUTO_SEND_CONFIG: AutoSendConfig = {
   excludeHighPriority: true,
 };
 
+/** Default per-member auto-send cap (per owner, per day, across all their mailboxes). */
+export const DEFAULT_MEMBER_AUTO_SEND_DAILY_CAP = 20;
+
+/**
+ * Member auto-send daily cap from EMAIL_CRM_MEMBER_AUTO_SEND_DAILY_CAP.
+ * Independent of the platform EMAIL_AUTO_SEND_ENABLED switch. 0 disables member auto-send.
+ */
+export function memberAutoSendDailyCap(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.EMAIL_CRM_MEMBER_AUTO_SEND_DAILY_CAP;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_MEMBER_AUTO_SEND_DAILY_CAP;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : DEFAULT_MEMBER_AUTO_SEND_DAILY_CAP;
+}
+
 // Repository interface — types live in @/features/email-crm/types/draft
 
 export class EmailDraftService {
@@ -83,6 +98,14 @@ export class EmailDraftService {
       priority: string;
       isNewContact: boolean;
       securityPassed: boolean;
+      /** Member owner of the thread (member channels). */
+      ownerUserId?: string | null;
+      channelId?: string | null;
+      /**
+       * Member channels: the member's per-channel opt-in. False forces review.
+       * Undefined = platform channel (global config only).
+       */
+      memberAutoSendOptIn?: boolean;
     }
   ): Promise<DraftApprovalResult> {
     // Create the draft
@@ -94,10 +117,16 @@ export class EmailDraftService {
       modelUsed: result.modelUsed,
       modelReasoning: result.reasoning,
       toolsUsed: result.toolsUsed,
+      ownerUserId: context.ownerUserId ?? null,
+      channelId: context.channelId ?? null,
     });
     
-    // Check if auto-send is possible
-    const autoSendResult = await this.checkAutoSend(draft, context);
+    // Check if auto-send is possible. Member channels need their own opt-in and
+    // then pass the SAME safety rules (thresholds, intent allowlist, denylist).
+    const autoSendResult =
+      context.ownerUserId && context.memberAutoSendOptIn !== true
+        ? { shouldAutoSend: false, requiresReview: true, warnings: ['Member auto-send is off'] }
+        : await this.checkAutoSend(draft, context);
     
     logger.info('[EmailDraftService] Draft created', {
       draftId: draft.id,
@@ -123,6 +152,7 @@ export class EmailDraftService {
       priority: string;
       isNewContact: boolean;
       securityPassed: boolean;
+      ownerUserId?: string | null;
     }
   ): Promise<{
     shouldAutoSend: boolean;
@@ -172,10 +202,12 @@ export class EmailDraftService {
       return { shouldAutoSend: false, requiresReview: true, warnings };
     }
     
-    // Check daily rate limit
-    const todayCount = await this.repository.countTodayAutoSends();
-    if (todayCount >= this.config.maxDailyAutoSends) {
-      warnings.push(`Daily auto-send limit (${this.config.maxDailyAutoSends}) reached`);
+    // Check daily rate limit. Members: own cap counted per owner per day.
+    // Platform: the platform-wide cap on platform-owned drafts.
+    const dailyCap = context.ownerUserId ? memberAutoSendDailyCap() : this.config.maxDailyAutoSends;
+    const todayCount = await this.repository.countTodayAutoSends(context.ownerUserId ?? null);
+    if (todayCount >= dailyCap) {
+      warnings.push(`Daily auto-send limit (${dailyCap}) reached`);
       return { shouldAutoSend: false, requiresReview: true, warnings };
     }
     
@@ -186,8 +218,8 @@ export class EmailDraftService {
   /**
    * Get pending drafts for review
    */
-  async getPendingDrafts(limit = 50): Promise<EmailDraft[]> {
-    return this.repository.findPending(limit);
+  async getPendingDrafts(limit = 50, filter: DraftScopeFilter = {}): Promise<EmailDraft[]> {
+    return this.repository.findPending(limit, filter);
   }
   
   /**
@@ -208,16 +240,12 @@ export class EmailDraftService {
    * Approve draft for sending
    */
   async approveDraft(id: string, reviewerId: string): Promise<EmailDraft> {
+    // Reviewer (owner or platform admin) is persisted for the audit trail.
     const draft = await this.repository.update(id, {
       status: 'approved',
+      reviewedBy: reviewerId,
+      reviewedAt: new Date(),
     });
-    
-    // Update with reviewer info via separate update
-    const approved = await this.repository.findById(id);
-    if (approved) {
-      (approved as any).reviewedBy = reviewerId;
-      (approved as any).reviewedAt = new Date();
-    }
     
     logger.info('[EmailDraftService] Draft approved', {
       draftId: id,
@@ -272,19 +300,25 @@ export class EmailDraftService {
   /**
    * Mark draft as sent
    */
-  async markSent(id: string, sentMessageId: string, wasAutoSent = false): Promise<EmailDraft> {
+  async markSent(
+    id: string,
+    sentMessageId: string,
+    wasAutoSent = false,
+    sentBy: string | null = null,
+  ): Promise<EmailDraft> {
     const status: DraftStatus = wasAutoSent ? 'auto_sent' : 'sent';
     
     // First update status
     await this.repository.update(id, { status });
     
     // Then mark sent with message ID
-    const draft = await this.repository.markSent(id, sentMessageId);
+    const draft = await this.repository.markSent(id, sentMessageId, wasAutoSent ? null : sentBy);
     
     logger.info('[EmailDraftService] Draft marked as sent', {
       draftId: id,
       sentMessageId,
       wasAutoSent,
+      sentBy: wasAutoSent ? null : sentBy,
     });
     
     return draft;
@@ -386,9 +420,11 @@ export class InMemoryDraftRepository implements DraftRepository {
     return Array.from(this.drafts.values()).filter(d => d.threadId === threadId);
   }
   
-  async findPending(limit = 50): Promise<EmailDraft[]> {
+  async findPending(limit = 50, filter: DraftScopeFilter = {}): Promise<EmailDraft[]> {
     return Array.from(this.drafts.values())
       .filter(d => d.status === 'pending')
+      .filter(d => !filter.ownerUserId || d.ownerUserId === filter.ownerUserId)
+      .filter(d => !filter.channelIds?.length || (d.channelId != null && filter.channelIds.includes(d.channelId)))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit);
   }
@@ -412,6 +448,8 @@ export class InMemoryDraftRepository implements DraftRepository {
       sentAt: null,
       sentMessageId: null,
       createdAt: new Date(),
+      ownerUserId: input.ownerUserId ?? null,
+      channelId: input.channelId ?? null,
     };
     
     this.drafts.set(id, draft);
@@ -431,7 +469,7 @@ export class InMemoryDraftRepository implements DraftRepository {
     return updated;
   }
   
-  async markSent(id: string, sentMessageId: string): Promise<EmailDraft> {
+  async markSent(id: string, sentMessageId: string, sentBy?: string | null): Promise<EmailDraft> {
     const draft = this.drafts.get(id);
     if (!draft) throw new Error('Draft not found');
     
@@ -439,19 +477,21 @@ export class InMemoryDraftRepository implements DraftRepository {
       ...draft,
       sentAt: new Date(),
       sentMessageId,
+      sentBy: sentBy ?? null,
     };
     
     this.drafts.set(id, updated);
     return updated;
   }
   
-  async countTodayAutoSends(): Promise<number> {
+  async countTodayAutoSends(ownerUserId?: string | null): Promise<number> {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     
     let count = 0;
     for (const draft of this.drafts.values()) {
       if (
+        (draft.ownerUserId ?? null) === (ownerUserId ?? null) &&
         draft.status === 'auto_sent' &&
         draft.sentAt &&
         draft.sentAt >= today

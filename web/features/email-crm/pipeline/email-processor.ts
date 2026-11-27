@@ -8,8 +8,10 @@
 import { EventEmitter } from 'events';
 import { ImapListener, getImapListener, EmailReceivedEvent } from './imap'
 import {
-  loadCrmChannels,
+  loadAllCrmChannels,
+  resolveChannelById,
   type ChannelFlow,
+  type ResolvedCrmChannel,
 } from './imap/config'
 import { EmailParser, getEmailParser, ParsedEmail } from './parser';
 import { SecurityPipeline, getSecurityPipeline, SecurityCheckResult } from './security';
@@ -38,6 +40,9 @@ import { EmailApiUsageService } from '@/features/email-crm/services/email-api-us
 import { sendDraftReply } from '@/features/email-crm/services/email-send-orchestrator';
 import { extractThreadMarker, RING_THREAD_HEADER } from '@/features/email-crm/lib/thread-marker';
 import { wireEmailNotifications } from './wire-email-notifications';
+import { namespaceThreadId } from '@/features/email-crm/lib/owner-ids';
+import { computeLeadScore } from './ai/lead-score';
+import type { UsageRecord } from './ai/cost-tracker';
 import { logger } from '@/lib/logger';
 
 let pollInFlight = false;
@@ -199,7 +204,7 @@ export class EmailProcessor extends EventEmitter {
 
     pollInFlight = true
     try {
-      const channels = loadCrmChannels()
+      const channels = await loadAllCrmChannels()
       const channelResults: Array<{
         channelId: string
         channelName: string
@@ -212,6 +217,11 @@ export class EmailProcessor extends EventEmitter {
 
       for (const channel of channels) {
         try {
+          if (channel.ownerUserId) {
+            // Member mailbox: re-check the host at poll time (DNS may have changed).
+            const { assertMailHostAllowed } = await import('@/features/email-crm/lib/host-guard')
+            await assertMailHostAllowed(channel.config.host, channel.config.port, 'imap')
+          }
           const listener = new ImapListener(channel.config)
           const result = await listener.pollBatch((event) =>
             this.handleEmail(
@@ -221,9 +231,15 @@ export class EmailProcessor extends EventEmitter {
                 channelName: channel.name,
                 flow: channel.flow,
               },
-              { skipMarkSeen: false, imapListener: listener },
+              { skipMarkSeen: false, imapListener: listener, channel },
             ),
           )
+          if (channel.ownerUserId) {
+            await this.patchMemberChannelStatus(channel, {
+              lastPollAt: new Date().toISOString(),
+              lastError: null,
+            })
+          }
           const chProcessed = result.queued - result.failed
           const chFailed = result.failed
           processed += chProcessed
@@ -241,6 +257,12 @@ export class EmailProcessor extends EventEmitter {
             error: message,
           })
           failed++
+          if (channel.ownerUserId) {
+            await this.patchMemberChannelStatus(channel, {
+              lastPollAt: new Date().toISOString(),
+              lastError: message.slice(0, 200),
+            })
+          }
           channelResults.push({
             channelId: channel.id,
             channelName: channel.name,
@@ -267,7 +289,11 @@ export class EmailProcessor extends EventEmitter {
    */
   private async handleEmail(
     event: EmailReceivedEvent,
-    options: { skipMarkSeen?: boolean; imapListener?: ImapListener } = {}
+    options: {
+      skipMarkSeen?: boolean
+      imapListener?: ImapListener
+      channel?: ResolvedCrmChannel
+    } = {}
   ): Promise<void> {
     const startTime = Date.now();
     const timing = {
@@ -290,15 +316,61 @@ export class EmailProcessor extends EventEmitter {
     this.emit('email:received', event);
 
     const flow: ChannelFlow = event.flow || 'standard'
+    // Member mailboxes carry an owner; platform channels have none.
+    const channel: ResolvedCrmChannel | undefined =
+      options.channel ??
+      (event.channelId ? (await resolveChannelById(event.channelId)) ?? undefined : undefined)
+    const ownerUserId: string | null = channel?.ownerUserId ?? null
     const channelMeta = {
       channelId: event.channelId,
       channelName: event.channelName,
       sourceChannel: event.channelName || event.channelId,
+      ownerUserId,
     }
     const runTasks = this.config.createTasks && flow !== 'ingest_only'
     const runGeneration =
       this.config.generateResponses && flow === 'standard'
     let persistedMessage = false
+
+    // Member AI budget: mail is always stored; AI stops when credits run out.
+    const memberAi = {
+      allowed: true,
+      async pause(processor: EmailProcessor): Promise<void> {
+        if (!this.allowed) return
+        this.allowed = false
+        if (channel && ownerUserId) await processor.pauseMemberChannelBilling(channel)
+      },
+    }
+    if (channel && ownerUserId) {
+      const { canAffordCrmAi } = await import('@/features/email-crm/services/crm-billing')
+      const funded = await canAffordCrmAi(ownerUserId)
+      if (channel.billingPaused && funded) {
+        // Topped up since the pause: resume AI automatically.
+        channel.billingPaused = false
+        await this.patchMemberChannelStatus(channel, { billingPaused: false, billingPausedAt: null })
+      } else if (channel.billingPaused) {
+        memberAi.allowed = false
+      } else if (!funded) {
+        await memberAi.pause(this)
+      }
+    }
+    const billMember = async (record: UsageRecord | null, threadKey?: string | null): Promise<void> => {
+      if (!record || !ownerUserId || !channel) return
+      const { billCrmAiUsage } = await import('@/features/email-crm/services/crm-billing')
+      const billed = await billCrmAiUsage({
+        ownerUserId,
+        channelId: channel.id,
+        threadId: threadKey ?? null,
+        messageKey: `${channel.id}:${event.messageId}`,
+        operation: record.operation,
+        model: record.model,
+        inputTokens: record.inputTokens,
+        outputTokens: record.outputTokens,
+        costUsd: record.costUsd,
+      })
+      if (!billed.ok) await memberAi.pause(this)
+    }
+    const trackUsage = this.config.trackCosts || Boolean(ownerUserId)
     
     try {
       // Step 1: Parse email
@@ -308,7 +380,7 @@ export class EmailProcessor extends EventEmitter {
       
       this.emit('email:parsed', parsed);
 
-      if (await EmailMessageService.exists(parsed.messageId)) {
+      if (await EmailMessageService.exists(parsed.messageId, { channelId: channel?.id, ownerUserId })) {
         logger.info('[EmailProcessor] Skipping duplicate message', { messageId: parsed.messageId });
         await this.markSeenIfImap(event.uid, options);
         return;
@@ -322,6 +394,9 @@ export class EmailProcessor extends EventEmitter {
         fromName: parsed.from.name || undefined,
         body: parsed.bodyTextClean,
         attachmentNames: parsed.attachments.map(a => a.filename),
+      }, {
+        // With AI paused nothing is generated, so the paid classifier is skipped.
+        skipClassifier: !memberAi.allowed,
       });
       timing.security = Date.now() - securityStart;
       
@@ -341,8 +416,8 @@ export class EmailProcessor extends EventEmitter {
         
         this.emit('email:blocked', { parsed, security });
 
-        // Classifier may have billed before the block decision — still record it.
-        await this.recordInjectionUsage(event.messageId, security, timing.security);
+        // Classifier may have billed before the block decision, so still record it.
+        await billMember(await this.recordInjectionUsage(event.messageId, security, timing.security, trackUsage));
         
         await this.markSeenIfImap(event.uid, options);
         return;
@@ -354,13 +429,15 @@ export class EmailProcessor extends EventEmitter {
         /* optional */
       }
 
-      await this.recordInjectionUsage(event.messageId, security, timing.security);
+      await billMember(await this.recordInjectionUsage(event.messageId, security, timing.security, trackUsage));
       
       // Step 3: AI Analysis
       const analysisStart = Date.now();
       
       // Run intent and sentiment analysis in parallel
-      const [intent, sentiment] = await Promise.all([
+      const [intent, sentiment] = !memberAi.allowed
+        ? [EmailProcessor.pausedIntent(), EmailProcessor.pausedSentiment()]
+        : await Promise.all([
         this.intentClassifier.classify({
           subject: parsed.subject,
           body: parsed.bodyTextClean,
@@ -378,9 +455,9 @@ export class EmailProcessor extends EventEmitter {
       this.emit('email:analyzed', { parsed, intent, sentiment });
       
       // Track analysis costs only when an LLM actually ran (skip fallback zeros).
-      if (this.config.trackCosts) {
+      if (trackUsage) {
         if (this.llmWasBilled(intent)) {
-          await this.costTracker.recordUsage({
+          await billMember(await this.costTracker.recordUsage({
             emailId: event.messageId,
             model: intent.model || 'deepseek/deepseek-chat',
             operation: 'intent_classification',
@@ -392,11 +469,11 @@ export class EmailProcessor extends EventEmitter {
             success: true,
             errorMessage: null,
             providerLlmCallId: intent.providerLlmCallId ?? null,
-          });
+          }));
         }
 
         if (this.llmWasBilled(sentiment)) {
-          await this.costTracker.recordUsage({
+          await billMember(await this.costTracker.recordUsage({
             emailId: event.messageId,
             model: sentiment.model || 'deepseek/deepseek-chat',
             operation: 'sentiment_analysis',
@@ -408,7 +485,7 @@ export class EmailProcessor extends EventEmitter {
             success: true,
             errorMessage: null,
             providerLlmCallId: sentiment.providerLlmCallId ?? null,
-          });
+          }));
         }
       }
       
@@ -417,6 +494,7 @@ export class EmailProcessor extends EventEmitter {
         parsed.from.email,
         {
           name: parsed.from.name || undefined,
+          ownerUserId: ownerUserId ?? undefined,
         }
       );
       
@@ -434,7 +512,19 @@ export class EmailProcessor extends EventEmitter {
         isFirstContact,
       })
 
-      const threadId = this.resolveThreadId(parsed);
+      const threadId = namespaceThreadId(this.resolveThreadId(parsed), {
+        channelId: channel?.id,
+        ownerUserId,
+      });
+      const lead = computeLeadScore({
+        intent: intent.intent,
+        intentConfidence: intent.confidence,
+        routeFlag: crmOps.routeFlag,
+        isFirstContact,
+        sentiment: sentiment.sentiment,
+        urgency: sentiment.urgency,
+        customerSatisfaction: sentiment.customerSatisfaction,
+      });
       const priority = this.sentimentAnalyzer.getPriorityFromSentiment(sentiment);
 
       try {
@@ -480,9 +570,13 @@ export class EmailProcessor extends EventEmitter {
           sourceChannel: channelMeta.sourceChannel,
           channelId: channelMeta.channelId,
           channelName: channelMeta.channelName,
+          ownerUserId,
           routeFlag: crmOps.routeFlag,
           unsubscribeUrl: crmOps.unsubscribeUrl,
           unsubscribeOneClick: crmOps.unsubscribeOneClick,
+          leadScore: lead.score,
+          leadScoreReasons: lead.reasons,
+          leadScoreSort: lead.sortKey,
         });
       } catch (err) {
         logger.error('[EmailProcessor] Thread persist failed', {
@@ -492,7 +586,9 @@ export class EmailProcessor extends EventEmitter {
         });
       }
 
+      // Platform-only: member mailboxes never auto-POST unsubscribes on the member's behalf.
       if (
+        !ownerUserId &&
         intent.intent === 'newsletter_subscription' &&
         crmOps.unsubscribeOneClick &&
         crmOps.unsubscribeUrl &&
@@ -540,6 +636,9 @@ export class EmailProcessor extends EventEmitter {
               dueDays: opsTask.dueDays,
               autoGenerated: true,
               triggerReason: opsTask.triggerReason,
+              ownerUserId,
+              channelId: channel?.id ?? event.channelId ?? null,
+              ...(ownerUserId ? { assignedTo: ownerUserId } : {}),
             })
             this.emit('task:created', created)
           } catch (err) {
@@ -566,7 +665,10 @@ export class EmailProcessor extends EventEmitter {
       }
 
       // Client prefers in-app support chat — mirror email into chat, skip AI draft burn
-      const preferChatActive = await this.mirrorInboundToSupportChat(threadId, parsed, contact)
+      // Support chat is a platform feature; member mailboxes skip the mirror.
+      const preferChatActive = ownerUserId
+        ? false
+        : await this.mirrorInboundToSupportChat(threadId, parsed, contact)
       if (preferChatActive) {
         await this.markSeenIfImap(event.uid, options)
         timing.total = Date.now() - startTime
@@ -612,6 +714,8 @@ export class EmailProcessor extends EventEmitter {
           priority: context.guidance.priorityLevel,
           isFirstContact: contact.totalInteractions === 1,
           hasAttachments: parsed.hasAttachments,
+          ownerUserId,
+          channelId: channel?.id ?? event.channelId ?? null,
         });
         
         for (const task of tasks) {
@@ -623,7 +727,8 @@ export class EmailProcessor extends EventEmitter {
       let generation: ResponseGenerationResult | undefined;
       let draftResult: DraftApprovalResult | undefined;
       
-      if (runGeneration && intent.intent !== 'spam' && !crmOps.skipDraft) {
+      const memberDraftOn = !ownerUserId || (memberAi.allowed && channel?.ai?.autoDraft !== false)
+      if (runGeneration && memberDraftOn && intent.intent !== 'spam' && !crmOps.skipDraft) {
         const genStart = Date.now();
         
         generation = await this.responseGenerator.generate(
@@ -633,15 +738,15 @@ export class EmailProcessor extends EventEmitter {
             enableCaching: true,
             // Tools path is Anthropic-only opt-in; default uses email-llm (DeepSeek/Haiku)
             useTools: false,
-            draftGuidance: crmOps.draftGuidance,
+            draftGuidance: EmailProcessor.withConsultantGuidance(crmOps.draftGuidance, channel),
           }
         );
         
         timing.generation = Date.now() - genStart;
         
         // Track generation cost
-        if (this.config.trackCosts && this.llmWasBilled(generation)) {
-          await this.costTracker.recordUsage({
+        if (trackUsage && this.llmWasBilled(generation)) {
+          await billMember(await this.costTracker.recordUsage({
             emailId: event.messageId,
             model: generation.modelUsed,
             operation: 'response_generation',
@@ -653,7 +758,7 @@ export class EmailProcessor extends EventEmitter {
             success: true,
             errorMessage: null,
             providerLlmCallId: generation.providerLlmCallId ?? null,
-          });
+          }), threadId);
         }
         
         // Create draft
@@ -666,6 +771,9 @@ export class EmailProcessor extends EventEmitter {
             priority: context.guidance.priorityLevel,
             isNewContact: contact.totalInteractions === 1,
             securityPassed: generation.securityCheck.passed,
+            ownerUserId,
+            channelId: channel?.id ?? event.channelId ?? null,
+            memberAutoSendOptIn: Boolean(ownerUserId && channel?.ai?.autoSend),
           }
         );
         
@@ -680,7 +788,13 @@ export class EmailProcessor extends EventEmitter {
           });
         }
         
-        if (this.config.autoSendEnabled && draftResult.shouldAutoSend) {
+        // Platform threads: EMAIL_AUTO_SEND_ENABLED. Member threads: independent of that switch,
+        // governed by the per-mailbox opt-in, the safety rules and the per-member daily cap
+        // (EMAIL_CRM_MEMBER_AUTO_SEND_DAILY_CAP), all applied in the draft service.
+        const autoSendOn = ownerUserId
+          ? Boolean(channel?.ai?.autoSend) && memberAi.allowed
+          : this.config.autoSendEnabled
+        if (autoSendOn && draftResult.shouldAutoSend) {
           try {
             const existingThread = await EmailThreadService.getThread(threadId)
             if (existingThread?.preferChat) {
@@ -1007,13 +1121,14 @@ export class EmailProcessor extends EventEmitter {
   private async recordInjectionUsage(
     emailId: string,
     security: SecurityCheckResult,
-    latencyMs: number
-  ): Promise<void> {
+    latencyMs: number,
+    track: boolean = this.config.trackCosts,
+  ): Promise<UsageRecord | null> {
     const classification = security.classification
-    if (!this.config.trackCosts || !classification || !this.llmWasBilled(classification)) {
-      return
+    if (!track || !classification || !this.llmWasBilled(classification)) {
+      return null
     }
-    await this.costTracker.recordUsage({
+    return this.costTracker.recordUsage({
       emailId,
       model: classification.model || 'deepseek/deepseek-chat',
       operation: 'injection_classification',
@@ -1026,6 +1141,93 @@ export class EmailProcessor extends EventEmitter {
       errorMessage: null,
       providerLlmCallId: classification.providerLlmCallId ?? null,
     })
+  }
+
+  /** Neutral analysis used when member AI is paused (no LLM call, nothing billed). */
+  private static pausedIntent(): IntentClassification {
+    return {
+      intent: 'unknown',
+      confidence: 0,
+      secondaryIntent: null,
+      secondaryConfidence: null,
+      suggestedActions: ['manual_review'],
+      requiresHumanReview: true,
+      reasoning: 'AI paused: no credits',
+      tokens: { input: 0, output: 0 },
+    }
+  }
+
+  private static pausedSentiment(): SentimentAnalysis {
+    return {
+      sentiment: 'neutral',
+      score: 0,
+      confidence: 0,
+      urgency: 'normal',
+      emotionalTone: [],
+      customerSatisfaction: 'neutral',
+      suggestedTone: 'Professional and helpful',
+      tokens: { input: 0, output: 0 },
+    }
+  }
+
+  /** Append the member's AI consultant persona, tone and instructions to draft guidance. */
+  static withConsultantGuidance(
+    base: string | undefined,
+    channel: ResolvedCrmChannel | undefined,
+  ): string | undefined {
+    const ai = channel?.ownerUserId ? channel.ai : undefined
+    if (!ai) return base
+    const parts = [base]
+    if (ai.persona) parts.push(`Write as: ${ai.persona}`)
+    if (ai.tone) parts.push(`Tone: ${ai.tone}`)
+    if (ai.instructions) parts.push(`Owner instructions: ${ai.instructions}`)
+    const joined = parts.filter(Boolean).join('\n')
+    return joined || undefined
+  }
+
+  private async patchMemberChannelStatus(
+    channel: ResolvedCrmChannel,
+    patch: {
+      lastPollAt?: string
+      lastError?: string | null
+      billingPaused?: boolean
+      billingPausedAt?: string | null
+    },
+  ): Promise<void> {
+    try {
+      const { CrmChannelService } = await import('@/features/email-crm/services/crm-channel-service')
+      await CrmChannelService.patchStatus(channel.id, patch)
+    } catch (err) {
+      logger.warn('[EmailProcessor] Member channel status update failed', {
+        channelId: channel.id,
+        error: (err as Error).message,
+      })
+    }
+  }
+
+  /** Out of credits: flag the channel, notify the owner once, keep storing mail. */
+  async pauseMemberChannelBilling(channel: ResolvedCrmChannel): Promise<void> {
+    if (!channel.ownerUserId || channel.billingPaused) return
+    channel.billingPaused = true
+    try {
+      const { CrmChannelService } = await import('@/features/email-crm/services/crm-channel-service')
+      await CrmChannelService.patchStatus(channel.id, {
+        billingPaused: true,
+        billingPausedAt: new Date().toISOString(),
+      })
+      const { notifyCrmBillingPaused } = await import('@/features/email-crm/services/crm-notify')
+      await notifyCrmBillingPaused({
+        ownerUserId: channel.ownerUserId,
+        channelId: channel.id,
+        channelName: channel.name,
+      })
+      logger.info('[EmailProcessor] Member AI paused (credits)', { channelId: channel.id })
+    } catch (err) {
+      logger.error('[EmailProcessor] Billing pause failed', {
+        channelId: channel.id,
+        error: (err as Error).message,
+      })
+    }
   }
 
   private async markSeenIfImap(

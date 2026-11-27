@@ -5,32 +5,34 @@
 import 'server-only'
 import { cookies } from 'next/headers'
 import { createHmac, timingSafeEqual } from 'crypto'
+import { resolveHmacSigningSecret } from '@/lib/auth/hmac-signing-secret'
 
 export const TELEGRAM_LINK_COOKIE = 'ring.telegram_link'
 
 const MAX_AGE_SEC = 10 * 60
 
-function signingSecret(): string {
-  return (
-    process.env.AUTH_SECRET?.trim() ||
-    process.env.NEXTAUTH_SECRET?.trim() ||
-    'ring-telegram-link-dev'
-  )
+/** null = no usable secret in production: refuse to sign or verify (fail closed). */
+function signingSecret(): string | null {
+  return resolveHmacSigningSecret('telegram-link')
 }
 
-function sign(userId: string, exp: number): string {
+export function signTelegramLinkIntent(userId: string, exp: number): string {
+  const secret = signingSecret()
+  if (!secret) throw new Error('Telegram link intent: signing secret not configured')
   const payload = `${userId}.${exp}`
-  const mac = createHmac('sha256', signingSecret()).update(payload).digest('base64url')
+  const mac = createHmac('sha256', secret).update(payload).digest('base64url')
   return `${payload}.${mac}`
 }
 
-function verify(raw: string): string | null {
+export function verifyTelegramLinkIntent(raw: string): string | null {
   const parts = raw.split('.')
   if (parts.length !== 3) return null
   const [userId, expStr, mac] = parts
   const exp = Number(expStr)
   if (!userId || !Number.isFinite(exp) || Date.now() / 1000 > exp) return null
-  const expected = createHmac('sha256', signingSecret())
+  const secret = signingSecret()
+  if (!secret) return null
+  const expected = createHmac('sha256', secret)
     .update(`${userId}.${exp}`)
     .digest('base64url')
   try {
@@ -49,7 +51,7 @@ export async function setTelegramLinkIntent(userId: string): Promise<void> {
   if (!id) throw new Error('setTelegramLinkIntent: userId required')
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE_SEC
   const jar = await cookies()
-  jar.set(TELEGRAM_LINK_COOKIE, sign(id, exp), {
+  jar.set(TELEGRAM_LINK_COOKIE, signTelegramLinkIntent(id, exp), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -64,5 +66,5 @@ export async function consumeTelegramLinkIntent(): Promise<string | null> {
   const raw = jar.get(TELEGRAM_LINK_COOKIE)?.value
   jar.delete(TELEGRAM_LINK_COOKIE)
   if (!raw) return null
-  return verify(raw)
+  return verifyTelegramLinkIntent(raw)
 }

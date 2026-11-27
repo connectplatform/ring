@@ -63,7 +63,13 @@
       "description": "Задачи из чата"
     },
     "tapOutside": "Нажмите снаружи, чтобы закрыть",
-    "anonymous": "Гость"
+    "anonymous": "Гость",
+    "calculator": {
+      "description": "Спланируйте свой Ring-проект с помощью ИИ"
+    },
+    "orders": {
+      "description": "Оформления, оплаты и доставка"
+    }
   },
   "close": "Закрыть",
   "home": "Главная",
@@ -170,7 +176,9 @@
     "economics": "Экономика",
     "calculateYourProject": "Рассчитайте свой проект",
     "calculateYourProjectDesc": "Выберите опции для AI-клона проекта, оплата {token} или картой.",
-    "calculatorCta": "Планировщик"
+    "calculatorCta": "Планировщик",
+    "support": "Поддержка",
+    "hostingUpsell": "Хостинг вашего проекта на Ringdom"
   },
   "userRole": {
     "superadmin": "Супер-администратор",
@@ -330,5 +338,6 @@
   "games": "Игры",
   "nft": "NFT",
   "cart": "Корзина",
-  "favorites": "Избранное"
+  "favorites": "Избранное",
+  "myOrders": "Мои заказы"
 }

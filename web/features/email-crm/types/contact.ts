@@ -23,6 +23,8 @@ export interface EmailContact {
   lastContact: Date
   totalInteractions: number
   sentimentHistory: SentimentEntry[]
+  /** Member owner. Null = platform-owned. Contact ids are namespaced per owner. */
+  ownerUserId?: string | null
 }
 
 export interface ContactCreateInput {
@@ -33,6 +35,7 @@ export interface ContactCreateInput {
   tags?: string[]
   metadata?: Record<string, unknown>
   ringUserId?: string
+  ownerUserId?: string | null
 }
 
 export interface ContactUpdateInput {
@@ -53,11 +56,13 @@ export interface ContactSearchParams {
   hasRingAccount?: boolean
   limit?: number
   offset?: number
+  /** Owner filter (member scope). Undefined = all (platform scope). */
+  ownerUserId?: string
 }
 
 export interface ContactRepository {
   findById(id: string): Promise<EmailContact | null>
-  findByEmail(email: string): Promise<EmailContact | null>
+  findByEmail(email: string, ownerUserId?: string | null): Promise<EmailContact | null>
   create(input: ContactCreateInput): Promise<EmailContact>
   update(id: string, input: ContactUpdateInput): Promise<EmailContact>
   search(params: ContactSearchParams): Promise<EmailContact[]>

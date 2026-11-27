@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse, connection } from 'next/server'
-import { requireEmailAdmin } from '@/features/email-crm/lib/admin-auth'
-import { getEmailTaskService } from '@/features/email-crm/pipeline/crm/task-service'
+import { requireCrmScope } from '@/features/email-crm/lib/admin-auth'
+import { crmAuthErrorResponse, crmNotFound, loadTaskInScope } from '@/features/email-crm/lib/crm-route-helpers'
+import { resolveReplySmtp } from '@/features/email-crm/services/email-send-orchestrator'
+import { MemberSmtpUnavailableError } from '@/features/email-crm/lib/send-channel'
 import { EmailThreadService } from '@/features/email-crm/services/email-thread-service'
 import { EmailMessageService } from '@/features/email-crm/services/email-message-service'
 import { getEmailSender } from '@/features/email-crm/pipeline/smtp'
@@ -15,10 +17,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   await connection()
-  const authResult = await requireEmailAdmin()
-  if ('error' in authResult) {
-    return NextResponse.json({ error: authResult.error }, { status: authResult.status })
-  }
+  const authResult = await requireCrmScope()
+  if ('error' in authResult) return crmAuthErrorResponse(authResult)
 
   const { id } = await params
   const body = await req.json().catch(() => ({}))
@@ -27,13 +27,13 @@ export async function POST(
     return NextResponse.json({ error: 'Reply text required' }, { status: 400 })
   }
 
-  const task = await getEmailTaskService().getTask(id)
-  if (!task) {
-    return NextResponse.json({ error: 'Task not found' }, { status: 404 })
-  }
+  const task = await loadTaskInScope(id, authResult.scope)
+  if (!task) return crmNotFound('Task not found')
 
   const threadId = task.threadId
   const thread = await EmailThreadService.getThread(threadId)
+
+  // Owner or platform admin; the reply always leaves from the thread's own mailbox.
 
   if (thread?.preferChat) {
     return NextResponse.json({
@@ -61,11 +61,12 @@ export async function POST(
     'Re: your inquiry'
 
   try {
-    const { getChannelById, getPrimaryEmailConfig } = await import(
-      '@/features/email-crm/pipeline/imap/config'
+    // Thread's own channel SMTP (member threads never use the platform mailbox).
+    // Member threads ignore a requested channel: only the thread's mailbox is used.
+    const smtpConfig = await resolveReplySmtp(
+      thread,
+      thread?.ownerUserId ? thread.channelId : body?.channelId,
     )
-    const channel = getChannelById(body?.channelId)
-    const smtpConfig = channel?.config.smtp || getPrimaryEmailConfig().smtp
 
     const { messageId } = await getEmailSender().sendReply({
       to: toEmail,
@@ -81,6 +82,9 @@ export async function POST(
       toEmail,
       subject,
       bodyText: text,
+      ownerUserId: thread?.ownerUserId ?? null,
+      channelId: thread?.channelId ?? null,
+      sentByUserId: authResult.session.user.id,
     })
 
     await EmailThreadService.upsertThread(threadId, {
@@ -95,11 +99,15 @@ export async function POST(
       taskId: id,
       threadId,
       messageId,
-      adminId: authResult.session.user.id,
+      actorUserId: authResult.session.user.id,
+      ownerUserId: thread?.ownerUserId ?? null,
     })
 
     return NextResponse.json({ success: true, messageId })
   } catch (err) {
+    if (err instanceof MemberSmtpUnavailableError || (err as Error)?.name === 'MailHostRejectedError') {
+      return NextResponse.json({ error: (err as Error).message, code: 'smtp_unavailable' }, { status: 409 })
+    }
     const message = err instanceof Error ? err.message : 'Send failed'
     logger.error('[CRM Task Reply] Send failed', { taskId: id, error: message })
     return NextResponse.json({ error: message }, { status: 500 })

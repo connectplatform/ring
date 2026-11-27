@@ -95,6 +95,15 @@ export function attachTunnelWss(
         hub.registerWsConnection(verified.userId, ws);
         sendJson(ws, { op: 'auth_ok', userId: verified.userId });
 
+        // Presence fan-out — online flip reaches the user's conversation channels.
+        // Never let a presence failure break the WS session (unhandled rejection
+        // would abort the auth flow on Node's default `--unhandled-rejections=throw`).
+        void import('@/lib/tunnel/presence')
+          .then(({ publishPresenceForUser }) => publishPresenceForUser(verified.userId, true))
+          .catch((error) => {
+            console.warn('[tunnel] presence online publish failed', error);
+          });
+
         // Drop stale account:status offline backlog on fresh auth — prevents replay storms on /profile.
         hub.clearUserSideEffectQueue(verified.userId);
 
@@ -220,6 +229,13 @@ export function attachTunnelWss(
         for (const channel of session.subscriptions) {
           hub.unsubscribeChannel(session.userId, channel);
         }
+        // Presence fan-out — offline flip (hub still tracks other sockets of
+        // the same user; enrichment reads isUserConnected for ground truth).
+        void import('@/lib/tunnel/presence')
+          .then(({ publishPresenceForUser }) => publishPresenceForUser(session.userId, false))
+          .catch((error) => {
+            console.warn('[tunnel] presence offline publish failed', error);
+          });
       }
     });
   });

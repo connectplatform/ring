@@ -76,16 +76,9 @@ export async function GET(req: NextRequest) {
       lastVisible = listResult.lastVisible
     }
 
-    const opportunities =
-      userRole === UserRolesArray.visitor
-        ? rawOpportunities.filter(
-            (item) =>
-              item.isConfidential !== true &&
-              (item.visibility === 'public' ||
-                item.visibility === undefined ||
-                item.visibility === null),
-          )
-        : rawOpportunities
+    // Visibility, confidentiality and lifecycle status are enforced in SQL
+    // (buildOpportunityListFilters) before LIMIT. No post-filter here: it shortened pages.
+    const opportunities = rawOpportunities
 
     return NextResponse.json(
       {

@@ -4,6 +4,7 @@ import { SubscriptionConductor } from '@/lib/payments/subscription/subscription-
 import { creditBalanceService } from '@/features/wallet/services/credit-balance-service';
 import { UserRolesArray } from '@/features/auth/user-role';
 import { logger } from '@/lib/logger';
+import { evaluateMembershipEntitlement } from '@/features/membership/lib/membership-entitlement';
 
 /**
  * GET /api/membership/subscription/status
@@ -43,10 +44,15 @@ export async function GET(request: NextRequest) {
     // STUB: If creditBalanceService.getUserCreditBalance is stub, implement: fetch user credits from wallet/balance table
     const creditBalance = await creditBalanceService.getUserCreditBalance(userId);
 
-    // Membership state; true if subscription exists and is active or in grace period.
-    const hasActiveMembership = subscription
-      ? (subscription.status === 'active' || subscription.status === 'grace_period')
-      : false;
+    // Membership state: same rule as the vendor store and member AI CRM gate
+    // (member role or above, including admin-granted members, OR an active or
+    // grace-period subscription).
+    const entitlement = evaluateMembershipEntitlement({
+      userId,
+      role: session.user.role as string | undefined,
+      subscriptionStatus: subscription?.status ?? null,
+    });
+    const hasActiveMembership = entitlement.entitled;
 
     // Holds countdown (days) to next payment/renewal. Null if not applicable.
     let daysUntilPayment: number | null = null;
@@ -107,6 +113,7 @@ export async function GET(request: NextRequest) {
         id: userId,
         current_tier: currentTier,
         has_active_membership: hasActiveMembership,
+        membership_entitlement_reason: entitlement.reason,
         can_upgrade: canUpgrade,
       },
       // If subscription is fetched, fill detailed fields. Otherwise, null.
@@ -175,6 +182,7 @@ export async function GET(request: NextRequest) {
       userId,
       subscriptionStatus: subscription?.status || 'none',
       hasActiveMembership,
+      entitlementReason: entitlement.reason,
       currentTier,
     });
 

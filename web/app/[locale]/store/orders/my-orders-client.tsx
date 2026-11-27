@@ -1,7 +1,8 @@
 'use client'
 
-import React, { use, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { use, useCallback, useEffect, useId, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { ChevronDown, CreditCard, ShoppingCart } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { Locale } from '@/i18n/shared'
 import { ROUTES } from '@/constants/routes'
@@ -13,6 +14,10 @@ import { useCursorFeed } from '@/hooks/use-cursor-feed'
 import { buildFilterFingerprint } from '@/lib/pagination/filter-fingerprint'
 import { normalizePaginatedResponse } from '@/lib/pagination/normalize-paginated-response'
 import { readBuyerShipment, readOpportunityOffer, type OpportunityOffer } from '@/features/store/lib/order-dashboard'
+import type { BuyerOrderLine, BuyerOrderPayment } from '@/features/store/lib/buyer-order-view'
+import { useOptionalStore } from '@/features/store/context'
+import { useOptionalStorePaymentMethods, resolveStorePriceCurrency, type StorePaymentMethods } from '@/features/store/currency-context'
+import { priceCartLine } from '@/features/store/lib/cart-pricing'
 
 const INSET = 'px-4 sm:px-5 lg:px-6'
 const BAND_Y = 'py-12 sm:py-14 lg:py-16'
@@ -28,13 +33,49 @@ const STATUS_LABEL = {
   cancelled: 'statuses.cancelled',
 } as const
 
+const PAYMENT_STATUSES = new Set([
+  'pending',
+  'processing',
+  'paid',
+  'failed',
+  'cancelled',
+  'refunded',
+  'partially_refunded',
+])
+
+const PAYMENT_METHODS = new Set([
+  'card',
+  'wayforpay',
+  'stripe',
+  'paypal',
+  'credit',
+  'ring',
+  'crypto',
+  'token',
+  'cash',
+  'cod',
+  'invoice',
+])
+
 type OrderRow = {
   id: string
   status?: string
   createdAt?: string
   total?: number
+  subtotal?: number
+  shippingCost?: number
+  discountAmount?: number
+  promoCode?: string
   shipments?: unknown
   shipment?: unknown
+  payment?: BuyerOrderPayment
+  lines?: BuyerOrderLine[]
+}
+
+function formatMoney(amount: number | undefined, currency: string, locale: string): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) return ''
+  const value = amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return currency ? `${value} ${currency}` : value
 }
 
 export default function MyOrdersClient({ params }: { params: Promise<{ locale: Locale }> }) {
@@ -141,6 +182,8 @@ export default function MyOrdersClient({ params }: { params: Promise<{ locale: L
 
               <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
                 <div className="min-w-0 space-y-3">
+                  <CurrentCartCard locale={locale} />
+                  <h2 className="pt-3 text-lg font-semibold text-foreground">{t('history')}</h2>
                   {error ? <div className="text-sm text-destructive">{error}</div> : null}
                   {needsAuth ? (
                     <Link href={ROUTES.LOGIN(locale)} className={cn(davinciGlassSurface, 'block p-4 text-sm')}>
@@ -189,6 +232,91 @@ export default function MyOrdersClient({ params }: { params: Promise<{ locale: L
   )
 }
 
+function CurrentCartCard({ locale }: { locale: Locale }) {
+  const t = useTranslations('modules.store.myOrders')
+  const store = useOptionalStore()
+  const currency = useOptionalStorePaymentMethods()
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+
+  const items = store?.cartItems ?? []
+  const count = store?.totalItems ?? 0
+  const totals = store?.totalPriceByCurrency ?? {}
+
+  const totalLabel = Object.entries(totals)
+    .filter(([, amount]) => amount > 0)
+    .map(([code, amount]) =>
+      currency ? currency.displayPrice(amount, code as StorePaymentMethods) : formatMoney(amount, code, locale),
+    )
+    .join(' + ')
+
+  return (
+    <section className={cn(davinciGlassSurface, 'overflow-hidden')}>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex w-full items-center gap-3 p-4 text-left"
+      >
+        <span className={cn(davinciBeamInnerSurface, 'inline-flex size-10 shrink-0 items-center justify-center')}>
+          <ShoppingCart className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium text-foreground">{t('currentCart')}</span>
+          <span className="block text-sm text-muted-foreground">
+            {count > 0 ? t('cartSummary', { count }) : t('cartEmpty')}
+            {count > 0 && totalLabel ? <span className="tabular-nums"> · {totalLabel}</span> : null}
+          </span>
+        </span>
+        <ChevronDown
+          className={cn('size-5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+          aria-hidden
+        />
+      </button>
+      {open ? (
+        <div id={panelId} className="border-t border-border/50 px-4 pb-4 pt-3">
+          {items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('cartEmpty')}</p>
+          ) : (
+            <ul className="space-y-2">
+              {items.map((item) => {
+                const unit = item.finalPrice ?? parseFloat(String(item.product.price || '0'))
+                const priced = priceCartLine(unit, item.quantity, item.product.promotions)
+                const from = resolveStorePriceCurrency(item.product.currency as StorePaymentMethods)
+                const money = (amount: number) =>
+                  currency ? currency.displayPrice(amount, from) : formatMoney(amount, from, locale)
+                return (
+                  <li key={item.product.id} className="flex items-start justify-between gap-3 text-sm">
+                    <div className="min-w-0">
+                      <Link
+                        href={ROUTES.STORE_PRODUCT(item.product.id, locale)}
+                        className="block truncate font-medium text-foreground"
+                      >
+                        {item.product.name}
+                      </Link>
+                      <span className="text-xs text-muted-foreground">
+                        {item.waiting ? t('waiting') : `${item.quantity} × ${money(unit)}`}
+                      </span>
+                    </div>
+                    <span className="shrink-0 tabular-nums text-foreground">{money(priced.lineTotal)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <Link
+            href={ROUTES.CART(locale)}
+            className="mt-4 inline-flex text-sm font-medium text-[var(--davinci-beam)]"
+          >
+            {t('viewCart')}
+          </Link>
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
 function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
   const t = useTranslations('modules.store.myOrders')
   const shipment = readBuyerShipment(order)
@@ -196,18 +324,112 @@ function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
   const labelKey = statusKey in STATUS_LABEL ? STATUS_LABEL[statusKey as keyof typeof STATUS_LABEL] : null
   const statusLabel = labelKey ? t(labelKey) : statusKey
   const placed = order.createdAt ? new Date(order.createdAt).toLocaleString(locale) : ''
+  const lines = Array.isArray(order.lines) ? order.lines : []
+  const payment = order.payment
+  const currency = lines.find((line) => line.currency)?.currency || payment?.currency || ''
+  const money = (amount?: number) => formatMoney(amount, currency, locale)
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0)
+
+  const methodLabel = payment?.method
+    ? PAYMENT_METHODS.has(payment.method)
+      ? t(`paymentMethods.${payment.method}`)
+      : payment.method
+    : t('paymentUnknown')
+  const paymentStatusLabel = payment?.status
+    ? PAYMENT_STATUSES.has(payment.status)
+      ? t(`paymentStatuses.${payment.status}`)
+      : payment.status
+    : null
+  const cardLabel = payment?.cardLast4
+    ? `${payment.cardType || payment.paymentSystem || ''} •••• ${payment.cardLast4}`.trim()
+    : null
 
   return (
     <article className={cn(davinciGlassSurface, 'p-4')}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-medium text-foreground">#{order.id}</div>
+          <div className="truncate font-medium text-foreground">#{order.id}</div>
           {placed ? <div className="text-xs text-muted-foreground">{t('placed')} {placed}</div> : null}
         </div>
         <div className={cn(davinciBeamInnerSurface, 'px-3 py-1 text-sm font-medium tabular-nums')}>
           {t('status')}: {statusLabel}
         </div>
       </div>
+
+      {typeof order.total === 'number' ? (
+        <div className="mt-3 flex items-baseline justify-between gap-3">
+          <span className="text-sm text-muted-foreground">
+            {t('total')}
+            {itemCount > 0 ? ` · ${t('itemCount', { count: itemCount })}` : ''}
+          </span>
+          <span className="text-lg font-semibold tabular-nums text-foreground">{money(order.total)}</span>
+        </div>
+      ) : null}
+
+      <div className={cn(davinciBeamInnerSurface, 'mt-3 space-y-1 px-3 py-2 text-sm')}>
+        <div className="flex items-center gap-2 font-medium text-foreground">
+          <CreditCard className="size-4" aria-hidden />
+          {t('payment')}
+        </div>
+        <div className="text-muted-foreground">
+          {methodLabel}
+          {payment?.processor && payment.processor !== payment.method ? ` (${payment.processor})` : ''}
+          {paymentStatusLabel ? ` · ${paymentStatusLabel}` : ''}
+        </div>
+        {cardLabel ? <div className="text-muted-foreground">{cardLabel}</div> : null}
+        {payment?.paidAt ? (
+          <div className="text-muted-foreground">
+            {t('paidAt')} {new Date(payment.paidAt).toLocaleString(locale)}
+          </div>
+        ) : null}
+        {payment?.reference ? (
+          <div className="break-all text-xs text-muted-foreground">
+            {t('paymentReference')}: <span className="font-mono">{payment.reference}</span>
+          </div>
+        ) : null}
+        {typeof payment?.refundedAmount === 'number' && payment.refundedAmount > 0 ? (
+          <div className="text-muted-foreground">
+            {t('refunded')}: {money(payment.refundedAmount)}
+          </div>
+        ) : null}
+      </div>
+
+      {lines.length > 0 ? (
+        <div className="mt-3">
+          <div className="text-sm font-medium text-foreground">{t('items')}</div>
+          <ul className="mt-1 divide-y divide-border/40 text-sm">
+            {lines.map((line, index) => (
+              <li key={`${line.productId}-${index}`} className="flex items-start justify-between gap-3 py-1.5">
+                <span className="min-w-0">
+                  <span className="block truncate text-foreground">{line.name || line.productId}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {line.quantity} × {money(line.unitPrice)}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums text-foreground">{money(line.lineTotal)}</span>
+              </li>
+            ))}
+          </ul>
+          {order.discountAmount ? (
+            <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+              <span>
+                {t('discount')}
+                {order.promoCode ? ` (${order.promoCode})` : ''}
+              </span>
+              <span className="tabular-nums">-{money(order.discountAmount)}</span>
+            </div>
+          ) : null}
+          {typeof order.shippingCost === 'number' ? (
+            <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+              <span>{t('shipping')}</span>
+              <span className="tabular-nums">
+                {order.shippingCost <= 0 ? t('freeShipping') : money(order.shippingCost)}
+              </span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="mt-3 text-sm text-muted-foreground">
         <div>
           {t('shipment')}: {shipment?.status || t('noShipment')}

@@ -398,6 +398,31 @@ export function useConversation(conversationId: string, options?: { enabled?: bo
     }
   }, [conversationId])
 
+  // Live presence: presence:update flips the peer's online dot without a
+  // refetch (server fan-out on socket connect/disconnect, lib/tunnel/presence).
+  useTunnelChannel({
+    channel: `conversation:${conversationId}`,
+    enabled: Boolean(session?.user?.id && conversationId),
+    onTunnelMessage: useCallback((msg: TunnelMessage) => {
+      if (msg.event !== 'presence:update' || !msg.payload) return
+      const { userId, online } = msg.payload as {
+        userId?: string
+        online?: boolean
+      }
+      if (!userId) return
+      setConversation((prev) => {
+        if (!prev) return prev
+        if (!prev.participants.some((p) => p.userId === userId)) return prev
+        return {
+          ...prev,
+          participants: prev.participants.map((p) =>
+            p.userId === userId ? { ...p, isOnline: Boolean(online) } : p,
+          ),
+        }
+      })
+    }, []),
+  })
+
   return {
     conversation,
     loading,

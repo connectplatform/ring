@@ -7,6 +7,21 @@ export interface McpActor {
   email: string     // User email address
   name: string      // Full name of the user
   role: UserRolesArray // User roles as defined in application
+  /**
+   * Set only for member-issued ring-mcp keys (DB, hashed). Scoped actors are
+   * denied on every MCP route that does not opt in with `allowScoped`.
+   * Env RING_MCP_ACCESS_KEY keys have no scope (platform superadmin).
+   */
+  scope?: McpActorScope
+}
+
+export interface McpActorScope {
+  kind: 'owner'
+  ownerUserId: string
+  /** Optional subset of the owner's channels. Empty or missing = all of them. */
+  channelIds?: string[]
+  scopes: string[]
+  keyId: string
 }
 
 // Create an AsyncLocalStorage instance for storing the current McpActor context during async operations

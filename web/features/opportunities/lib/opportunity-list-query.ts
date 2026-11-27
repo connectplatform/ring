@@ -1,5 +1,9 @@
 import { db } from '@/lib/database'
-import { buildOpportunityVisibilityFilters, type DbFilter } from '@/features/opportunities/lib/opportunity-visibility-filter'
+import {
+  buildOpportunityStatusFilters,
+  buildOpportunityVisibilityFilters,
+  type DbFilter,
+} from '@/features/opportunities/lib/opportunity-visibility-filter'
 import type { OpportunityListQuery } from '@/features/opportunities/lib/opportunity-search-params'
 
 export type OpportunityListFilterInput = OpportunityListQuery & {
@@ -31,7 +35,12 @@ function deadlineCutoff(window: string): Date | null {
  * Does not include pagination cursor — apply `applyOpportunityDateCursor` after.
  */
 export function buildOpportunityListFilters(input: OpportunityListFilterInput): DbFilter[] {
-  const filters: DbFilter[] = [...buildOpportunityVisibilityFilters(input.userRole)]
+  // Visibility, confidentiality and lifecycle status all live in SQL (before LIMIT),
+  // so callers must not post-filter pages (that made guest pages come back short).
+  const filters: DbFilter[] = [
+    ...buildOpportunityVisibilityFilters(input.userRole),
+    ...buildOpportunityStatusFilters(input.userRole),
+  ]
 
   if (input.hiddenIds && input.hiddenIds.length > 0) {
     filters.push({ field: 'id', operator: 'not-in', value: input.hiddenIds })

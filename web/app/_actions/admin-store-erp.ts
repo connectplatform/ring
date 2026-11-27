@@ -39,6 +39,7 @@ import {
   DEFAULT_WAREHOUSE_NAME,
   ZERO_WAREHOUSE_ID,
 } from '@/features/store/constants/stock'
+import { isKnownStoreCategory } from '@/features/store/services/store-categories-service'
 
 function parseProductPromotionsFromForm(formData: FormData): ProductPromotion[] {
   const raw = String(formData.get('promotionsJson') ?? '').trim()
@@ -501,6 +502,9 @@ export async function createAdminStoreProduct(prevState: unknown, formData: Form
     const vendorEntityId = String(formData.get('vendorEntityId') ?? '')
     const researchForm = parseProductResearchFormData(formData)
     adminStoreProductCreateSchema.parse({ ...fields, vendorEntityId })
+    if (!(await isKnownStoreCategory(fields.category))) {
+      return { error: 'category: Unknown category' }
+    }
 
     // Must check vendor existence and status
     const vendorEntity = await getVendorEntityById(vendorEntityId)
@@ -617,6 +621,12 @@ export async function updateAdminStoreProduct(prevState: unknown, formData: Form
     if (!existingResult.success || !existingResult.data) {
       return { error: 'Product not found' }
     }
+    if (
+      fields.category !== existingResult.data.category &&
+      !(await isKnownStoreCategory(fields.category))
+    ) {
+      return { error: 'category: Unknown category' }
+    }
 
     // Compose product main store listing update based on submission
     const listingPatch = buildMainStoreListingPatch({
@@ -705,6 +715,9 @@ export async function quickUpdateAdminStoreProduct(input: {
     const parsed = adminStoreProductQuickUpdateSchema.parse(input)
     const existing = await db().findDocById<Record<string, unknown>>('store_products', parsed.productId)
     if (!existing.success || !existing.data) return { error: 'Product not found' }
+    if (parsed.category !== existing.data.category && !(await isKnownStoreCategory(parsed.category))) {
+      return { error: 'category: Unknown category' }
+    }
 
     const update = flattenProductDocumentForWrite(existing.data, {
       name: parsed.name,

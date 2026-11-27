@@ -3,6 +3,10 @@ import type { Locale } from '@/i18n/shared'
 import { routing } from '@/i18n/routing'
 import { setRequestLocale } from 'next-intl/server'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
+import { connection } from 'next/server'
+import { redirect } from 'next/navigation'
+import { auth } from '@/auth'
+import { ROUTES } from '@/constants/routes'
 import MyOrdersClient from './my-orders-client'
 
 // This async function generates metadata for the orders page based on the current locale.
@@ -38,16 +42,20 @@ export async function generateMetadata({
   })
 }
 
-// The main page component for the "My Orders" store route.
-// It expects a Promise of params, containing a `locale`. It passes this to
-// the client component, which presumably renders the actual order view.
-// TODO: Consider switching to Route Segment Config in Next.js 13+ for locale param extraction.
-// TODO: Evaluate if params can now be passed as plain objects instead of as a Promise (React 19 / Next 16 change).
-export default function MyOrdersPage({
+// Buyer order control panel. Signed-out visitors go to login and come back here.
+export default async function MyOrdersPage({
   params,
 }: {
   params: Promise<{ locale: Locale }>
 }) {
-  // Simply delegate to the client component and pass down params.
+  await connection()
+  const { locale: localeParam } = await params
+  const locale = routing.locales.includes(localeParam as Locale)
+    ? (localeParam as Locale)
+    : routing.defaultLocale
+  const session = await auth()
+  if (!session?.user?.id) {
+    redirect(`${ROUTES.LOGIN(locale)}?callbackUrl=${encodeURIComponent(ROUTES.STORE_ORDERS(locale))}`)
+  }
   return <MyOrdersClient params={params} />
 }

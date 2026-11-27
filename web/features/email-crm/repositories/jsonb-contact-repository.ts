@@ -38,6 +38,7 @@ function hydrateContact(id: string, raw: Record<string, unknown>): EmailContact 
     lastContact: parseIsoDate(raw.lastContact) ?? new Date(),
     totalInteractions: Number(raw.totalInteractions ?? 0),
     sentimentHistory,
+    ownerUserId: raw.ownerUserId != null ? String(raw.ownerUserId) : null,
   }
 }
 
@@ -58,6 +59,7 @@ function toStored(contact: Partial<EmailContact>): Record<string, unknown> {
       score: e.score,
       timestamp: e.timestamp.toISOString(),
     })),
+    ownerUserId: contact.ownerUserId ?? null,
   }
 }
 
@@ -67,13 +69,13 @@ export class JsonbContactRepository implements ContactRepository {
     return doc ? hydrateContact(doc.id, doc) : null
   }
 
-  async findByEmail(email: string): Promise<EmailContact | null> {
-    const id = contactIdForEmail(email)
+  async findByEmail(email: string, ownerUserId?: string | null): Promise<EmailContact | null> {
+    const id = contactIdForEmail(email, ownerUserId)
     return this.findById(id)
   }
 
   async create(input: ContactCreateInput): Promise<EmailContact> {
-    const id = contactIdForEmail(input.email)
+    const id = contactIdForEmail(input.email, input.ownerUserId)
     const now = new Date()
     const contact: EmailContact = {
       id,
@@ -88,6 +90,7 @@ export class JsonbContactRepository implements ContactRepository {
       lastContact: now,
       totalInteractions: 1,
       sentimentHistory: [],
+      ownerUserId: input.ownerUserId ?? null,
     }
     await upsertDoc(COLLECTION, id, toStored(contact))
     return contact
@@ -110,6 +113,9 @@ export class JsonbContactRepository implements ContactRepository {
     const filters = []
     if (params.type) {
       filters.push({ field: 'type', operator: '=' as const, value: params.type })
+    }
+    if (params.ownerUserId) {
+      filters.push({ field: 'ownerUserId', operator: '=' as const, value: params.ownerUserId })
     }
     const limit = (params.limit ?? 100) + (params.offset ?? 0)
     let results = (await queryDocs<Record<string, unknown>>({

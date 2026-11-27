@@ -1,0 +1,28 @@
+{
+  "title": "Ring Platform unterstützen",
+  "subtitle": "Hilf mit, die freie Open-Source-Plattform Ring wachsen zu lassen",
+  "body": "Ring Platform ist frei und quelloffen. Jede Veröffentlichung — React-19-Upgrades, AI-Matching, Echtzeit-Orchestrierung, White-Label-Clone-Werkzeuge — entsteht in einem kleinen, engagierten Team. Wenn Ring Platform dir beim Start deines Projekts geholfen hat, unterstütze seine Zukunft.",
+  "donateTitle": "Unterstützung via PayPal",
+  "donateBody": "Ein selbstbewusster Beitrag geht direkt ans Kernteam, finanziert Community-Hosting, Dokumentation und die nächsten Features der öffentlichen Roadmap.",
+  "donateEmail": "support@ring-platform.org",
+  "donateCta": "Via PayPal spenden",
+  "donateHint": "PayPal → {email}. Jeder Betrag zählt.",
+  "otherWaysTitle": "Weitere Wege zu helfen",
+  "ways": {
+    "hosting": {
+      "title": "Dein Projekt auf Ringdom hosten",
+      "description": "Gemanagtes Ring-Platform-Hosting — der direkteste Weg, Entwicklung zu finanzieren und Produktions-Infrastruktur zu bekommen."
+    },
+    "selfhost": {
+      "title": "Ring Platform selbst hosten",
+      "description": "Für immer kostenlos. Gib dem Repository einen Stern, melde Issues und trage Pull Requests bei."
+    },
+    "community": {
+      "title": "Community beitreten",
+      "description": "Beantworte Fragen, teile deinen Clone und hilf neuen Siedlern, ihren Weg zu finden."
+    }
+  },
+  "gratitude": "Danke, dass du Open Source unterstützt. Dein Beitrag hält Ring frei, unabhängig und vorwärtsgerichtet.",
+  "metaTitle": "Ring Platform unterstützen",
+  "metaDescription": "Unterstütze die freie Open-Source-Plattform Ring per PayPal-Spende an support@ring-platform.org — oder hoste dein Projekt auf Ringdom."
+}

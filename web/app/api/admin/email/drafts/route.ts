@@ -1,27 +1,17 @@
 import { NextResponse, connection } from 'next/server'
-import { requireEmailAdmin } from '@/features/email-crm/lib/admin-auth'
+import { requireCrmScope } from '@/features/email-crm/lib/admin-auth'
+import { crmAuthErrorResponse } from '@/features/email-crm/lib/crm-route-helpers'
+import { scopeFilter } from '@/features/email-crm/lib/crm-scope'
 import { getEmailDraftService } from '@/features/email-crm/pipeline/drafts/draft-service'
 
-// Handles GET requests to fetch pending email drafts for admins.
+// Pending drafts in the caller's scope (platform admin: all; member: own).
 export async function GET() {
-  // Establishes database connection before performing any db operations.
   await connection()
 
-  // Ensures that the requester is an email admin.
-  // Returns early with error response if not authorized.
-  const authResult = await requireEmailAdmin()
-  if ('error' in authResult) {
-    return NextResponse.json(
-      { error: authResult.error },
-      { status: authResult.status }
-    )
-  }
+  const authResult = await requireCrmScope()
+  if ('error' in authResult) return crmAuthErrorResponse(authResult)
 
-  // Fetches up to 100 pending email drafts using the email draft service.
-  // TODO: Consider making the draft limit configurable or accepting limit as query param.
-  // TODO: If large lists, consider pagination and streaming response (React 19/Next 16 supports).
-  const drafts = await getEmailDraftService().getPendingDrafts(100)
-
-  // Responds with the list of drafts in JSON format.
+  // Owner filter runs in SQL, not after a fixed-size fetch.
+  const drafts = await getEmailDraftService().getPendingDrafts(100, scopeFilter(authResult.scope))
   return NextResponse.json({ drafts })
 }

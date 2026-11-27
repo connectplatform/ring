@@ -1,9 +1,10 @@
-import { EmailThreadService } from '@/features/email-crm/services/email-thread-service'
 import { getEmailTaskService } from '@/features/email-crm/pipeline/crm/task-service'
 import type { TaskStatus, TaskType } from '@/features/email-crm/types/task'
+import { narrowChannelId, scopeFilter } from '@/features/email-crm/lib/crm-scope'
 import { withMcpGuard } from '@/app/api/mcp/v1/_lib/guard'
 import { mcpOk } from '@/app/api/mcp/v1/_lib/respond'
 import { queryInt, queryString } from '@/app/api/mcp/v1/_lib/query'
+import { EMAIL_READ_SCOPED, mcpCrmScope, platformChannelIdsForLabel } from '@/app/api/mcp/v1/email/_scope'
 
 const TASK_STATUSES = new Set<TaskStatus>(['open', 'in_progress', 'completed', 'cancelled', 'overdue'])
 const TASK_TYPES = new Set<TaskType>([
@@ -20,7 +21,8 @@ function queryLimit(request: Parameters<typeof queryInt>[0], fallback = 100, max
   return Math.min(value, max)
 }
 
-export const GET = withMcpGuard(async (request) => {
+/** GET: tasks in scope; owner, channel and status filter in SQL. */
+export const GET = withMcpGuard(async (request, actor) => {
   const statusRaw = queryString(request, 'status')
   const status =
     statusRaw && TASK_STATUSES.has(statusRaw as TaskStatus)
@@ -33,21 +35,21 @@ export const GET = withMcpGuard(async (request) => {
       ? (taskTypeRaw as TaskType)
       : undefined
 
-  const sourceChannel = queryString(request, 'sourceChannel')
-  const limit = queryLimit(request)
+  const scope = mcpCrmScope(actor)
+  const channelId = narrowChannelId(scope, queryString(request, 'channelId'))
+  if (channelId === null) return mcpOk({ items: [], total: 0 })
+  const legacyChannelIds =
+    scope.kind === 'platform' && !channelId
+      ? platformChannelIdsForLabel(queryString(request, 'sourceChannel'))
+      : undefined
 
-  let items = await getEmailTaskService().searchTasks({
+  const items = await getEmailTaskService().searchTasks({
+    ...scopeFilter(scope),
+    ...(channelId ? { channelIds: [channelId] } : legacyChannelIds ? { channelIds: legacyChannelIds } : {}),
     status,
     taskType,
-    limit: sourceChannel ? 500 : limit,
+    limit: queryLimit(request),
   })
 
-  // Optional channel filter is applied through the parent thread.
-  if (sourceChannel) {
-    const threads = await EmailThreadService.listThreads({ sourceChannel, limit: 500 })
-    const ids = new Set(threads.map((thread) => thread.id))
-    items = items.filter((task) => ids.has(task.threadId)).slice(0, limit)
-  }
-
   return mcpOk({ items, total: items.length })
-})
+}, EMAIL_READ_SCOPED)

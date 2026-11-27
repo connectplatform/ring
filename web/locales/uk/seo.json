@@ -517,5 +517,15 @@
   "fileCabinet": {
     "title": "Файлова шафа",
     "description": "Особистий файловий менеджер Ring."
+  },
+  "support": {
+    "title": "Підтримати Ring Platform",
+    "description": "Підтримайте вільну open-source платформу Ring донатом PayPal на support@ring-platform.org — або хостингом вашого проєкту на Ringdom.",
+    "keywords": [
+      "Ring Platform",
+      "support",
+      "donate",
+      "open source"
+    ]
   }
 }

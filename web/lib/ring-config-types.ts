@@ -284,6 +284,28 @@ export interface NavigationConfigSchema {
    * out of `items` are appended. `exclude` hides ids. Chrome stays on Layer1.
    */
   desktopMenu?: Pick<PlatformMenuConfig, 'items' | 'exclude'>
+  /**
+   * Desktop aside groups below the primary rail (`lib/navigation/empire-aside.ts`).
+   * Omit to keep the Layer1 default groups. Chrome stays on Layer1.
+   */
+  aside?: AsideNavConfig
+}
+
+/**
+ * Clone shaping of the desktop aside. Labels are i18n keys under `navigation.*`,
+ * kept in the clone's own locale overlay; never English in config.
+ */
+export interface AsideNavConfig {
+  /**
+   * Layer1 default item ids to hide: economics, appPublisher, globalImpact,
+   * aiWeb3, quickStart, calculator, support, hostingUpsell, roadmap.
+   * Applies to default items only, never to `extra`. A group left empty is dropped.
+   */
+  exclude?: string[]
+  /** Clone-only links rendered as their own group after the defaults. `href` is locale-agnostic (`/maps`). */
+  extra?: PlatformMenuExtraItem[]
+  /** `navigation` message key for the extra group header, e.g. `sidebar.ringdom` */
+  extraLabelKey?: string
 }
 
 /** Clone-local overflow catalog. Unknown ids are ignored unless listed in `extra`. */
@@ -686,6 +708,15 @@ export interface RingConfig {
      * Merged with the built-in Mailchimp/SendGrid/Klaviyo/… list.
      */
     unsubscribeAllowHosts?: string[]
+    /**
+     * Member-owned AI CRM (members with an active ring-membership connect their own mailbox).
+     * On by default once EMAIL_CRM_SECRET_KEY is set; `enabled: false` turns it off for the clone.
+     */
+    memberChannels?: {
+      enabled?: boolean
+      /** Max mailboxes per member (env EMAIL_CRM_MAX_CHANNELS_PER_MEMBER wins). Default 3. */
+      maxChannelsPerMember?: number
+    }
   }
   /**
    * Public /calculator feature shell (Tier B tool page).
@@ -695,6 +726,19 @@ export interface RingConfig {
     enabled?: boolean
     /** Preset id under features/calculator/presets/{id}.ts (e.g. project, deployment) */
     presetId?: string
+  }
+  /**
+   * Support / donation page shell. When `calculator.enabled === false`, the
+   * Get Started aside shows a Support item instead of Calculator.
+   * SSOT is top-level — do not nest under features.
+   */
+  support?: {
+    upsell?: {
+      /** Absolute (https://) or localized-path upsell link, e.g. https://ringdom.org/calculator */
+      href?: string
+      /** Locale key under navigation.sidebar for the upsell label (default: sidebar.hostingUpsell) */
+      labelKey?: string
+    }
   }
   /**
    * Opportunities type enablement + specialty defaults (Ring Opportunity Upgrade).

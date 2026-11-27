@@ -15,11 +15,10 @@ import {
   Store,
 } from 'lucide-react'
 import {
-  STORE_VENDOR_CATEGORY_IDS,
   STORE_VENDOR_CATEGORY_META,
   type StoreVendorCategoryId,
 } from '@/constants/store-vendor-categories'
-import { STORE_PRODUCT_CATEGORIES } from '@/lib/zod/store-product'
+import { useStoreCategories } from '@/hooks/use-store-categories'
 
 interface CategoryMultiSelectProps {
   selectedCategories: string[]
@@ -43,8 +42,7 @@ export default function CategoryMultiSelect({
   const messages = useMessages()
   const tForm = useTranslations('vendor.onboarding.form')
 
-  const configuredCategories =
-    STORE_PRODUCT_CATEGORIES.length > 0 ? [...STORE_PRODUCT_CATEGORIES] : [...STORE_VENDOR_CATEGORY_IDS]
+  const configuredCategories = useStoreCategories().map((category) => category.slug)
 
   const [isPending, startTransition] = useTransition()
 

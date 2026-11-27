@@ -28,7 +28,8 @@ import {
   type AdminStoreProductRow,
 } from '@/app/_actions/admin-store-erp'
 import { ADMIN_LIST_PAGE_SIZE } from '@/lib/admin/admin-list-dto'
-import { STORE_PRODUCT_CATEGORIES } from '@/lib/zod/store-product'
+import StoreCategoryEditor from '@/components/admin/store-category-editor'
+import { storeCategoryLabel, type AdminStoreCategory } from '@/features/store/lib/store-categories'
 import { ProductCategoryDroplist } from '@/components/store/product-category-droplist'
 import { davinciGlassSurface } from '@/lib/ui/davinci'
 
@@ -46,6 +47,10 @@ interface AdminProductsClientProps {
   initialApprovalFilter: 'all' | 'pending' | 'approved' | 'rejected'
   initialQuery: string
   initialTotal: number
+  /** Category registry with product counts (store_categories or ring-config fallback). */
+  initialCategories: AdminStoreCategory[]
+  /** False until migration 059 is applied: editor is read-only. */
+  categoriesEditable: boolean
   locale: Locale
 }
 
@@ -57,6 +62,8 @@ export default function AdminProductsClient({
   initialQuery,
   initialTotal,
   locale,
+  initialCategories,
+  categoriesEditable,
 }: AdminProductsClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -71,6 +78,7 @@ export default function AdminProductsClient({
   const [hasMore, setHasMore] = useState(initialHasMore)
   const [nextOffset, setNextOffset] = useState(initialNextOffset)
   const [quickFilter, setQuickFilter] = useState(initialQuery)
+  const [categories, setCategories] = useState(initialCategories)
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -129,8 +137,14 @@ export default function AdminProductsClient({
 
   const categoryLabel = (slug?: string) => {
     if (!slug) return '—'
-    return tCat.has(slug) ? tCat(slug) : slug
+    return storeCategoryLabel(
+      categories.find((category) => category.slug === slug),
+      locale,
+      (key) => (tCat.has(key) ? tCat(key) : key),
+      slug,
+    )
   }
+  const pickerCategories = categories.filter((category) => category.active).map((category) => category.slug)
 
   const openQuickEdit = (product: AdminStoreProductRow) => {
     if (expandedId === product.id) {
@@ -257,6 +271,13 @@ export default function AdminProductsClient({
           </Select>
         </div>
       </div>
+
+      <StoreCategoryEditor
+        locale={locale}
+        initialCategories={initialCategories}
+        editable={categoriesEditable}
+        onCategoriesChange={setCategories}
+      />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -422,7 +443,7 @@ export default function AdminProductsClient({
                                   <ProductCategoryDroplist
                                     value={draft.category}
                                     onChange={(category) => setDraft({ ...draft, category })}
-                                    categories={STORE_PRODUCT_CATEGORIES}
+                                    categories={pickerCategories}
                                     labelFor={(slug) => categoryLabel(slug)}
                                     scopeLabel={tForm('category')}
                                     placeholder={tForm('categoryPlaceholder')}

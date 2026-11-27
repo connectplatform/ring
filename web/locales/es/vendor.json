@@ -91,7 +91,8 @@
     "boostSalesTips": {
       "photos": "Añade fotos de producto de alta calidad para 3× más vistas",
       "inventory": "Actualiza el inventario a diario para mejor ranking",
-      "quality": "Destaca listados verificados y docs claros para mejor descubrimiento"
+      "quality": "Destaca listados verificados y docs claros para mejor descubrimiento",
+      "regenerative": "Destaca la sostenibilidad para bonos {symbol}"
     },
     "resourcesTitle": "Recursos para vendors",
     "resourcesDescription": "Aprende a maximizar el potencial de tu store",
@@ -274,7 +275,7 @@
       "stock": "Capacidad disponible / número de piezas",
       "stockHint": "Unidades o espacios disponibles",
       "stockPlaceholder": "50",
-      "daarPrice": "Precio del token DAAR (opcional)",
+      "daarPrice": "Precio del token {symbol} (opcional)",
       "daarPriceHint": "Derivado de UAH cuando está vacío",
       "description": "Breve descripción",
       "descriptionHint": "Texto breve (máx. 5000 caracteres)",
@@ -472,8 +473,8 @@
         "description": "Órdenes, comisiones y pagos a lo largo del canal Marketplace."
       },
       "ringRewards": {
-        "title": "Recompensas de token RING",
-        "description": "Gana recompensas de comunidad y tokens RING por listados de calidad y ventas verificadas"
+        "title": "Recompensas de token {symbol}",
+        "description": "Gana recompensas de comunidad y tokens {symbol} por listados de calidad y ventas verificadas"
       },
       "trustTier": {
         "title": "Confianza y verificación",
@@ -505,6 +506,12 @@
       "vendors": "50+ vendors",
       "activation": "Activación rápida",
       "security": "Plataforma segura"
+    },
+    "membershipGate": {
+      "title": "Se requiere membresía para abrir una tienda",
+      "body": "Abrir una tienda de vendedor es una función de la membresía Ring. Activa tu membresía para configurar tu tienda, vender productos y usar el AI CRM.",
+      "cta": "Activar membresía",
+      "error": "Se requiere una membresía Ring activa para abrir una tienda de vendedor."
     }
   }
 }

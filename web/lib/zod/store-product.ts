@@ -84,7 +84,17 @@ export const STORE_PRODUCT_CATEGORIES = (
   []
 ) as readonly ProductFieldsPreset[number][]
 
-export const storeProductCategorySchema = z.enum(STORE_PRODUCT_CATEGORIES as readonly string[])
+/**
+ * Category slug. The list is runtime data (store_categories, 059) with ring-config
+ * as fallback, so the schema only checks shape; server actions check membership
+ * via isKnownStoreCategory.
+ */
+export const storeProductCategorySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/, 'Invalid category')
 
 export const storeProductFormFieldsSchema = z.object({
   name: z.string().trim().min(3).max(100),

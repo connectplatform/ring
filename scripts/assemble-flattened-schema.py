@@ -52,7 +52,7 @@ def main() -> None:
 -- ============================================================================
 -- Version: 4.1.0
 -- Date: {date.today().isoformat()}
--- Source: prior schema.sql + data/migrations/*.sql (skips legacy 001_email_crm_schema.sql)
+-- Source: prior schema.sql + data/migrations/*.sql (skips legacy 001_email_crm_schema.sql and *.down.sql)
 -- Fresh installs: apply THIS FILE ONLY (install.sh setup-db / scripts/setup-clone-db.sh).
 -- Existing DBs: add incremental files under data/migrations/, then re-run flatten.
 -- Rebuild: scripts/flatten-schema-from-migrations.sh
@@ -80,7 +80,7 @@ END $$;
 
 INSERT INTO schema_versions (version, description)
 SELECT '4.1.0',
-       'Flattened SSOT: schema.sql absorbs migrations through 048_news_jsonb_fts + prior'
+       'Flattened SSOT: schema.sql absorbs prior schema + data/migrations (see seeds for the latest numbered version)'
 WHERE NOT EXISTS (SELECT 1 FROM schema_versions WHERE version = '4.1.0');
 """
 

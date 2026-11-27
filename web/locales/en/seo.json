@@ -519,5 +519,15 @@
   "fileCabinet": {
     "title": "File Cabinet",
     "description": "Your personal Ring file manager."
+  },
+  "support": {
+    "title": "Support Ring Platform",
+    "description": "Support the free, open-source Ring Platform via PayPal donation to support@ring-platform.org — or host your project on Ringdom.",
+    "keywords": [
+      "Ring Platform",
+      "support",
+      "donate",
+      "open source"
+    ]
   }
 }

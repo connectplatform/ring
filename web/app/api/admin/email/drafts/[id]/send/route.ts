@@ -1,60 +1,56 @@
 import { NextRequest, NextResponse, connection } from 'next/server'
-import { requireEmailAdmin } from '@/features/email-crm/lib/admin-auth'
-import { getEmailDraftService } from '@/features/email-crm/pipeline/drafts/draft-service'
+import { requireCrmScope } from '@/features/email-crm/lib/admin-auth'
+import { crmAuthErrorResponse, crmNotFound, loadDraftInScope } from '@/features/email-crm/lib/crm-route-helpers'
 import { EmailThreadService } from '@/features/email-crm/services/email-thread-service'
 import { sendDraftReply } from '@/features/email-crm/services/email-send-orchestrator'
+import { MemberSmtpUnavailableError } from '@/features/email-crm/lib/send-channel'
 
-// POST endpoint to send an email draft, given its ID
+// POST: send a draft from the thread's own channel SMTP.
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // Establish a database connection (if not already connected)
   await connection()
 
-  // Authenticate the user as an email admin
-  const authResult = await requireEmailAdmin()
-  if ('error' in authResult) {
-    // If authentication fails, respond with the error and proper status code
-    return NextResponse.json({ error: authResult.error }, { status: authResult.status })
-  }
+  const authResult = await requireCrmScope()
+  if ('error' in authResult) return crmAuthErrorResponse(authResult)
 
-  // Parse the request body as JSON; default to empty object if error occurs
   const body = await req.json().catch(() => ({}))
-
-  // Extract 'id' parameter from request - (params is a Promise, need to await)
-  // TODO: When using Next.js 16+ Route Handlers, consider using new dynamic segment param access
   const { id } = await params
 
-  // Fetch the draft email by ID. If not found, return 404 error.
-  const draft = await getEmailDraftService().getDraft(id)
-  if (!draft) {
-    return NextResponse.json({ error: 'Draft not found' }, { status: 404 })
-  }
+  const draft = await loadDraftInScope(id, authResult.scope)
+  if (!draft) return crmNotFound('Draft not found')
 
-  // Retrieve the email thread associated with the draft.
   const thread = await EmailThreadService.getThread(draft.threadId)
 
-  // Determine recipient email address: prefer explicit body value, fallback to thread data
+  // The owner, or a platform admin, may send. Either way the reply leaves from the
+  // thread's own mailbox (send-channel.ts), and the sender id is stored for audit.
+
   const toEmail = body.toEmail ?? thread?.fromEmail
-
-  // Compose the email subject: prefer explicit body value, fallback to thread subject or default
   const subject = body.subject ?? thread?.subject ?? 'Re: your inquiry'
-
-  // Ensure a toEmail target exists; if not, respond with 400 error
   if (!toEmail) {
     return NextResponse.json({ error: 'Recipient email required' }, { status: 400 })
   }
 
-  // Send the draft reply email (soft-skips when client prefers in-app chat)
-  const result = await sendDraftReply({
-    draftId: id,
-    toEmail,
-    subject,
-    threadId: draft.threadId,
-    inReplyTo: draft.messageId,
-    wasAutoSent: false,
-  })
+  let result: Awaited<ReturnType<typeof sendDraftReply>>
+  try {
+    result = await sendDraftReply({
+      draftId: id,
+      toEmail,
+      subject,
+      threadId: draft.threadId,
+      inReplyTo: draft.messageId,
+      wasAutoSent: false,
+      // The thread's channel: replies leave from the mailbox the mail came in on.
+      channelId: thread?.channelId,
+      actorUserId: authResult.session.user.id,
+    })
+  } catch (err) {
+    if (err instanceof MemberSmtpUnavailableError || (err as Error)?.name === 'MailHostRejectedError') {
+      return NextResponse.json({ error: (err as Error).message, code: 'smtp_unavailable' }, { status: 409 })
+    }
+    throw err
+  }
 
   if (result.skipped) {
     return NextResponse.json({
@@ -67,6 +63,5 @@ export async function POST(
     })
   }
 
-  // Respond with success and the new messageId
   return NextResponse.json({ success: true, messageId: result.messageId })
 }

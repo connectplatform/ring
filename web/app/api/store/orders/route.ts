@@ -10,6 +10,7 @@ import {
 import { reserveInventoryForOrder, releaseReservationsForOrder } from '@/features/store/services/inventory-sync'
 import { cartHoldOrderId } from '@/features/store/constants/stock'
 import { logger } from '@/lib/logger'
+import { toBuyerOrderRow } from '@/features/store/lib/buyer-order-view'
 
 export async function GET(req: NextRequest) {
   await connection()
@@ -21,14 +22,19 @@ export async function GET(req: NextRequest) {
     }
     const url = new URL(req.url)
     const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '20', 10) || 20, 1), 100)
-    const startAfter =
-      url.searchParams.get('startAfter') || url.searchParams.get('afterId') || undefined
+    // Cursor is the next offset (see listOrdersForUser). Non-numeric legacy cursors restart at 0.
+    const cursor =
+      url.searchParams.get('offset') ||
+      url.searchParams.get('startAfter') ||
+      url.searchParams.get('afterId') ||
+      ''
+    const offset = /^\d+$/.test(cursor) ? parseInt(cursor, 10) : 0
     const { items, lastVisible } = await StoreOrdersService.listOrdersForUser(session.user.id, {
       limit,
-      startAfter,
+      offset,
     })
     return NextResponse.json({
-      items,
+      items: items.map((item) => toBuyerOrderRow(item as unknown as Record<string, unknown>)),
       lastVisible,
       cursor: lastVisible,
       hasMore: Boolean(lastVisible),

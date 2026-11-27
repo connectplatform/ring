@@ -160,6 +160,8 @@ export class BackendSelector implements IDatabaseService {
       { collection: 'store_products', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'store_orders', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'store_user_carts', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
+      // Admin-editable store categories (059)
+      { collection: 'store_categories', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'orders', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'project_orders', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'project_deployments', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
@@ -226,6 +228,10 @@ export class BackendSelector implements IDatabaseService {
       { collection: 'email_drafts', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'email_contacts', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'email_api_usage', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
+      // Member AI CRM (058)
+      { collection: 'email_crm_channels', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
+      { collection: 'email_crm_usage', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
+      { collection: 'mcp_access_keys', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       // Telegram admin audit — queried via db() abstraction
       { collection: 'telegram_admin_audit', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       // Actively-queried via db() abstraction (comprehensive sweep 2026-07-07)

@@ -14,6 +14,7 @@ describe('orderDesktopMenuIds', () => {
       'cart',
       'favorites',
       'store',
+      'orders',
       'entities',
       'groupBuy',
     ])
@@ -40,6 +41,7 @@ describe('orderDesktopMenuIds', () => {
       'cart',
       'favorites',
       'store',
+      'orders',
       'entities',
       'groupBuy',
       'wallet',
@@ -53,7 +55,16 @@ describe('orderDesktopMenuIds', () => {
       orderDesktopMenuIds(PRIMARY, {
         items: ['cart', 'wallet'],
       }),
-    ).toEqual(['cart', 'wallet', 'store', 'entities', 'groupBuy'])
+    ).toEqual(['cart', 'wallet', 'store', 'orders', 'entities', 'groupBuy'])
+  })
+
+  it('does not auto-insert orders when the clone excludes them', () => {
+    expect(
+      orderDesktopMenuIds(PRIMARY, {
+        items: ['profile', 'cart', 'store'],
+        exclude: ['orders'],
+      }),
+    ).toEqual(['profile', 'cart', 'store', 'entities', 'groupBuy'])
   })
 
   it('hides excluded utilities when items is omitted', () => {

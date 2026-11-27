@@ -16,6 +16,7 @@ import StoreHubTabs from '@/components/admin/store-hub-tabs'
 import { listAdminStoreProducts } from '@/app/_actions/admin-store-erp'
 import { ADMIN_LIST_PAGE_SIZE } from '@/lib/admin/admin-list-dto'
 import AdminProductsClient from './admin-products-client'
+import { listAdminStoreCategories } from '@/features/store/services/store-categories-service'
 
 export async function generateMetadata({
   params,
@@ -70,12 +71,15 @@ export default async function AdminStoreProductsPage({
       : 'all'
 
   const catalogQuery = (resolvedSearch.q || '').trim().slice(0, 120)
-  const productPage = await listAdminStoreProducts({
-    limit: ADMIN_LIST_PAGE_SIZE,
-    offset: 0,
-    approvalStatus: approvalFilter,
-    q: catalogQuery,
-  })
+  const [productPage, categoryState] = await Promise.all([
+    listAdminStoreProducts({
+      limit: ADMIN_LIST_PAGE_SIZE,
+      offset: 0,
+      approvalStatus: approvalFilter,
+      q: catalogQuery,
+    }),
+    listAdminStoreCategories(),
+  ])
 
   return (
     <AdminWrapper locale={locale} pageContext="store" labels={adminLabels}>
@@ -88,6 +92,8 @@ export default async function AdminStoreProductsPage({
           initialApprovalFilter={approvalFilter}
           initialQuery={catalogQuery}
           initialTotal={productPage.total}
+          initialCategories={categoryState.categories}
+          categoriesEditable={categoryState.editable}
           locale={locale}
         />
       </Suspense>

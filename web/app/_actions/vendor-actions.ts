@@ -92,6 +92,20 @@ export async function createVendorStore(prevState: any, formData: FormData) {
       return { error: 'You already have a vendor store' }
     }
 
+    // Opening a store is a membership feature (same entitlement as the member AI CRM).
+    const { getMembershipEntitlement } = await import(
+      '@/features/membership/services/membership-entitlement'
+    )
+    const entitlement = await getMembershipEntitlement(
+      session.user.id,
+      session.user.role as string | undefined,
+    )
+    if (!entitlement.entitled) {
+      const { getTranslations } = await import('next-intl/server')
+      const t = await getTranslations({ locale, namespace: 'vendor.startPage.membershipGate' })
+      return { error: t('error'), code: 'membership_required' as const }
+    }
+
     // Extract form data
     const storeSlug = (formData.get('storeSlug') as string)?.trim()
     const storeName = (formData.get('storeName') as string)?.trim()
@@ -288,21 +302,9 @@ export async function createVendorStore(prevState: any, formData: FormData) {
       return { error: entityResult.error || 'Failed to create vendor entity' }
     }
 
-    // Update user role to include 'vendor' (if not already)
-    const userResult = await db().readDoc<Record<string, unknown> & { id: string }>('users', session.user.id)
-    if (userResult.success && userResult.data) {
-      const userData = userResult.data
-      const currentRole = (userData.role as string) || 'user'
-      const roles = currentRole.split(',').map((r: string) => r.trim())
-      
-      if (!roles.includes('vendor')) {
-        roles.push('vendor')
-        await db().updateDoc('users', session.user.id, {
-          role: roles.join(','),
-          updatedAt: new Date()
-        })
-      }
-    }
+    // Vendor status lives on the vendor entity. Do not append 'vendor' to users.role:
+    // a comma role like 'member,vendor' parses as no role and silently drops the
+    // member entitlement (store, AI CRM) of the new vendor.
 
     try {
       localizedRedirect({ locale, href: '/vendor/dashboard' })

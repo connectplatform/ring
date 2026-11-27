@@ -146,6 +146,7 @@
     "@types/pg": "^8.20.0",
     "@vercel/blob": "^2.6.1",
     "@vercel/functions": "^3.7.5",
+    "@xyflow/react": "^12.10.0",
     "astronomy-engine": "^2.1.19",
     "bs58": "^6.0.0",
     "buffer": "^6.0.3",

@@ -518,5 +518,15 @@
   "fileCabinet": {
     "title": "Akten-Schrank",
     "description": "Ihr persönlicher Ring-Dateimanager."
+  },
+  "support": {
+    "title": "Ring Platform unterstützen",
+    "description": "Unterstütze die freie Open-Source-Plattform Ring per PayPal-Spende an support@ring-platform.org — oder hoste dein Projekt auf Ringdom.",
+    "keywords": [
+      "Ring Platform",
+      "support",
+      "donate",
+      "open source"
+    ]
   }
 }

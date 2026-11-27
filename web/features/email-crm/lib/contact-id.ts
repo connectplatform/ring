@@ -1,8 +1,9 @@
-import { createHash } from 'crypto'
+import { contactIdFor } from '@/features/email-crm/lib/owner-ids'
 
-/** Stable contact document id from email address. */
-export function contactIdForEmail(email: string): string {
-  const normalized = email.toLowerCase().trim()
-  const hash = createHash('sha256').update(normalized).digest('hex').slice(0, 16)
-  return `contact_${hash}`
+/**
+ * Stable contact document id from email address.
+ * Member-owned contacts are namespaced by owner so two owners never share a row.
+ */
+export function contactIdForEmail(email: string, ownerUserId?: string | null): string {
+  return contactIdFor(email, ownerUserId)
 }

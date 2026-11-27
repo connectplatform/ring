@@ -38,7 +38,8 @@ export class EmailContactService {
     initialData?: Partial<ContactCreateInput>
   ): Promise<EmailContact> {
     // Try to find existing contact
-    const existing = await this.repository.findByEmail(email.toLowerCase());
+    const ownerUserId = initialData?.ownerUserId ?? null;
+    const existing = await this.repository.findByEmail(email.toLowerCase(), ownerUserId);
     
     if (existing) {
       // Update last contact time and increment interactions
@@ -66,6 +67,7 @@ export class EmailContactService {
       tags: initialData?.tags || [],
       metadata: initialData?.metadata || {},
       ringUserId: initialData?.ringUserId,
+      ownerUserId,
     });
     
     logger.info('[EmailContactService] Created new contact', {
@@ -87,8 +89,8 @@ export class EmailContactService {
   /**
    * Get contact by email
    */
-  async findByEmail(email: string): Promise<EmailContact | null> {
-    return this.repository.findByEmail(email.toLowerCase());
+  async findByEmail(email: string, ownerUserId?: string | null): Promise<EmailContact | null> {
+    return this.repository.findByEmail(email.toLowerCase(), ownerUserId);
   }
 
   /**
@@ -301,9 +303,12 @@ export class InMemoryContactRepository implements ContactRepository {
     return this.contacts.get(id) || null;
   }
   
-  async findByEmail(email: string): Promise<EmailContact | null> {
+  async findByEmail(email: string, ownerUserId?: string | null): Promise<EmailContact | null> {
     for (const contact of this.contacts.values()) {
-      if (contact.email.toLowerCase() === email.toLowerCase()) {
+      if (
+        contact.email.toLowerCase() === email.toLowerCase() &&
+        (contact.ownerUserId ?? null) === (ownerUserId ?? null)
+      ) {
         return contact;
       }
     }
@@ -325,6 +330,7 @@ export class InMemoryContactRepository implements ContactRepository {
       lastContact: new Date(),
       totalInteractions: 1,
       sentimentHistory: [],
+      ownerUserId: input.ownerUserId ?? null,
     };
     this.contacts.set(id, contact);
     return contact;
@@ -346,6 +352,9 @@ export class InMemoryContactRepository implements ContactRepository {
   async search(params: ContactSearchParams): Promise<EmailContact[]> {
     let results = Array.from(this.contacts.values());
     
+    if (params.ownerUserId) {
+      results = results.filter(c => c.ownerUserId === params.ownerUserId);
+    }
     if (params.email) {
       results = results.filter(c => c.email.includes(params.email!.toLowerCase()));
     }

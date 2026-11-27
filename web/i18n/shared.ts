@@ -118,6 +118,7 @@ export const sharedPathnames = {
   '/admin/crm/inbox/[id]': '/admin/crm/inbox/[id]',
   '/admin/crm/contacts': '/admin/crm/contacts',
   '/admin/crm/tasks': '/admin/crm/tasks',
+  '/admin/crm/settings': '/admin/crm/settings',
   '/admin/crm/analytics': '/admin/crm/analytics',
   '/admin/crm/drafts': '/admin/crm/drafts',
   '/roadmap': '/roadmap',

@@ -56,6 +56,10 @@ async function importLocaleFile(
       return import(`@/locales/${targetLocale}/calculator.json`)
         .then((m) => m.default)
         .catch(() => ({}))
+    case 'support':
+      return import(`@/locales/${targetLocale}/support.json`)
+        .then((m) => m.default)
+        .catch(() => ({}))
     case 'roadmap':
       return import(`@/locales/${targetLocale}/roadmap.json`)
         .then((m) => m.default)
@@ -235,6 +239,7 @@ function assembleMessages(loaded: Partial<Record<LocaleFileId, JsonRecord>>): Js
   if (loaded.about) messages.about = loaded.about
   if (loaded['about-publisher']) messages['about-publisher'] = loaded['about-publisher']
   if (loaded.calculator) messages.calculator = loaded.calculator
+  if (loaded.support) messages.support = loaded.support
   if (loaded.roadmap) messages.roadmap = loaded.roadmap
   if (loaded.terms) messages.terms = loaded.terms
   if (loaded.filters) messages.filters = loaded.filters

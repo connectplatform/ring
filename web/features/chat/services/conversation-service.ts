@@ -363,8 +363,7 @@ export class ConversationService {
           const user = userResult.data;
           const avatarUrl = user.image || user.photoURL || participant.avatarUrl;
           const displayName =
-            user.name || user.username || participant.displayName;
-          const publicProfile =
+            user.name || user.username || participant.displayName;          const publicProfile =
             user.publicProfile === true ||
             user.publicProfile === 'true' ||
             user.publicProfile === 1 ||
@@ -389,6 +388,21 @@ export class ConversationService {
         }
       }),
     );
+
+    // Presence source of truth: the unified hub's live socket registry.
+    // The stored isOnline flag was a Firebase-RTDB-era field hardcoded false
+    // since the tunnel migration (2026-11-15: both parties always showed
+    // "offline"). Refresh per participant at read time — header/roster dots
+    // become accurate on every detail fetch (≤30s with the safety poll).
+    try {
+      const { getTunnelHub } = await import('@/lib/tunnel/hub')
+      const hub = getTunnelHub()
+      for (const participant of participants) {
+        participant.isOnline = hub.isUserConnected(participant.userId)
+      }
+    } catch {
+      /* non-fatal — keep stored flags */
+    }
 
     // NOTE: do NOT backfill shared metadata.directUserName per viewer — it is a
     // single perspective-less field; a viewer-side backfill wrote THEIR peer's

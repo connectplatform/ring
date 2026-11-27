@@ -1,6 +1,7 @@
 /**
- * Community stub SSOT — copied to project-order.ts when empire DX is not linked.
- * Empire: ring-platform-org/web/lib/payments/conductor/handlers/project-order.ts
+ * Community stub SSOT — no-op handler so webhook-dispatcher imports resolve on community builds.
+ * Real project-order processing lives on Empire ring-ringdom-org
+ * (ringdom-clones/ring-ringdom-org/web/lib/payments/conductor/handlers/project-order.ts).
  */
 import 'server-only'
 

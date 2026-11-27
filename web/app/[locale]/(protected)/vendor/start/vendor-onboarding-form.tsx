@@ -25,6 +25,7 @@ import {
   type GenerativeGalleryValue,
 } from '@/features/generative-media/types'
 import { createVendorStore } from '@/app/_actions/vendor-actions'
+import { ROUTES } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
 import { cn } from '@/lib/utils'
 import { davinciGlassSurface, davinciCtaPrimary } from '@/lib/ui/davinci'
@@ -381,6 +382,14 @@ export default function VendorOnboardingForm({ locale }: VendorOnboardingFormPro
           {state?.error ? (
             <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4">
               <p className="text-sm font-medium text-destructive">{state.error}</p>
+              {state?.code === 'membership_required' ? (
+                <a
+                  href={ROUTES.MEMBERSHIP(locale)}
+                  className="mt-2 inline-block text-sm font-medium text-primary underline"
+                >
+                  {tStartPage('membershipGate.cta')}
+                </a>
+              ) : null}
             </div>
           ) : null}
 

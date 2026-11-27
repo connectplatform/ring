@@ -63,7 +63,13 @@
       "description": "Tareas del chat"
     },
     "tapOutside": "Toca fuera para cerrar",
-    "anonymous": "Anónimo"
+    "anonymous": "Anónimo",
+    "calculator": {
+      "description": "Planifica tu proyecto Ring con IA"
+    },
+    "orders": {
+      "description": "Compras, pagos y entrega"
+    }
   },
   "close": "Cerrar",
   "home": "Inicio",
@@ -163,7 +169,9 @@
     "economics": "Economía",
     "calculateYourProject": "Calcula tu proyecto",
     "calculateYourProjectDesc": "Elige opciones para tu clon de proyecto con IA; paga con {token} o tarjeta.",
-    "calculatorCta": "Planificador"
+    "calculatorCta": "Planificador",
+    "support": "Soporte",
+    "hostingUpsell": "Aloja tu proyecto en Ringdom"
   },
   "userRole": {
     "superadmin": "Superadministrador",
@@ -324,5 +332,6 @@
   "nft": "NFT",
   "tasks": "Tareas",
   "cart": "Carrito",
-  "favorites": "Favoritos"
+  "favorites": "Favoritos",
+  "myOrders": "Mis pedidos"
 }

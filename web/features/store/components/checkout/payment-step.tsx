@@ -67,9 +67,10 @@ export function PaymentStep({ method, setMethod }: PaymentStepProps) {
       case 'native_token':
         return {
           id,
-          name: t('nativeToken', { default: 'Native token' }),
+          name: t('nativeToken', { symbol: nativeSymbol, default: nativeSymbol }),
           description: t('nativeTokenDescription', {
-            default: 'Pay with on-chain native token',
+            symbol: nativeSymbol,
+            default: `Pay with ${nativeSymbol} on-chain`,
           }),
           icon: <Wallet className="h-5 w-5" />,
           enabled: rail.enabled,

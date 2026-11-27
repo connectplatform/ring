@@ -67,18 +67,8 @@ export const getOpportunitiesForRole = cache(async (
       }
     }
 
-    const visibleMapped =
-      resolvedRole === UserRolesArray.visitor
-        ? mapped.filter(
-            (item) =>
-              item.isConfidential !== true &&
-              (item.visibility === 'public' ||
-                item.visibility === undefined ||
-                item.visibility === null),
-          )
-        : mapped
-
-    const opportunities = await attachOpportunityFeedFields(visibleMapped, {
+    // Visibility/status filters ran in SQL before LIMIT; do not post-filter (short pages).
+    const opportunities = await attachOpportunityFeedFields(mapped, {
       viewerUserId,
       viewerRole: viewerRole ?? resolvedRole,
     })

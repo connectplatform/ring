@@ -16,23 +16,28 @@ type OrderRow = Order & Record<string, unknown> & { id: string }
 type StoreOrderRow = StoreOrder & Record<string, unknown> & { id: string }
 
 export const StoreOrdersService = {
-  listOrdersForUser: cache(async (userId: string, opts?: { limit?: number; startAfter?: string }) => {
+  /**
+   * Buyer order history, newest first. Offset paging: `lastVisible` is the next
+   * offset as a string, or null when this page was the last one.
+   */
+  listOrdersForUser: cache(async (userId: string, opts?: { limit?: number; offset?: number }) => {
     try {
       const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 100)
-      
+      const offset = Math.max(0, Math.floor(opts?.offset ?? 0))
+
       const result = await db().queryDocs<OrderRow>({
         collection: 'orders',
         filters: [{ field: 'userId', operator: '=', value: userId }],
         orderBy: [{ field: 'createdAt', direction: 'desc' }],
-        pagination: { limit }
+        pagination: { limit, offset }
       })
-      
+
       if (!result.success) {
         return { items: [], lastVisible: null }
       }
-      
+
       const items = result.data
-      const lastVisible = items.length > 0 ? items[items.length - 1].id : null
+      const lastVisible = items.length >= limit ? String(offset + items.length) : null
         
       return { items, lastVisible }
     } catch (error) {

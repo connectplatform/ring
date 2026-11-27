@@ -47,6 +47,12 @@ export interface ResolvedCrmChannel {
   name: string
   flow: ChannelFlow
   config: EmailConfig
+  /** Member owner. Null/undefined = platform channel from ring-config. */
+  ownerUserId?: string | null
+  /** Member AI consultant settings (member channels only). */
+  ai?: import('@/features/email-crm/types/member-channel').MemberChannelAiSettings
+  /** Member channel whose owner ran out of credits: store mail, no AI. */
+  billingPaused?: boolean
 }
 
 function secretPrefix(channel: Pick<EmailCrmChannelConfig, 'id' | 'secretEnvPrefix'>): string {
@@ -175,6 +181,44 @@ export const emailConfig: EmailConfig = legacyPrimaryChannel().config
 export function getChannelById(channelId: string | undefined | null): ResolvedCrmChannel | null {
   if (!channelId) return null
   return loadCrmChannels().find((c) => c.id === channelId) || null
+}
+
+/**
+ * Platform channels (ring-config) plus member channels from email_crm_channels.
+ * Member channels are included only when the clone allows them, the channel is
+ * enabled and its owner still has an active or grace-period membership.
+ * Lapsed owners are skipped (processing paused, data kept).
+ */
+export async function loadAllCrmChannels(): Promise<ResolvedCrmChannel[]> {
+  const platform = loadCrmChannels().map((c) => ({ ...c, ownerUserId: null }))
+  try {
+    const { loadActiveMemberChannels } = await import(
+      '@/features/email-crm/services/member-channel-runtime'
+    )
+    return [...platform, ...(await loadActiveMemberChannels())]
+  } catch {
+    return platform
+  }
+}
+
+/**
+ * Channel by id across platform and member channels (send path).
+ * Returns member channels even when billing is paused: a human may still send.
+ */
+export async function resolveChannelById(
+  channelId: string | undefined | null,
+): Promise<ResolvedCrmChannel | null> {
+  if (!channelId) return null
+  const platform = getChannelById(channelId)
+  if (platform) return { ...platform, ownerUserId: null }
+  try {
+    const { resolveMemberChannelById } = await import(
+      '@/features/email-crm/services/member-channel-runtime'
+    )
+    return await resolveMemberChannelById(channelId)
+  } catch {
+    return null
+  }
 }
 
 export function validateEmailConfig(config: EmailConfig = getPrimaryEmailConfig()): {

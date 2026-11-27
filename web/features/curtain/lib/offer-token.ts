@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import { CURTAIN_ATTR_MAX_AGE_SECONDS } from '@/features/curtain/constants'
+import { resolveHmacSigningSecret } from '@/lib/auth/hmac-signing-secret'
 
 export type CurtainOfferTokenPayload = {
   offerId: string
@@ -11,28 +12,33 @@ export type CurtainOfferTokenPayload = {
 
 const SKEW_MS = 60_000
 
-function signingSecret(): string {
-  return (
-    process.env.AUTH_SECRET?.trim() ||
-    process.env.NEXTAUTH_SECRET?.trim() ||
-    'ring-curtain-offer-dev'
-  )
+/** null = no usable secret in production: refuse to sign or verify (fail closed). */
+function signingSecret(): string | null {
+  return resolveHmacSigningSecret('curtain-offer')
 }
 
 function encode(payload: CurtainOfferTokenPayload): string {
   return Buffer.from(JSON.stringify(payload)).toString('base64url')
 }
 
-export function signCurtainOffer(payload: CurtainOfferTokenPayload): string {
+/**
+ * Returns undefined when no signing secret is configured. The offer can still be
+ * shown, but it carries no token, so it can never earn commission attribution.
+ */
+export function signCurtainOffer(payload: CurtainOfferTokenPayload): string | undefined {
+  const secret = signingSecret()
+  if (!secret) return undefined
   const body = encode(payload)
-  const sig = createHmac('sha256', signingSecret()).update(body).digest('base64url')
+  const sig = createHmac('sha256', secret).update(body).digest('base64url')
   return `${body}.${sig}`
 }
 
 export function verifyCurtainOfferToken(token: string, now = Date.now()): CurtainOfferTokenPayload | null {
   const [body, sig] = token.split('.')
   if (!body || !sig || token.split('.').length !== 2) return null
-  const expected = createHmac('sha256', signingSecret()).update(body).digest('base64url')
+  const secret = signingSecret()
+  if (!secret) return null
+  const expected = createHmac('sha256', secret).update(body).digest('base64url')
   try {
     const a = Buffer.from(sig)
     const b = Buffer.from(expected)

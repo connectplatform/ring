@@ -15,22 +15,17 @@ import {
 } from '@/features/auth/user-role'
 import {
   Bell,
-  Calculator,
-  Coins,
   FileText,
-  Globe,
   Heart,
   ListTodo,
-  Map,
   MessageCircle,
   Gamepad2,
   Moon,
-  Rocket,
+  Package,
   ShoppingCart,
   Sun,
   User,
   Wallet,
-  Zap,
 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { ROUTES } from '@/constants/routes'
@@ -38,7 +33,7 @@ import { useNotificationContext } from '@/features/notifications/components/noti
 import { useOptionalStore } from '@/features/store/context'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { getClientNativeTokenSymbol, getClientSiteName } from '@/lib/ring-config-client'
-import { hideEmpireAsideGroups } from '@/lib/navigation/empire-aside'
+import { hideEmpireAsideGroups, resolveEmpireAsideGroups } from '@/lib/navigation/empire-aside'
 import {
   resolveDesktopPrimaryNav,
   resolvePackAsideNav,
@@ -137,7 +132,7 @@ export function SidebarSyncedLayout({
   const userRole = resolveSessionUserRole(session?.user?.role)
   const showAdminToggle = hasMemberPrivileges(session?.user?.role)
   const hideEmpireExtras = hideEmpireAsideGroups()
-  const hideConcepts = hasConfidentialAccess(userRole) || hideEmpireExtras
+  const confidential = hasConfidentialAccess(userRole)
 
   useEffect(() => {
     setMounted(true)
@@ -264,6 +259,13 @@ export function SidebarSyncedLayout({
             rail: <ShoppingCart className={ICON} strokeWidth={1.5} />,
             aside: <AsideLabel title={tStore('cart.title')} count={cartCount} />,
           },
+        orders: {
+            kind: 'pair',
+            key: 'orders',
+            href: ROUTES.STORE_ORDERS(locale),
+            rail: <Package className={ICON} strokeWidth={1.5} />,
+            aside: <AsideLabel title={tNav('myOrders')} />,
+          },
         favorites: {
             kind: 'pair',
             key: 'favorites',
@@ -305,76 +307,17 @@ export function SidebarSyncedLayout({
       }
     }
 
-    if (!hideConcepts) {
-      list.push({
-        kind: 'section',
-        key: 'concepts-h',
-        label: tNav('sidebar.concepts', { default: 'Platform Concepts' }),
-      })
-      for (const item of [
-        {
-          key: 'ring-economy',
-          href: ROUTES.TOKEN_ECONOMY(locale),
-          label: `${nativeSymbol} ${tNav('sidebar.economics')}`,
-          icon: <Coins className={ICON} strokeWidth={1.5} />,
-        },
-        {
-          key: 'app-publisher',
-          href: ROUTES.ABOUT_PUBLISHER(locale),
-          label: tNav('sidebar.appPublisher'),
-          icon: <Heart className={ICON} strokeWidth={1.5} />,
-        },
-        {
-          key: 'global-impact',
-          href: ROUTES.GLOBAL_IMPACT(locale),
-          label: tNav('sidebar.globalImpact'),
-          icon: <Globe className={ICON} strokeWidth={1.5} />,
-        },
-        {
-          key: 'ai-web3',
-          href: ROUTES.AI_WEB3(locale),
-          label: tNav('sidebar.aiMeetsWeb3'),
-          icon: <Zap className={ICON} strokeWidth={1.5} />,
-        },
-      ]) {
+    // Concepts / Get Started / clone extra groups (lib/navigation/empire-aside.ts).
+    for (const group of resolveEmpireAsideGroups({ locale, tNav, pathname, nativeSymbol, confidential })) {
+      list.push({ kind: 'section', key: `${group.id}-h`, label: group.label })
+      for (const entry of group.items) {
+        const Icon = getPrimaryNavIcon(entry.icon)
         list.push({
           kind: 'pair',
-          key: item.key,
-          href: item.href,
-          rail: item.icon,
-          aside: <span className="truncate text-[16px]">{item.label}</span>,
-        })
-      }
-    }
-
-    if (!hideEmpireExtras) {
-      list.push({ kind: 'section', key: 'started-h', label: tNav('sidebar.getStarted') })
-      for (const item of [
-        {
-          key: 'quick-start',
-          href: ROUTES.DOCS_GETTING_STARTED(locale),
-          label: tNav('sidebar.quickStart'),
-          icon: <Rocket className={ICON} strokeWidth={1.5} />,
-        },
-        {
-          key: 'calculator',
-          href: ROUTES.CALCULATOR(locale),
-          label: tNav('sidebar.calculatorCta'),
-          icon: <Calculator className={ICON} strokeWidth={1.5} />,
-        },
-        {
-          key: 'roadmap',
-          href: ROUTES.ROADMAP(locale),
-          label: tNav('sidebar.roadmap'),
-          icon: <Map className={ICON} strokeWidth={1.5} />,
-        },
-      ]) {
-        list.push({
-          kind: 'pair',
-          key: item.key,
-          href: item.href,
-          rail: item.icon,
-          aside: <span className="truncate text-[16px]">{item.label}</span>,
+          key: `aside-${group.id}-${entry.id}`,
+          href: entry.href,
+          rail: <Icon className={ICON} strokeWidth={1.5} />,
+          aside: <span className="truncate text-[16px]">{entry.label}</span>,
         })
       }
     }
@@ -382,8 +325,8 @@ export function SidebarSyncedLayout({
     return list
   }, [
     cartCount,
+    confidential,
     favorites.length,
-    hideConcepts,
     hideEmpireExtras,
     locale,
     messagesCount,

@@ -1,12 +1,16 @@
 import type { ComponentType } from 'react'
 import {
   BarChart3,
+  Bot,
   DollarSign,
   FilePlus,
   FileText,
+  Inbox,
+  ListChecks,
   Package,
   Settings,
   ShoppingBag,
+  Users,
 } from 'lucide-react'
 import {
   getRailSubmenu,
@@ -77,6 +81,13 @@ export type AdminSupermenuCopy = {
   nftTemplates: string
   nftMint: string
   web3Settings: string
+  /** Member AI CRM (membership feature, next to the vendor store). */
+  aiCrmHeading?: string
+  aiCrmInbox?: string
+  aiCrmDrafts?: string
+  aiCrmTasks?: string
+  aiCrmContacts?: string
+  aiCrmSettings?: string
 }
 
 const DEFAULT_LABELS: Record<string, string> = {
@@ -444,6 +455,45 @@ export function buildAdminSupermenuModel({
         },
       ]
       for (const item of vendorItems) pushLink(entries, seen, item)
+    }
+    // AI CRM: a membership feature like the store. Members see their own CRM;
+    // platform admins reach the full CRM from the Email & CRM group instead.
+    // The pages enforce the membership entitlement (role + active subscription).
+    if (!isAdmin) {
+      entries.push({ kind: 'heading', id: 'ai-crm-heading', label: copy.aiCrmHeading || 'AI CRM' })
+      const aiCrmItems: SupermenuLeaf[] = [
+        {
+          id: 'ai-crm-inbox',
+          label: copy.aiCrmInbox || 'Inbox',
+          href: stripLocalePrefix(ROUTES.ADMIN_CRM_INBOX(locale)),
+          icon: Inbox,
+        },
+        {
+          id: 'ai-crm-drafts',
+          label: copy.aiCrmDrafts || 'Drafts',
+          href: stripLocalePrefix(ROUTES.ADMIN_CRM_DRAFTS(locale)),
+          icon: FileText,
+        },
+        {
+          id: 'ai-crm-tasks',
+          label: copy.aiCrmTasks || 'Tasks',
+          href: stripLocalePrefix(ROUTES.ADMIN_CRM_TASKS(locale)),
+          icon: ListChecks,
+        },
+        {
+          id: 'ai-crm-contacts',
+          label: copy.aiCrmContacts || 'Contacts',
+          href: stripLocalePrefix(ROUTES.ADMIN_CRM_CONTACTS(locale)),
+          icon: Users,
+        },
+        {
+          id: 'ai-crm-settings',
+          label: copy.aiCrmSettings || 'AI consultant',
+          href: stripLocalePrefix(ROUTES.ADMIN_CRM_SETTINGS(locale)),
+          icon: Bot,
+        },
+      ]
+      for (const item of aiCrmItems) pushLink(entries, seen, item)
     }
     if (entries.some((e) => e.kind === 'link')) {
       groupsOut.push({ id: 'commerce', title: copy.commerceTitle, entries })

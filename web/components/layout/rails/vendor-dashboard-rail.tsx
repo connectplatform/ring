@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { getClientNativeTokenSymbol } from '@/lib/ring-config-client'
 
 export interface VendorDashboardRailProps {
   locale: string
@@ -33,6 +34,7 @@ export interface VendorDashboardRailProps {
 export function VendorDashboardRail({ locale, onNavigate }: VendorDashboardRailProps) {
   const router = useRouter()
   const t = useTranslations('vendor.dashboard')
+  const nativeSymbol = getClientNativeTokenSymbol()
 
   const quickActions = [
     { id: 'products', label: t('quickActions.manageProducts'), icon: Package, href: `/${locale}/vendor/products` },
@@ -94,7 +96,7 @@ export function VendorDashboardRail({ locale, onNavigate }: VendorDashboardRailP
           </div>
           <div className="flex items-start gap-2">
             <span className="text-emerald-500">✓</span>
-            <p>{t('boostSalesTips.quality')}</p>
+            <p>{t('boostSalesTips.quality', { symbol: nativeSymbol })}</p>
           </div>
         </CardContent>
       </Card>

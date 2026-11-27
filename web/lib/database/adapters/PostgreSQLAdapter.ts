@@ -134,6 +134,9 @@ export class PostgreSQLAdapter implements IDatabaseService {
     store_orders: new Set([
       'id', 'created_at', 'updated_at'
     ]),
+    store_categories: new Set([
+      'id', 'created_at', 'updated_at'
+    ]),
     orders: new Set([
       'id', 'created_at', 'updated_at'
     ]),

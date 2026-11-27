@@ -2,8 +2,8 @@
 -- PostgreSQL Schema for Ring Platform (flattened SSOT)
 -- ============================================================================
 -- Version: 4.1.0
--- Date: 2026-08-10
--- Source: prior schema.sql + data/migrations/*.sql (skips legacy 001_email_crm_schema.sql)
+-- Date: 2026-11-27
+-- Source: prior schema.sql + data/migrations/*.sql (skips legacy 001_email_crm_schema.sql and *.down.sql)
 -- Fresh installs: apply THIS FILE ONLY (install.sh setup-db / scripts/setup-clone-db.sh).
 -- Existing DBs: add incremental files under data/migrations/, then re-run flatten.
 -- Rebuild: scripts/flatten-schema-from-migrations.sh
@@ -18,7 +18,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 --
 
 
--- Dumped from database version 18.4 (Homebrew)
+-- Dumped from database version 18.6 (Homebrew)
 
 SET client_encoding = 'UTF8';
 
@@ -179,7 +179,7 @@ CREATE TABLE public.analytics_events (
 -- Name: TABLE analytics_events; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.analytics_events IS 'Client app/navigation telemetry — JSONB; one row per event';
+COMMENT ON TABLE public.analytics_events IS 'Client app/navigation telemetry — JSONB; curtain_* events: curtain_shown, curtain_response, curtain_cta, curtain_suppress';
 
 
 --
@@ -379,6 +379,25 @@ COMMENT ON COLUMN public.currencies.symbol IS 'Currency display symbol (e.g., $,
 
 
 --
+-- Name: curtain_preferences; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.curtain_preferences (
+    id character varying(255) NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE curtain_preferences; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.curtain_preferences IS 'Per-user curtain offer prefs: not_for_me forever, not_today 24h, impression caps';
+
+
+--
 -- Name: delivery_zones; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -471,6 +490,44 @@ CREATE TABLE public.email_contacts (
 --
 
 COMMENT ON TABLE public.email_contacts IS 'Email CRM contacts (leads, customers, partners)';
+
+
+--
+-- Name: email_crm_channels; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_crm_channels (
+    id character varying(255) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE email_crm_channels; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.email_crm_channels IS 'Member-owned AI CRM mailboxes (encrypted credentials, AI consultant settings)';
+
+
+--
+-- Name: email_crm_usage; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_crm_usage (
+    id character varying(512) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE email_crm_usage; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.email_crm_usage IS 'Member AI CRM usage: cost x markup charged to credit balance';
 
 
 --
@@ -916,6 +973,25 @@ CREATE TABLE public.matcher_verification_events (
 --
 
 COMMENT ON TABLE public.matcher_verification_events IS 'Matcher/admin verification queue fed by procedure submit and review actions';
+
+
+--
+-- Name: mcp_access_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mcp_access_keys (
+    id character varying(255) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE mcp_access_keys; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.mcp_access_keys IS 'Hashed member MCP keys scoped to one owner (email routes only)';
 
 
 --
@@ -1402,6 +1478,13 @@ COMMENT ON TABLE public.phone_login_tokens IS 'Phone login OTP challenges — Ga
 
 
 --
+-- Name: COLUMN phone_login_tokens.code_hash; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.phone_login_tokens.code_hash IS 'HMAC-SHA256 of self-issued OTP (WhatsApp/SMS); NULL for Telegram Gateway';
+
+
+--
 -- Name: platform_settings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1805,6 +1888,46 @@ COMMENT ON TABLE public.stock_movements IS 'ERP inventory audit trail (sales, re
 
 
 --
+-- Name: store_cart_lines; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.store_cart_lines (
+    user_id character varying(255) NOT NULL,
+    product_id character varying(255) NOT NULL,
+    qty integer DEFAULT 0 NOT NULL,
+    waiting boolean DEFAULT false NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT store_cart_lines_qty_nonnegative CHECK ((qty >= 0))
+);
+
+
+--
+-- Name: TABLE store_cart_lines; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.store_cart_lines IS 'Cart demand index. One row per buyer and product. waiting=true is a backorder held at qty 0 until a warehouse can ship.';
+
+
+--
+-- Name: store_categories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.store_categories (
+    id character varying(255) NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE store_categories; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.store_categories IS 'Admin-editable store product categories. id = slug used in store_products.data.category. Empty table falls back to ring-config store.storeCategories.';
+
+
+--
 -- Name: store_orders; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1899,25 +2022,6 @@ CREATE TABLE public.store_user_carts (
 --
 
 COMMENT ON TABLE public.store_user_carts IS 'Session cart mirror for authenticated buyers (agent tools + client hydrate)';
-
-
---
--- Name: store_cart_lines; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.store_cart_lines (
-    user_id character varying(255) NOT NULL,
-    product_id character varying(255) NOT NULL,
-    qty integer DEFAULT 0 NOT NULL,
-    waiting boolean DEFAULT false NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT store_cart_lines_pkey PRIMARY KEY (user_id, product_id),
-    CONSTRAINT store_cart_lines_qty_nonnegative CHECK (qty >= 0)
-);
-
-COMMENT ON TABLE public.store_cart_lines IS 'Cart demand index. One row per buyer and product. waiting=true is a backorder held at qty 0 until a warehouse can ship.';
-
-CREATE INDEX idx_store_cart_lines_product ON public.store_cart_lines USING btree (product_id) INCLUDE (qty, waiting);
 
 
 --
@@ -2031,7 +2135,6 @@ COMMENT ON COLUMN public.telegram_admin_audit.result IS 'Operation results and r
 COMMENT ON COLUMN public.telegram_admin_audit.error IS 'Error message if operation failed';
 
 
-
 --
 -- Name: token_mint_events; Type: TABLE; Schema: public; Owner: -
 --
@@ -2041,8 +2144,8 @@ CREATE TABLE public.token_mint_events (
     project_id character varying(255) NOT NULL,
     superadmin_user_id character varying(255) NOT NULL,
     superadmin_email character varying(255),
-    amount numeric(40, 18) NOT NULL,
-    amount_raw numeric(78, 0) NOT NULL,
+    amount numeric(40,18) NOT NULL,
+    amount_raw numeric(78,0) NOT NULL,
     mint_address character varying(255) NOT NULL,
     destination character varying(255) NOT NULL,
     tx_signature character varying(255),
@@ -2053,21 +2156,51 @@ CREATE TABLE public.token_mint_events (
     error text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT token_mint_events_pkey PRIMARY KEY (id),
-    CONSTRAINT token_mint_events_tx_signature_key UNIQUE (tx_signature),
-    CONSTRAINT token_mint_events_kind_check CHECK (kind::text = ANY (ARRAY['mint'::character varying, 'burn'::character varying]::text[])),
-    CONSTRAINT token_mint_events_status_check CHECK (status IN ('pending', 'confirmed', 'failed'))
+    CONSTRAINT token_mint_events_kind_check CHECK (((kind)::text = ANY ((ARRAY['mint'::character varying, 'burn'::character varying])::text[]))),
+    CONSTRAINT token_mint_events_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('confirmed'::character varying)::text, ('failed'::character varying)::text])))
 );
+
+
+--
+-- Name: TABLE token_mint_events; Type: COMMENT; Schema: public; Owner: -
+--
 
 COMMENT ON TABLE public.token_mint_events IS 'Superadmin native-token mint audit. project_id names the clone that triggered the mint so two projects sharing one mint can be joined.';
 
-CREATE INDEX idx_token_mint_events_created_at ON public.token_mint_events USING btree (created_at DESC);
 
-CREATE INDEX idx_token_mint_events_mint ON public.token_mint_events USING btree (mint_address);
+--
+-- Name: COLUMN token_mint_events.amount; Type: COMMENT; Schema: public; Owner: -
+--
 
-CREATE INDEX idx_token_mint_events_project_id ON public.token_mint_events USING btree (project_id);
+COMMENT ON COLUMN public.token_mint_events.amount IS 'UI amount in mint decimals (not raw base units).';
 
-CREATE INDEX idx_token_mint_events_kind ON public.token_mint_events USING btree (kind, created_at DESC);
+
+--
+-- Name: COLUMN token_mint_events.amount_raw; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.token_mint_events.amount_raw IS 'Integer base units from the mint instruction.';
+
+
+--
+-- Name: COLUMN token_mint_events.destination; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.token_mint_events.destination IS 'Token account that received the minted supply (usually the treasury ATA).';
+
+
+--
+-- Name: COLUMN token_mint_events.tx_signature; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.token_mint_events.tx_signature IS 'Solana transaction signature. Unique when set; null while pending.';
+
+
+--
+-- Name: COLUMN token_mint_events.cluster; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.token_mint_events.cluster IS 'Solana cluster or network (e.g. devnet, mainnet-beta).';
 
 
 --
@@ -2109,25 +2242,6 @@ COMMENT ON TABLE public.user_content_interactions IS 'Opportunity feed save/not_
 
 
 --
--- Name: user_favorites; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.user_favorites (
-    id character varying(255) NOT NULL,
-    data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now()
-);
-
-
---
--- Name: TABLE user_favorites; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.user_favorites IS 'Per-user favorites (product/entity/opportunity/content/user) — snake_case JSONB keys';
-
-
---
 -- Name: user_device_telemetry; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2144,6 +2258,25 @@ CREATE TABLE public.user_device_telemetry (
 --
 
 COMMENT ON TABLE public.user_device_telemetry IS 'Last-known device/session telemetry per user+device+domain — JSONB upsert (Ring Analytics)';
+
+
+--
+-- Name: user_favorites; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_favorites (
+    id character varying(255) NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE user_favorites; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.user_favorites IS 'Per-user favorites (product/entity/opportunity/content/user) — snake_case JSONB keys';
 
 
 --
@@ -2398,25 +2531,6 @@ COMMENT ON TABLE public.wallet_transactions IS 'Blockchain wallet transactions (
 
 
 --
--- Name: warehouses; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.warehouses (
-    id character varying(255) NOT NULL,
-    data jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now()
-);
-
-
---
--- Name: TABLE warehouses; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.warehouses IS 'Ring inventory locations (platform warehouse directory). Not Nova Post carrier branches.';
-
-
---
 -- Name: warehouse_assignments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2433,6 +2547,25 @@ CREATE TABLE public.warehouse_assignments (
 --
 
 COMMENT ON TABLE public.warehouse_assignments IS 'Ring users assigned to operate a Ring inventory warehouse. Not Nova Post branches.';
+
+
+--
+-- Name: warehouses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.warehouses (
+    id character varying(255) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE warehouses; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.warehouses IS 'Ring inventory locations (platform warehouse directory). Not Nova Post carrier branches.';
 
 
 --
@@ -2608,6 +2741,14 @@ ALTER TABLE ONLY public.currencies
 
 
 --
+-- Name: curtain_preferences curtain_preferences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.curtain_preferences
+    ADD CONSTRAINT curtain_preferences_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: delivery_zones delivery_zones_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2645,6 +2786,22 @@ ALTER TABLE ONLY public.email_api_usage
 
 ALTER TABLE ONLY public.email_contacts
     ADD CONSTRAINT email_contacts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: email_crm_channels email_crm_channels_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_crm_channels
+    ADD CONSTRAINT email_crm_channels_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: email_crm_usage email_crm_usage_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_crm_usage
+    ADD CONSTRAINT email_crm_usage_pkey PRIMARY KEY (id);
 
 
 --
@@ -2821,6 +2978,14 @@ ALTER TABLE ONLY public.matcher_moderation_events
 
 ALTER TABLE ONLY public.matcher_verification_events
     ADD CONSTRAINT matcher_verification_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mcp_access_keys mcp_access_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mcp_access_keys
+    ADD CONSTRAINT mcp_access_keys_pkey PRIMARY KEY (id);
 
 
 --
@@ -3176,6 +3341,22 @@ ALTER TABLE ONLY public.stock_movements
 
 
 --
+-- Name: store_cart_lines store_cart_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.store_cart_lines
+    ADD CONSTRAINT store_cart_lines_pkey PRIMARY KEY (user_id, product_id);
+
+
+--
+-- Name: store_categories store_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.store_categories
+    ADD CONSTRAINT store_categories_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: store_orders store_orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3232,6 +3413,22 @@ ALTER TABLE ONLY public.telegram_admin_audit
 
 
 --
+-- Name: token_mint_events token_mint_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_mint_events
+    ADD CONSTRAINT token_mint_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: token_mint_events token_mint_events_tx_signature_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.token_mint_events
+    ADD CONSTRAINT token_mint_events_tx_signature_key UNIQUE (tx_signature);
+
+
+--
 -- Name: user_addresses user_addresses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3248,19 +3445,19 @@ ALTER TABLE ONLY public.user_content_interactions
 
 
 --
--- Name: user_favorites user_favorites_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.user_favorites
-    ADD CONSTRAINT user_favorites_pkey PRIMARY KEY (id);
-
-
---
 -- Name: user_device_telemetry user_device_telemetry_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_device_telemetry
     ADD CONSTRAINT user_device_telemetry_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_favorites user_favorites_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_favorites
+    ADD CONSTRAINT user_favorites_pkey PRIMARY KEY (id);
 
 
 --
@@ -3352,19 +3549,19 @@ ALTER TABLE ONLY public.wallet_transactions
 
 
 --
--- Name: warehouses warehouses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.warehouses
-    ADD CONSTRAINT warehouses_pkey PRIMARY KEY (id);
-
-
---
 -- Name: warehouse_assignments warehouse_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.warehouse_assignments
     ADD CONSTRAINT warehouse_assignments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: warehouses warehouses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.warehouses
+    ADD CONSTRAINT warehouses_pkey PRIMARY KEY (id);
 
 
 --
@@ -3509,6 +3706,20 @@ CREATE INDEX idx_analytics_errors_severity ON public.analytics_errors USING btre
 --
 
 CREATE INDEX idx_analytics_events_created_at ON public.analytics_events USING btree (created_at DESC);
+
+
+--
+-- Name: idx_analytics_events_curtain_offer; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_analytics_events_curtain_offer ON public.analytics_events USING btree ((((data -> 'payload'::text) ->> 'offerId'::text))) WHERE ((data ->> 'eventType'::text) ~~ 'curtain_%'::text);
+
+
+--
+-- Name: idx_analytics_events_curtain_type; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_analytics_events_curtain_type ON public.analytics_events USING btree (((data ->> 'eventType'::text))) WHERE ((data ->> 'eventType'::text) ~~ 'curtain_%'::text);
 
 
 --
@@ -3736,6 +3947,20 @@ CREATE INDEX idx_currencies_crypto ON public.currencies USING btree (is_crypto);
 
 
 --
+-- Name: idx_curtain_preferences_data_gin; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_curtain_preferences_data_gin ON public.curtain_preferences USING gin (data);
+
+
+--
+-- Name: idx_curtain_preferences_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_curtain_preferences_updated_at ON public.curtain_preferences USING btree (updated_at DESC);
+
+
+--
 -- Name: idx_delivery_zones_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3855,10 +4080,52 @@ CREATE INDEX idx_email_contacts_email ON public.email_contacts USING btree (((da
 
 
 --
+-- Name: idx_email_contacts_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_contacts_owner ON public.email_contacts USING btree (((data ->> 'ownerUserId'::text)));
+
+
+--
 -- Name: idx_email_contacts_type; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_email_contacts_type ON public.email_contacts USING btree (((data ->> 'type'::text)));
+
+
+--
+-- Name: idx_email_crm_channels_enabled; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_crm_channels_enabled ON public.email_crm_channels USING btree (((data ->> 'enabled'::text)));
+
+
+--
+-- Name: idx_email_crm_channels_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_crm_channels_owner ON public.email_crm_channels USING btree (((data ->> 'ownerUserId'::text)));
+
+
+--
+-- Name: idx_email_crm_usage_owner_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_crm_usage_owner_created ON public.email_crm_usage USING btree (((data ->> 'ownerUserId'::text)), ((data ->> 'createdAt'::text)));
+
+
+--
+-- Name: idx_email_drafts_channel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_drafts_channel ON public.email_drafts USING btree (((data ->> 'channelId'::text)));
+
+
+--
+-- Name: idx_email_drafts_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_drafts_owner ON public.email_drafts USING btree (((data ->> 'ownerUserId'::text)));
 
 
 --
@@ -3890,6 +4157,13 @@ CREATE INDEX idx_email_messages_data_gin ON public.email_messages USING gin (dat
 
 
 --
+-- Name: idx_email_messages_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_messages_owner ON public.email_messages USING btree (((data ->> 'ownerUserId'::text)));
+
+
+--
 -- Name: idx_email_messages_source_channel; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3904,6 +4178,13 @@ CREATE INDEX idx_email_messages_thread_id ON public.email_messages USING btree (
 
 
 --
+-- Name: idx_email_tasks_channel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_tasks_channel ON public.email_tasks USING btree (((data ->> 'channelId'::text)));
+
+
+--
 -- Name: idx_email_tasks_data_gin; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3915,6 +4196,13 @@ CREATE INDEX idx_email_tasks_data_gin ON public.email_tasks USING gin (data);
 --
 
 CREATE INDEX idx_email_tasks_due_date ON public.email_tasks USING btree (((data ->> 'dueDate'::text)));
+
+
+--
+-- Name: idx_email_tasks_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_tasks_owner ON public.email_tasks USING btree (((data ->> 'ownerUserId'::text)));
 
 
 --
@@ -3957,6 +4245,20 @@ CREATE INDEX idx_email_threads_from_email ON public.email_threads USING btree ((
 --
 
 CREATE INDEX idx_email_threads_last_message_at ON public.email_threads USING btree (((data ->> 'lastMessageAt'::text)));
+
+
+--
+-- Name: idx_email_threads_lead_sort; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_threads_lead_sort ON public.email_threads USING btree (((data ->> 'leadScoreSort'::text)));
+
+
+--
+-- Name: idx_email_threads_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_email_threads_owner ON public.email_threads USING btree (((data ->> 'ownerUserId'::text)));
 
 
 --
@@ -4520,6 +4822,13 @@ CREATE INDEX idx_likes_entity_id ON public.likes USING btree (((data ->> 'entity
 
 
 --
+-- Name: idx_likes_target; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_likes_target ON public.likes USING btree (((data ->> 'targetType'::text)), ((data ->> 'targetId'::text)));
+
+
+--
 -- Name: idx_likes_user_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4531,13 +4840,6 @@ CREATE INDEX idx_likes_user_id ON public.likes USING btree (((data ->> 'userId':
 --
 
 CREATE UNIQUE INDEX idx_likes_user_target ON public.likes USING btree (((data ->> 'userId'::text)), ((data ->> 'targetType'::text)), ((data ->> 'targetId'::text)));
-
-
---
--- Name: idx_likes_target; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_likes_target ON public.likes USING btree (((data ->> 'targetType'::text)), ((data ->> 'targetId'::text)));
 
 
 --
@@ -4594,6 +4896,20 @@ CREATE INDEX idx_matcher_verification_procedure_number ON public.matcher_verific
 --
 
 CREATE INDEX idx_matcher_verification_subject_type ON public.matcher_verification_events USING btree (((data ->> 'subjectType'::text)));
+
+
+--
+-- Name: idx_mcp_access_keys_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_mcp_access_keys_hash ON public.mcp_access_keys USING btree (((data ->> 'keyHash'::text)));
+
+
+--
+-- Name: idx_mcp_access_keys_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mcp_access_keys_owner ON public.mcp_access_keys USING btree (((data ->> 'ownerUserId'::text)));
 
 
 --
@@ -6046,6 +6362,20 @@ CREATE INDEX idx_stock_movements_product_id ON public.stock_movements USING btre
 
 
 --
+-- Name: idx_store_cart_lines_product; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_store_cart_lines_product ON public.store_cart_lines USING btree (product_id) INCLUDE (qty, waiting);
+
+
+--
+-- Name: idx_store_categories_active; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_store_categories_active ON public.store_categories USING btree (((data ->> 'active'::text)));
+
+
+--
 -- Name: idx_store_orders_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6319,6 +6649,34 @@ CREATE INDEX idx_telegram_audit_user_id ON public.telegram_admin_audit USING btr
 
 
 --
+-- Name: idx_token_mint_events_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_token_mint_events_created_at ON public.token_mint_events USING btree (created_at DESC);
+
+
+--
+-- Name: idx_token_mint_events_kind; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_token_mint_events_kind ON public.token_mint_events USING btree (kind, created_at DESC);
+
+
+--
+-- Name: idx_token_mint_events_mint; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_token_mint_events_mint ON public.token_mint_events USING btree (mint_address);
+
+
+--
+-- Name: idx_token_mint_events_project_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_token_mint_events_project_id ON public.token_mint_events USING btree (project_id);
+
+
+--
 -- Name: idx_uci_action; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6358,27 +6716,6 @@ CREATE INDEX idx_uci_user ON public.user_content_interactions USING btree (((dat
 --
 
 CREATE INDEX idx_uci_user_type_action ON public.user_content_interactions USING btree (((data ->> 'userId'::text)), ((data ->> 'targetType'::text)), ((data ->> 'action'::text)));
-
-
---
--- Name: idx_user_favorites_global_user_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_user_favorites_global_user_id ON public.user_favorites USING btree (((data ->> 'global_user_id'::text)));
-
-
---
--- Name: idx_user_favorites_type_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_user_favorites_type_id ON public.user_favorites USING btree (((data ->> 'favorite_type'::text)), ((data ->> 'favorite_id'::text)));
-
-
---
--- Name: idx_user_favorites_data_gin; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_user_favorites_data_gin ON public.user_favorites USING gin (data);
 
 
 --
@@ -6442,6 +6779,27 @@ CREATE INDEX idx_user_device_telemetry_updated ON public.user_device_telemetry U
 --
 
 CREATE INDEX idx_user_device_telemetry_user_id ON public.user_device_telemetry USING btree (((data ->> 'userId'::text)));
+
+
+--
+-- Name: idx_user_favorites_data_gin; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_user_favorites_data_gin ON public.user_favorites USING gin (data);
+
+
+--
+-- Name: idx_user_favorites_global_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_user_favorites_global_user_id ON public.user_favorites USING btree (((data ->> 'global_user_id'::text)));
+
+
+--
+-- Name: idx_user_favorites_type_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_user_favorites_type_id ON public.user_favorites USING btree (((data ->> 'favorite_type'::text)), ((data ->> 'favorite_id'::text)));
 
 
 --
@@ -6802,6 +7160,41 @@ CREATE INDEX idx_wallet_tx_wallet_id ON public.wallet_transactions USING btree (
 
 
 --
+-- Name: idx_warehouse_assignments_data_gin; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_warehouse_assignments_data_gin ON public.warehouse_assignments USING gin (data);
+
+
+--
+-- Name: idx_warehouse_assignments_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_warehouse_assignments_user_id ON public.warehouse_assignments USING btree (((data ->> 'userId'::text)));
+
+
+--
+-- Name: idx_warehouse_assignments_warehouse_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_warehouse_assignments_warehouse_id ON public.warehouse_assignments USING btree (((data ->> 'warehouseId'::text)));
+
+
+--
+-- Name: idx_warehouses_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_warehouses_code ON public.warehouses USING btree (((data ->> 'code'::text)));
+
+
+--
+-- Name: idx_warehouses_data_gin; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_warehouses_data_gin ON public.warehouses USING gin (data);
+
+
+--
 -- Name: idx_wat_data_gin; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6834,41 +7227,6 @@ CREATE INDEX idx_wat_token_hash ON public.wallet_access_tokens USING btree (((da
 --
 
 CREATE INDEX idx_wat_user_id ON public.wallet_access_tokens USING btree (((data ->> 'userId'::text)));
-
-
---
--- Name: idx_warehouses_code; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_warehouses_code ON public.warehouses USING btree (((data ->> 'code'::text)));
-
-
---
--- Name: idx_warehouses_data_gin; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_warehouses_data_gin ON public.warehouses USING gin (data);
-
-
---
--- Name: idx_warehouse_assignments_data_gin; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_warehouse_assignments_data_gin ON public.warehouse_assignments USING gin (data);
-
-
---
--- Name: idx_warehouse_assignments_user_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_warehouse_assignments_user_id ON public.warehouse_assignments USING btree (((data ->> 'userId'::text)));
-
-
---
--- Name: idx_warehouse_assignments_warehouse_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_warehouse_assignments_warehouse_id ON public.warehouse_assignments USING btree (((data ->> 'warehouseId'::text)));
 
 
 --
@@ -7313,7 +7671,7 @@ ALTER TABLE ONLY public.telegram_admin_audit
 --
 
 
--- Dumped from database version 18.4 (Homebrew)
+-- Dumped from database version 18.6 (Homebrew)
 
 SET client_encoding = 'UTF8';
 
@@ -7403,11 +7761,11 @@ INSERT INTO public.currencies (code, name, symbol, decimal_places, is_crypto, is
 -- Data for Name: news_categories; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('announcements', '{"icon": "📢", "name": "Announcements", "slug": "announcements", "color": "bg-yellow-500", "description": "Official announcements"}', '2026-07-24 00:09:58.529683+03', '2026-08-10 21:22:11.948263+03');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('platform-updates', '{"icon": "🚀", "name": "Platform Updates", "slug": "platform-updates", "color": "bg-blue-500", "description": "Platform and infrastructure updates"}', '2026-07-24 00:09:58.529683+03', '2026-08-10 21:22:11.948263+03');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('community', '{"icon": "👥", "name": "Community", "slug": "community", "color": "bg-purple-500", "description": "Community highlights"}', '2026-07-24 00:09:58.529683+03', '2026-08-10 21:22:11.948263+03');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('security', '{"icon": "🛡️", "name": "Security", "slug": "security", "color": "bg-red-500", "description": "Security advisories"}', '2026-07-24 00:09:58.529683+03', '2026-08-10 21:22:11.948263+03');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('blogs', '{"icon": "✍️", "name": "Blogs", "slug": "blogs", "color": "bg-teal-500", "description": "Member blog posts promoted to main news"}', '2026-07-24 00:09:58.529683+03', '2026-08-10 21:22:11.948263+03');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('announcements', '{"icon": "📢", "name": "Announcements", "slug": "announcements", "color": "bg-yellow-500", "description": "Official announcements"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('platform-updates', '{"icon": "🚀", "name": "Platform Updates", "slug": "platform-updates", "color": "bg-blue-500", "description": "Platform and infrastructure updates"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('community', '{"icon": "👥", "name": "Community", "slug": "community", "color": "bg-purple-500", "description": "Community highlights"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('security', '{"icon": "🛡️", "name": "Security", "slug": "security", "color": "bg-red-500", "description": "Security advisories"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('blogs', '{"icon": "✍️", "name": "Blogs", "slug": "blogs", "color": "bg-teal-500", "description": "Member blog posts promoted to main news"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
 
 
 --
@@ -7433,6 +7791,14 @@ INSERT INTO public.schema_versions (version, description, applied_at, applied_by
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('055', 'store_cart_lines: indexed cart demand for backorders and vendor interest', '2026-11-09 12:00:00+02', 'ring_user');
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('056', 'token_mint_events: audit log for superadmin native-token treasury mints', '2026-11-10 17:30:00+02', 'ring_user');
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('4.0.4-push-subscriptions-jsonb', 'push_subscriptions JSONB for RFC web-push dual-stack', '2026-08-06 14:54:53.693803+03', 'ring_user');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('050', 'Curtain offers: curtain_preferences + analytics curtain event indexes', '2026-11-23 14:52:08.264609+02', 'scratch');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('058', 'member-owned email CRM: email_crm_channels, mcp_access_keys, email_crm_usage, owner indexes', '2026-11-23 14:52:08.282257+02', 'scratch');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('051', 'Likes unique target index, UCI user/type/action, user_favorites JSONB', '2026-11-23 14:52:09.778447+02', 'scratch');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('052', 'Backfill opportunity visibility public and isConfidential false', '2026-11-23 14:52:09.80593+02', 'scratch');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('053', 'warehouses: Ring inventory locations, not Nova Post branches', '2026-11-23 14:52:09.832292+02', 'scratch');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('054', 'warehouse_assignments: users who operate a Ring inventory warehouse', '2026-11-23 14:52:09.858852+02', 'scratch');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('057', 'token_mint_events.kind: mint|burn for superadmin treasury audit', '2026-11-23 14:52:09.946814+02', 'scratch');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('059', 'store_categories: admin-editable product categories (fallback ring-config storeCategories)', '2026-11-27 17:56:02.923907+02', 'ring_user');
 
 
 --
@@ -7461,32 +7827,5 @@ END $$;
 
 INSERT INTO schema_versions (version, description)
 SELECT '4.1.0',
-       'Flattened SSOT: schema.sql absorbs migrations through 048_news_jsonb_fts + prior'
+       'Flattened SSOT: schema.sql absorbs prior schema + data/migrations (see seeds for the latest numbered version)'
 WHERE NOT EXISTS (SELECT 1 FROM schema_versions WHERE version = '4.1.0');
-
--- ============================================================================
--- 050 Curtain offers (idempotent — also in data/migrations/050_curtain_offers.sql)
--- ============================================================================
-CREATE TABLE IF NOT EXISTS curtain_preferences (
-    id VARCHAR(255) PRIMARY KEY,
-    data JSONB NOT NULL DEFAULT '{}',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_curtain_preferences_updated_at
-  ON curtain_preferences (updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_curtain_preferences_data_gin
-  ON curtain_preferences USING GIN (data);
-
-CREATE INDEX IF NOT EXISTS idx_analytics_events_curtain_type
-  ON analytics_events ((data->>'eventType'))
-  WHERE (data->>'eventType') LIKE 'curtain_%';
-
-CREATE INDEX IF NOT EXISTS idx_analytics_events_curtain_offer
-  ON analytics_events ((data->'payload'->>'offerId'))
-  WHERE (data->>'eventType') LIKE 'curtain_%';
-
-INSERT INTO schema_versions (version, description)
-SELECT '050', 'Curtain offers: curtain_preferences + analytics curtain event indexes'
-WHERE NOT EXISTS (SELECT 1 FROM schema_versions WHERE version = '050');

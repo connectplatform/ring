@@ -158,15 +158,23 @@ export function PersonalPageWidget({
     }
   }, [username])
 
-  const siteHost = typeof window !== 'undefined' ? window.location.host : ''
+  // SSR-safe origin handling. `window.location` does not exist during SSR, so a
+  // bare `typeof window` branch renders the relative path on the server and the
+  // absolute host on the client → React 19 hydration mismatch (the whole subtree
+  // is regenerated). Gate on `mounted`: server + first client paint both render
+  // the relative path; the absolute URL swaps in after hydration, which is a
+  // normal post-mount update (no mismatch).
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+  const siteHost = mounted ? window.location.host : ''
   const publicPath = username ? `/${username}` : ''
-  const publicUrl = username ? `${siteHost}/${username}` : ''
+  const publicUrl = mounted && username ? `${siteHost}/${username}` : publicPath
   const shareUrl =
-    typeof window !== 'undefined' && username
+    mounted && username
       ? appendReferralFragment(`${window.location.origin}/${username}`, username)
-      : publicUrl
-        ? `https://${publicUrl}`
-        : ''
+      : publicPath
 
   const sectionMeta = useMemo(
     () =>

@@ -15,13 +15,12 @@ import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
 import { ROUTES } from '@/constants/routes'
 import {
-  STORE_VENDOR_CATEGORY_IDS,
   STORE_VENDOR_CATEGORY_META,
   type StoreVendorCategoryId,
 } from '@/constants/store-vendor-categories'
 import type { Locale } from '@/i18n/shared'
 import { useOptionalStore } from '@/features/store/context'
-import { STORE_PRODUCT_CATEGORIES } from '@/lib/zod/store-product'
+import { useStoreCategories } from '@/hooks/use-store-categories'
 import {
   MAIN_CURRENCY,
   NATIVE_TOKEN,
@@ -53,10 +52,8 @@ interface StoreFiltersPanelProps {
   onFiltersApplied?: (filters: StoreFilterState) => void
 }
 
-// Categories: ring-config `store.storeCategories` (clone SSOT) with L1 platform fallback
-const productCategories = [
-  ...(STORE_PRODUCT_CATEGORIES.length > 0 ? STORE_PRODUCT_CATEGORIES : STORE_VENDOR_CATEGORY_IDS),
-]
+// Categories: store_categories (admin editor, 059), else ring-config `store.storeCategories`,
+// else the L1 platform list. See useStoreCategories.
 
 // SSOT: display currencies from StorePaymentMethodsProvider (ring-config), not clone hardcodes.
 const allowedCurrenciesFallback = [MAIN_CURRENCY, 'UAH', NATIVE_TOKEN] as string[]
@@ -85,6 +82,8 @@ export default function StoreFiltersPanel({
   const t = useTranslations('modules.store')
   // Quiet lookup: clone store.storeCategories may add slugs with no locale key yet.
   const messages = useMessages()
+  const storeCategories = useStoreCategories()
+  const productCategories = storeCategories.map((category) => category.slug)
 
   // Get context for store data and total items
   const store = useOptionalStore()

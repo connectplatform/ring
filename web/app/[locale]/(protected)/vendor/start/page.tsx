@@ -7,6 +7,7 @@ import type { Locale } from '@/i18n/shared'
 import { getVendorEntity } from '@/features/entities/services/vendor-entity'
 import VendorStartWrapper from '@/components/wrappers/vendor-start-wrapper'
 import VendorOnboardingForm from './vendor-onboarding-form'
+import { VendorStoreMembershipGate } from '@/features/membership/components/vendor-store-membership-gate'
 import { connection } from 'next/server'
 import { getTranslations } from 'next-intl/server'
 import { logger } from '@/lib/logger'
@@ -61,6 +62,24 @@ export default async function VendorStartPage({
     const existingVendor = await getVendorEntity(session.user.id)
     if (existingVendor) {
       redirect(ROUTES.VENDOR_DASHBOARD(validLocale))
+    }
+
+    // Opening a store is a membership feature (existing stores are never removed).
+    const { getMembershipEntitlement } = await import(
+      '@/features/membership/services/membership-entitlement'
+    )
+    const entitlement = await getMembershipEntitlement(
+      session.user.id,
+      session.user.role as string | undefined,
+    )
+    if (!entitlement.entitled) {
+      return (
+        <VendorStartWrapper locale={validLocale} progressPercent={25}>
+          <div className="mx-auto w-full max-w-3xl py-6 sm:py-10">
+            <VendorStoreMembershipGate locale={validLocale} />
+          </div>
+        </VendorStartWrapper>
+      )
     }
 
     // Titles live in right-rail (VendorStartRail) — no center sticky header / Card chrome

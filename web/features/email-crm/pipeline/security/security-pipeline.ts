@@ -95,7 +95,7 @@ export class SecurityPipeline {
     body: string;
     headers?: Record<string, string>;
     attachmentNames?: string[];
-  }): Promise<SecurityCheckResult> {
+  }, options: { skipClassifier?: boolean } = {}): Promise<SecurityCheckResult> {
     const startTime = Date.now();
     const checkId = this.generateCheckId();
     
@@ -141,7 +141,8 @@ export class SecurityPipeline {
     // Layer 2: Injection Classification (conditional)
     let classification: InjectionClassification | null = null;
     
-    if (this.shouldRunClassifier(sanitization)) {
+    // skipClassifier: caller will not generate (e.g. member AI paused), so the paid check is unneeded.
+    if (!options.skipClassifier && this.shouldRunClassifier(sanitization)) {
       classification = await this.classifier.classify(
         sanitization.sanitizedContent,
         sanitization

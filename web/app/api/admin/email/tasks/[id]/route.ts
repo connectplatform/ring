@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, connection } from 'next/server'
-import { requireEmailAdmin } from '@/features/email-crm/lib/admin-auth'
+import { requireCrmScope } from '@/features/email-crm/lib/admin-auth'
+import { crmAuthErrorResponse, crmNotFound, loadTaskInScope } from '@/features/email-crm/lib/crm-route-helpers'
 import { getEmailTaskService } from '@/features/email-crm/pipeline/crm/task-service'
 import { getEmailContactService } from '@/features/email-crm/pipeline/crm/email-contact-service'
 import { EmailThreadService } from '@/features/email-crm/services/email-thread-service'
@@ -17,18 +18,13 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   await connection()
-  const authResult = await requireEmailAdmin()
-  if ('error' in authResult) {
-    return NextResponse.json({ error: authResult.error }, { status: authResult.status })
-  }
+  const authResult = await requireCrmScope()
+  if ('error' in authResult) return crmAuthErrorResponse(authResult)
 
   const { id } = await params
   const adminId = authResult.session.user.id
-  const emailTask = await getEmailTaskService().getTask(id)
-
-  if (!emailTask) {
-    return NextResponse.json({ error: 'Task not found' }, { status: 404 })
-  }
+  const emailTask = await loadTaskInScope(id, authResult.scope)
+  if (!emailTask) return crmNotFound('Task not found')
 
   const threadId = emailTask.threadId
   const [thread, messages] = await Promise.all([
@@ -44,8 +40,25 @@ export async function GET(
   let contact = contactIdFromThread
     ? await contactService.findById(contactIdFromThread)
     : null
+  if (contact && (contact.ownerUserId ?? null) !== (thread?.ownerUserId ?? null)) {
+    contact = null
+  }
   if (!contact && thread?.fromEmail) {
-    contact = await contactService.findByEmail(thread.fromEmail)
+    contact = await contactService.findByEmail(thread.fromEmail, thread.ownerUserId ?? null)
+  }
+
+  // Member scope: own CRM data only. Ring user lookup and support chat are platform tools.
+  if (authResult.scope.kind === 'owner') {
+    return NextResponse.json({
+      task: emailTask,
+      thread,
+      messages,
+      contact,
+      user: null,
+      supportConversation: null,
+      sentiment: thread?.sentiment || contact?.sentimentHistory?.at(-1)?.sentiment || null,
+      preferChat: false,
+    })
   }
 
   let user: {

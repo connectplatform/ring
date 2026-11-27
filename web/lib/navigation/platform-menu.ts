@@ -24,6 +24,8 @@ export type PlatformMenuCatalogEntry = {
    * still matches `entities.enabled`. Missing path = visible. Explicit `false` hides.
    */
   featurePath?: string
+  /** Hide unless the caller passes `signedIn: true` (buyer orders). */
+  requiresAuth?: boolean
 }
 
 export type ResolvedPlatformMenuItem = {
@@ -69,6 +71,15 @@ const CATALOG: readonly PlatformMenuCatalogEntry[] = [
     icon: 'store',
     href: (locale) => ROUTES.STORE(locale),
     featurePath: 'store.enabled',
+  },
+  {
+    id: 'orders',
+    labelKeys: ['myOrders'],
+    descriptionKeys: ['menu.orders.description'],
+    icon: 'package',
+    href: (locale) => ROUTES.STORE_ORDERS(locale),
+    featurePath: 'store.enabled',
+    requiresAuth: true,
   },
   {
     id: 'nft',
@@ -122,6 +133,16 @@ const CATALOG: readonly PlatformMenuCatalogEntry[] = [
     href: (locale) => ROUTES.ROADMAP(locale),
     featurePath: 'roadmap.enabled',
   },
+  {
+    // Paid feature — Empire-only (ringdom.org). Hidden unless the active clone
+    // sets top-level `calculator.enabled: true` (SSOT is top-level, not features).
+    id: 'calculator',
+    labelKeys: ['sidebar.calculatorCta'],
+    descriptionKeys: ['menu.calculator.description'],
+    icon: 'calculator',
+    href: (locale) => ROUTES.CALCULATOR(locale),
+    featurePath: 'calculator.enabled',
+  },
 ]
 
 function isCatalogEntryVisible(entry: PlatformMenuCatalogEntry, snap: { features?: unknown }): boolean {
@@ -158,7 +179,7 @@ export function getPlatformMenuConfig(): PlatformMenuConfig {
  */
 export function getResolvedPlatformMenuItems(
   locale: Locale,
-  options?: { excludeIds?: readonly string[] },
+  options?: { excludeIds?: readonly string[]; signedIn?: boolean },
 ): ResolvedPlatformMenuItem[] {
   const snap = getSystemConfigSnapshot()
   const cfg = snap.navigation?.platformMenu ?? {}
@@ -169,6 +190,11 @@ export function getResolvedPlatformMenuItems(
 
   const exclude = new Set([...(cfg.exclude ?? []), ...(options?.excludeIds ?? [])])
   const ordered = [...(cfg.items?.length ? cfg.items : DEFAULT_PLATFORM_MENU_IDS)]
+  // Buyer orders sit with Store in the [...] menu. Clones that list store get
+  // orders after it unless they exclude or place the id themselves.
+  if (options?.signedIn && !ordered.includes('orders') && ordered.includes('store')) {
+    ordered.splice(ordered.indexOf('store') + 1, 0, 'orders')
+  }
   for (const extra of extras) {
     if (!ordered.includes(extra.id)) ordered.push(extra.id)
   }
@@ -180,6 +206,7 @@ export function getResolvedPlatformMenuItems(
     const entry = byId.get(id)
     if (!entry) continue
     if (!isCatalogEntryVisible(entry, snap)) continue
+    if (entry.requiresAuth && !options?.signedIn) continue
     seen.add(id)
     out.push({
       id: entry.id,

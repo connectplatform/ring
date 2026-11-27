@@ -1,10 +1,15 @@
 import { jwtVerify, SignJWT } from 'jose';
+import { resolveHmacSigningSecret } from '@/lib/auth/hmac-signing-secret';
 
 /**
- * JWT Secret key for token signing and verification
- * Falls back to a default key if AUTH_SECRET is not configured
+ * JWT secret for token signing and verification.
+ * No hardcoded fallback in production: returns null (fail closed) when
+ * AUTH_SECRET / NEXTAUTH_SECRET is missing.
  */
-const JWT_SECRET = process.env.AUTH_SECRET || 'your-secret-key';
+function jwtSecret(): Uint8Array | null {
+  const secret = resolveHmacSigningSecret('jwt-utils');
+  return secret ? new TextEncoder().encode(secret) : null;
+}
 
 /**
  * Verify and decode a JWT token
@@ -21,8 +26,10 @@ const JWT_SECRET = process.env.AUTH_SECRET || 'your-secret-key';
  * ```
  */
 export async function verifyToken(token: string) {
+  const secret = jwtSecret();
+  if (!secret) return null;
   try {
-    const { payload } = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
+    const { payload } = await jwtVerify(token, secret);
     return payload;
   } catch (error) {
     return null;
@@ -45,11 +52,13 @@ export async function verifyToken(token: string) {
  * ```
  */
 export async function createToken(payload: any) {
+  const secret = jwtSecret();
+  if (!secret) throw new Error('createToken: AUTH_SECRET is not configured');
   const token = await new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('1h')
-    .sign(new TextEncoder().encode(JWT_SECRET));
+    .sign(secret);
   return token;
 }
 

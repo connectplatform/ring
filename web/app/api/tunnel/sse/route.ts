@@ -44,6 +44,11 @@ export async function GET(request: NextRequest) {
       streamController = controller;
       hub.registerSseConnection(userId, controller);
 
+      // Presence fan-out — online flip reaches the user's conversation channels.
+      void import('@/lib/tunnel/presence').then(({ publishPresenceForUser }) =>
+        publishPresenceForUser(userId, true),
+      );
+
       const connectMessage = createTunnelMessage(
         TunnelMessageType.AUTH,
         { userId, email, connected: true },
@@ -86,12 +91,18 @@ export async function GET(request: NextRequest) {
       request.signal.addEventListener('abort', () => {
         clearTimeout(heartbeatInterval);
         hub.unregisterSseConnection(userId, controller);
+        void import('@/lib/tunnel/presence').then(({ publishPresenceForUser }) =>
+          publishPresenceForUser(userId, false),
+        );
       });
     },
 
     cancel() {
       if (streamController) {
         hub.unregisterSseConnection(userId, streamController);
+        void import('@/lib/tunnel/presence').then(({ publishPresenceForUser }) =>
+          publishPresenceForUser(userId, false),
+        );
       }
     },
   });

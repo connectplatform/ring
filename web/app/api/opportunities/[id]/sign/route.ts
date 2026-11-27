@@ -1,11 +1,26 @@
 import { NextRequest, NextResponse, connection } from 'next/server'
 import { auth } from '@/auth'
 import { getDatabaseService, initializeDatabase } from '@/lib/database'
+import { getSharedPgPool } from '@/lib/database/shared-pg-pool'
 import { logger } from '@/lib/logger'
+import { resolveSessionUserRole, type UserRolesArray } from '@/features/auth/user-role'
+import { canViewOpportunity } from '@/features/opportunities/lib/opportunity-visibility-filter'
+import {
+  appendPetitionSignature,
+  isPetitionOpenForSigning,
+  isPetitionOpportunity,
+  opportunityBody,
+  opportunityMetadata,
+  readSignatureState,
+} from '@/features/opportunities/services/sign-petition'
 
 /**
  * POST /api/opportunities/[id]/sign
  * Records an authenticated resident's advisory signature on a civic petition opportunity.
+ *
+ * Gates: signed-in user, opportunity is a `civic_petition`, viewer may see it
+ * (status, visibility, confidentiality, entity scope), and it is `active`.
+ * The write is one atomic UPDATE (see sign-petition.ts), safe under concurrent signers.
  */
 export async function POST(
   _req: NextRequest,
@@ -18,6 +33,7 @@ export async function POST(
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
+    const userId = session.user.id
 
     const { id } = await context.params
     if (!id) {
@@ -33,68 +49,71 @@ export async function POST(
     }
 
     const rawDoc = existingResult.data as unknown as Record<string, unknown>
-    const docData =
-      rawDoc.data && typeof rawDoc.data === 'object' && !Array.isArray(rawDoc.data)
-        ? (rawDoc.data as Record<string, unknown>)
-        : rawDoc
+    const body = opportunityBody(rawDoc)
+    const userRole = resolveSessionUserRole(session.user.role) as UserRolesArray
+    const visibility = typeof body.visibility === 'string' ? body.visibility : undefined
+    const organizationId = typeof body.organizationId === 'string' ? body.organizationId : undefined
+    const entityAccessIds =
+      visibility === 'entity'
+        ? await (await import('@/features/entities/lib/entity-roles')).loadViewerEntityAccessIds(userId)
+        : undefined
 
-    const existingMetadata: Record<string, unknown> =
-      docData.metadata && typeof docData.metadata === 'object' && !Array.isArray(docData.metadata)
-        ? (docData.metadata as Record<string, unknown>)
-        : rawDoc.metadata && typeof rawDoc.metadata === 'object' && !Array.isArray(rawDoc.metadata)
-          ? (rawDoc.metadata as Record<string, unknown>)
-          : {}
+    const viewable = canViewOpportunity(
+      {
+        visibility,
+        isConfidential: body.isConfidential === true,
+        createdBy: typeof body.createdBy === 'string' ? body.createdBy : undefined,
+        organizationId,
+        status: typeof body.status === 'string' ? body.status : undefined,
+      },
+      { userRole, userId, entityAccessIds },
+    )
+    if (!viewable) {
+      // Do not reveal hidden rows: same answer as a missing id.
+      return NextResponse.json({ error: 'Opportunity not found' }, { status: 404 })
+    }
 
-    const signedUserIds: string[] = Array.isArray(existingMetadata.signedUserIds)
-      ? existingMetadata.signedUserIds.map(String).filter(Boolean)
-      : []
+    if (!isPetitionOpportunity(rawDoc)) {
+      return NextResponse.json({ error: 'This opportunity is not a petition' }, { status: 400 })
+    }
 
-    const parsedTarget = Number(existingMetadata.signatureTarget)
-    const signatureTarget =
-      Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : 250
-
-    const parsedCount = Number(existingMetadata.signatureCount)
-    const currentSignatureCount =
-      Number.isFinite(parsedCount) && parsedCount >= 0
-        ? parsedCount
-        : Math.max(1, signedUserIds.length)
-
-    if (signedUserIds.includes(session.user.id)) {
+    const before = readSignatureState(opportunityMetadata(rawDoc))
+    if (before.signedUserIds.includes(userId)) {
       return NextResponse.json(
-        {
-          success: true,
-          alreadySigned: true,
-          signatureCount: Math.max(currentSignatureCount, signedUserIds.length),
-          signatureTarget,
-        },
+        { success: true, alreadySigned: true, signatureCount: before.signatureCount, signatureTarget: before.signatureTarget },
         { status: 200 },
       )
     }
 
-    const nextSignedUserIds = [...signedUserIds, session.user.id]
-    const signatureCount = Math.max(currentSignatureCount + 1, nextSignedUserIds.length)
-    const updatedMetadata: Record<string, unknown> = {
-      ...existingMetadata,
-      signedUserIds: nextSignedUserIds,
-      signatureCount,
-      signatureTarget,
+    if (!isPetitionOpenForSigning(rawDoc)) {
+      return NextResponse.json({ error: 'This petition is not open for signatures' }, { status: 409 })
     }
 
-    const updateResult = await db.update('opportunities', id, {
-      metadata: updatedMetadata,
-      updatedAt: new Date().toISOString(),
-    })
+    const pool = await getSharedPgPool()
+    const updatedMetadata = await appendPetitionSignature(pool, id, userId)
 
-    if (!updateResult.success) {
-      throw updateResult.error || new Error('Failed to update opportunity signature metadata')
+    if (!updatedMetadata) {
+      // Lost a race: either this user signed in a parallel request, or the
+      // petition closed/changed between the read and the atomic write. Re-read.
+      const fresh = await db.findById<Record<string, unknown>>('opportunities', id)
+      const freshDoc = (fresh.success && fresh.data ? fresh.data : rawDoc) as unknown as Record<string, unknown>
+      const state = readSignatureState(opportunityMetadata(freshDoc))
+      if (state.signedUserIds.includes(userId)) {
+        return NextResponse.json(
+          { success: true, alreadySigned: true, signatureCount: state.signatureCount, signatureTarget: state.signatureTarget },
+          { status: 200 },
+        )
+      }
+      return NextResponse.json({ error: 'This petition is not open for signatures' }, { status: 409 })
     }
 
+    const after = readSignatureState(updatedMetadata)
     return NextResponse.json(
       {
         success: true,
         alreadySigned: false,
-        signatureCount,
-        signatureTarget,
+        signatureCount: after.signatureCount,
+        signatureTarget: after.signatureTarget,
       },
       { status: 200 },
     )

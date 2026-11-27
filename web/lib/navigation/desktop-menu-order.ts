@@ -18,7 +18,7 @@ export const DEFAULT_DESKTOP_UTILITY_IDS = [
   'favorites',
 ] as const
 
-const UTILITY_IDS = new Set<string>(DEFAULT_DESKTOP_UTILITY_IDS)
+const UTILITY_IDS = new Set<string>([...DEFAULT_DESKTOP_UTILITY_IDS, 'orders'])
 
 export type DesktopMenuOrderConfig = {
   items?: readonly string[]
@@ -44,12 +44,25 @@ export function orderDesktopMenuIds(
   if (config?.items?.length) {
     for (const id of config.items) push(id)
     for (const id of primaryIds) push(id)
-    return out
+    return withOrdersAfterStore(out, seen, exclude)
   }
 
   for (const id of DEFAULT_DESKTOP_UTILITY_IDS) push(id)
   for (const id of primaryIds) push(id)
-  return out
+  return withOrdersAfterStore(out, seen, exclude)
+}
+
+/**
+ * Buyer orders belong with Store. A clone that lists `store` (or has it on the
+ * desktop primary rail) gets `orders` right after it unless it excludes
+ * `orders` or places that id itself. Signed-out sidebars never reach this
+ * helper: utility rows including orders are only built for a session.
+ */
+function withOrdersAfterStore(out: string[], seen: Set<string>, exclude: Set<string>): string[] {
+  if (seen.has('orders') || exclude.has('orders')) return out
+  const storeIndex = out.indexOf('store')
+  if (storeIndex < 0) return out
+  return [...out.slice(0, storeIndex + 1), 'orders', ...out.slice(storeIndex + 1)]
 }
 
 export function orderDesktopUtilityIds(config?: DesktopMenuOrderConfig | null): string[] {

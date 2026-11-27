@@ -5,6 +5,7 @@ import type { IntentClassification } from '@/features/email-crm/pipeline/ai/inte
 import type { SentimentAnalysis } from '@/features/email-crm/pipeline/ai/sentiment-analyzer'
 import { readDoc, upsertDoc, queryDocs } from '@/features/email-crm/lib/jsonb-collection'
 import { findHeader } from '@/features/email-crm/lib/unsubscribe-rfc8058'
+import { messageDocIdFor } from '@/features/email-crm/lib/owner-ids'
 
 const COLLECTION = 'email_messages'
 
@@ -33,11 +34,22 @@ export interface EmailMessageRecord extends Record<string, unknown> {
   sourceChannel?: string
   channelId?: string
   channelName?: string
+  /** Member owner. Missing/null = platform-owned. */
+  ownerUserId?: string | null
+  /** Audit on outbound rows: user who sent it (owner or platform admin). Null = auto-send. */
+  sentByUserId?: string | null
 }
 
 export const EmailMessageService = {
-  async exists(messageId: string): Promise<boolean> {
-    const doc = await readDoc<EmailMessageRecord>(COLLECTION, messageId)
+  /**
+   * Dedupe check. Member channels namespace the doc id by channel, so the same
+   * Message-ID delivered to two owners is stored once per owner.
+   */
+  async exists(
+    messageId: string,
+    channel: { channelId?: string | null; ownerUserId?: string | null } = {},
+  ): Promise<boolean> {
+    const doc = await readDoc<EmailMessageRecord>(COLLECTION, messageDocIdFor(messageId, channel))
     return doc !== null
   },
 
@@ -46,7 +58,12 @@ export const EmailMessageService = {
     threadId: string,
     intent?: IntentClassification,
     sentiment?: SentimentAnalysis,
-    channel?: { channelId?: string; channelName?: string; sourceChannel?: string },
+    channel?: {
+      channelId?: string
+      channelName?: string
+      sourceChannel?: string
+      ownerUserId?: string | null
+    },
     crmOps?: {
       routeFlag?: string | null
       unsubscribeUrl?: string | null
@@ -55,7 +72,7 @@ export const EmailMessageService = {
   ): Promise<{ id: string }> {
     return upsertDoc<EmailMessageRecord>(
       COLLECTION,
-      parsed.messageId,
+      messageDocIdFor(parsed.messageId, channel ?? {}),
       {
         threadId,
         messageId: parsed.messageId,
@@ -78,6 +95,7 @@ export const EmailMessageService = {
         unsubscribeUrl: crmOps?.unsubscribeUrl ?? null,
         unsubscribeOneClick: Boolean(crmOps?.unsubscribeOneClick),
         returnPath: findHeader(parsed.rawHeaders, 'return-path') ?? null,
+        ownerUserId: channel?.ownerUserId ?? null,
       },
       {
         threadId,
@@ -96,11 +114,14 @@ export const EmailMessageService = {
     subject: string
     bodyText: string
     inReplyTo?: string | null
+    ownerUserId?: string | null
+    channelId?: string | null
+    sentByUserId?: string | null
   }): Promise<{ id: string }> {
     const now = new Date().toISOString()
     return upsertDoc<EmailMessageRecord>(
       COLLECTION,
-      params.messageId,
+      messageDocIdFor(params.messageId, params),
       {
         threadId: params.threadId,
         messageId: params.messageId,
@@ -113,6 +134,9 @@ export const EmailMessageService = {
         isInbound: false,
         date: now,
         processedAt: now,
+        ownerUserId: params.ownerUserId ?? null,
+        channelId: params.channelId ?? undefined,
+        sentByUserId: params.sentByUserId ?? null,
       }
     )
   },

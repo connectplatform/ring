@@ -9,6 +9,8 @@ import type {
 } from '@/features/email-crm/types/draft'
 import type { ToolUsageRecord } from '@/features/email-crm/pipeline/ai/response-generator'
 import { parseIsoDate, queryDocs, readDoc, upsertDoc } from '@/features/email-crm/lib/jsonb-collection'
+import { scopeDbFilters } from '@/features/email-crm/lib/crm-scope'
+import type { DraftScopeFilter } from '@/features/email-crm/types/draft'
 
 const COLLECTION = 'email_drafts'
 
@@ -30,6 +32,9 @@ function hydrateDraft(id: string, raw: Record<string, unknown>): EmailDraft {
     sentAt: parseIsoDate(raw.sentAt),
     sentMessageId: raw.sentMessageId != null ? String(raw.sentMessageId) : null,
     createdAt: parseIsoDate(raw.createdAt) ?? new Date(),
+    ownerUserId: raw.ownerUserId != null ? String(raw.ownerUserId) : null,
+    channelId: raw.channelId != null ? String(raw.channelId) : null,
+    sentBy: raw.sentBy != null ? String(raw.sentBy) : null,
   }
 }
 
@@ -50,6 +55,9 @@ function toStored(draft: Partial<EmailDraft>): Record<string, unknown> {
     sentAt: draft.sentAt?.toISOString() ?? null,
     sentMessageId: draft.sentMessageId,
     createdAt: draft.createdAt?.toISOString(),
+    ownerUserId: draft.ownerUserId ?? null,
+    channelId: draft.channelId ?? null,
+    sentBy: draft.sentBy ?? null,
   }
 }
 
@@ -77,10 +85,10 @@ export class JsonbDraftRepository implements DraftRepository {
     return rows.map((row) => hydrateDraft(row.id, row))
   }
 
-  async findPending(limit = 50): Promise<EmailDraft[]> {
+  async findPending(limit = 50, filter: DraftScopeFilter = {}): Promise<EmailDraft[]> {
     const rows = await queryDocs<Record<string, unknown>>({
       collection: COLLECTION,
-      filters: [{ field: 'status', operator: '=', value: 'pending' }],
+      filters: [{ field: 'status', operator: '=', value: 'pending' }, ...scopeDbFilters(filter)],
       orderBy: [{ field: 'createdAt', direction: 'desc' }],
       limit,
     })
@@ -106,6 +114,8 @@ export class JsonbDraftRepository implements DraftRepository {
       sentAt: null,
       sentMessageId: null,
       createdAt: new Date(),
+      ownerUserId: input.ownerUserId ?? null,
+      channelId: input.channelId ?? null,
     }
     await upsertDoc(COLLECTION, id, toStored(draft))
     return draft
@@ -119,24 +129,31 @@ export class JsonbDraftRepository implements DraftRepository {
     return updated
   }
 
-  async markSent(id: string, sentMessageId: string): Promise<EmailDraft> {
+  async markSent(id: string, sentMessageId: string, sentBy?: string | null): Promise<EmailDraft> {
     const existing = await this.findById(id)
     if (!existing) throw new Error('Draft not found')
     const updated: EmailDraft = {
       ...existing,
       sentAt: new Date(),
       sentMessageId,
+      sentBy: sentBy ?? null,
     }
     await upsertDoc(COLLECTION, id, toStored(updated))
     return updated
   }
 
-  async countTodayAutoSends(): Promise<number> {
+  async countTodayAutoSends(ownerUserId?: string | null): Promise<number> {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     const rows = await queryDocs<Record<string, unknown>>({
       collection: COLLECTION,
-      filters: [{ field: 'status', operator: '=', value: 'auto_sent' }],
+      filters: [
+        { field: 'status', operator: '=', value: 'auto_sent' },
+        { field: 'sentAt', operator: '>=', value: today.toISOString() },
+        ownerUserId
+          ? { field: 'ownerUserId', operator: '=', value: ownerUserId }
+          : { field: 'ownerUserId', operator: '=', value: null },
+      ],
       limit: 500,
     })
     return rows.filter((row) => {

@@ -2,6 +2,8 @@ import 'server-only'
 
 import { db } from '@/lib/database'
 import { logger } from '@/lib/logger'
+import { scopeDbFilters } from '@/features/email-crm/lib/crm-scope'
+import { leadScoreSortKey } from '@/features/email-crm/pipeline/ai/lead-score'
 
 export type EmailThreadStatus = 'new' | 'ongoing' | 'waiting' | 'resolved'
 
@@ -34,6 +36,13 @@ export interface EmailThreadRecord {
   unsubscribeOneClick?: boolean
   lastUnsubscribeRequest?: EmailUnsubscribeRequestLog | null
   osintDossier?: EmailOsintDossier | null
+  /** Member owner. Missing/null = platform-owned (admin only). */
+  ownerUserId?: string | null
+  /** Rule-based lead score 0-100 (pipeline/ai/lead-score.ts). */
+  leadScore?: number
+  leadScoreReasons?: string[]
+  /** Zero-padded leadScore text for DB-side >= filters and sorting. */
+  leadScoreSort?: string
 }
 
 export type EmailUnsubscribeRequestLog = {
@@ -72,8 +81,18 @@ export const EmailThreadService = {
     routeFlag?: string
     hasUnsubscribeUrl?: boolean
     limit?: number
+    /** Owner filter (member scope). Undefined = no filter (platform scope). */
+    ownerUserId?: string
+    /** Exact channel id filter. */
+    channelId?: string
+    /** Channel subset (scoped agent keys). */
+    channelIds?: string[]
+    /** Minimum lead score 0-100. */
+    minLeadScore?: number
+    /** Sort by lead score instead of recency. */
+    orderByLeadScore?: boolean
   } = {}): Promise<Array<EmailThreadRecord & { id: string }>> {
-    const filters: Array<{ field: string; operator: '=' | '<>'; value: string | null }> = []
+    const filters: Array<{ field: string; operator: '=' | '<>' | '>=' | 'in'; value: string | string[] | null }> = []
     if (options.status) {
       filters.push({ field: 'status', operator: '=', value: options.status })
     }
@@ -86,11 +105,21 @@ export const EmailThreadService = {
     if (options.hasUnsubscribeUrl) {
       filters.push({ field: 'unsubscribeUrl', operator: '<>', value: null })
     }
+    filters.push(...scopeDbFilters({
+      ownerUserId: options.ownerUserId,
+      channelId: options.channelId,
+      channelIds: options.channelIds,
+    }))
+    if (typeof options.minLeadScore === 'number' && options.minLeadScore > 0) {
+      filters.push({ field: 'leadScoreSort', operator: '>=', value: leadScoreSortKey(options.minLeadScore) })
+    }
 
     const result = await db().queryDocs<EmailThreadRecord>({
       collection: COLLECTION,
       filters,
-      orderBy: [{ field: 'lastMessageAt', direction: 'desc' }],
+      orderBy: options.orderByLeadScore
+        ? [{ field: 'leadScoreSort', direction: 'desc' }]
+        : [{ field: 'lastMessageAt', direction: 'desc' }],
       pagination: { limit: options.limit ?? 100 },
     })
 
@@ -120,6 +149,9 @@ export const EmailThreadService = {
         lastUnsubscribeRequest:
           record.lastUnsubscribeRequest ?? current.lastUnsubscribeRequest ?? null,
         osintDossier: record.osintDossier ?? current.osintDossier ?? null,
+        // Owner and channel are fixed at creation; later writes never move a thread.
+        ownerUserId: current.ownerUserId ?? null,
+        channelId: current.channelId ?? record.channelId,
         messageCount: (current.messageCount || 0) + (record.messageCount ?? 0),
         lastMessageAt: record.lastMessageAt || now,
       })
