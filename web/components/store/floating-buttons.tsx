@@ -13,7 +13,7 @@
 import Link from 'next/link'
 import { ShoppingCart, CreditCard } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { useOptionalStore } from '@/features/store/context'
 import { useTranslations } from 'next-intl'
 import type { Locale } from '@/i18n/shared'
@@ -34,6 +34,7 @@ export default function FloatingButtons({
   onSortChange,
   showSort = true,
 }: FloatingButtonsProps) {
+  const storeHrefs = useStoreHrefs(locale)
   const store = useOptionalStore()
   const totalItems = store?.totalItems || 0
   const t = useTranslations('modules.store')
@@ -51,7 +52,7 @@ export default function FloatingButtons({
         {totalItems > 0 && (
           <>
             <Link
-              href={ROUTES.CART(locale)}
+              href={storeHrefs.cart}
               className={cn(
                 "h-14 w-14 p-0 rounded-full shadow-lg hover:shadow-xl transition-all",
                 "bg-primary hover:bg-primary/90",
@@ -69,7 +70,7 @@ export default function FloatingButtons({
             </Link>
 
             <Link
-              href={ROUTES.CHECKOUT(locale)}
+              href={storeHrefs.checkout}
               className={cn(
                 "h-14 w-14 p-0 rounded-full shadow-lg hover:shadow-xl transition-all",
                 "bg-secondary hover:bg-secondary/90",
@@ -93,7 +94,7 @@ export default function FloatingButtons({
         {totalItems > 0 && (
           <>
             <Link
-              href={ROUTES.CART(locale)}
+              href={storeHrefs.cart}
               className={cn(
                 "h-14 w-14 p-0 rounded-full shadow-lg hover:shadow-xl transition-all",
                 "bg-primary hover:bg-primary/90",
@@ -111,7 +112,7 @@ export default function FloatingButtons({
             </Link>
 
             <Link
-              href={ROUTES.CHECKOUT(locale)}
+              href={storeHrefs.checkout}
               className={cn(
                 "h-14 w-14 p-0 rounded-full shadow-lg hover:shadow-xl transition-all",
                 "bg-secondary hover:bg-secondary/90",
@@ -141,7 +142,7 @@ export default function FloatingButtons({
       {totalItems > 0 && (
         <div className="hidden lg:flex fixed bottom-24 right-6 gap-3 z-40">
           <Link
-            href={ROUTES.CART(locale)}
+            href={storeHrefs.cart}
             className={cn(
               "h-14 w-14 p-0 rounded-full shadow-lg hover:shadow-xl transition-all",
               "bg-primary hover:bg-primary/90",
@@ -159,7 +160,7 @@ export default function FloatingButtons({
           </Link>
 
           <Link
-            href={ROUTES.CHECKOUT(locale)}
+            href={storeHrefs.checkout}
             className={cn(
               "h-14 w-14 p-0 rounded-full shadow-lg hover:shadow-xl transition-all",
               "bg-secondary hover:bg-secondary/90",

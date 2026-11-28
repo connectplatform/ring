@@ -1,0 +1,44 @@
+---
+title: Набір Telegram Mini App
+description: L1 набір для Mini App клону під /tg-mini-app, публічні команди бота та повідомлення покупцям про статус замовлення в Telegram.
+last_modified: "2026-11-28"
+audience: both
+---
+
+# Набір Telegram Mini App
+
+<Callout type="info">
+  Набір не містить бренду. Ім'я бота, коротка назва Mini App, вкладки та перевизначення текстів беруться з ring-config і локалей клону. Усе вимкнено, доки клон не ввімкне.
+</Callout>
+
+<Audience for="founder">
+
+## Що отримує покупець
+
+- Mini App за адресою `t.me/<bot>/<app>`: магазин, кошик, оформлення та замовлення клону всередині Telegram, з кнопками Назад і Main button.
+- Команди бота в приватному чаті: `/start`, `/orders`, `/stop_orders`, `/start_orders`, `/help`.
+- Повідомлення від бота, коли замовлення оплачено, збирається, відправлено, виконано або скасовано, з кнопкою, що відкриває замовлення в Mini App. Для відправлених замовлень додається номер відправлення, якщо він є.
+
+## Як увімкнути
+
+1. Задайте `TELEGRAM_MINI_APP_BOT_TOKEN` (або використайте `ADMIN_BOT_TOKEN`) як runtime-секрет.
+2. У ring-config клону задайте `telegramMiniApp.enabled`, `botUsername`, `appShortName` і `tabs`.
+3. Для команд бота: `telegramMiniApp.publicBot.enabled: true`.
+4. Для повідомлень про замовлення: `features.notifications.telegram.orders.enabled: true`.
+5. Ops: вебхук бота має містити `message`, `callback_query`, `pre_checkout_query` і `my_chat_member` в `allowed_updates`.
+
+</Audience>
+
+<Audience for="developer">
+
+## Повідомлення про замовлення
+
+`StoreOrdersService.adminUpdateOrderStatus` є єдиним шляхом запису `orders.status`. Після запису він викликає `emitOrderStatusChanged(orderId, from, to)`. Слухачі працюють асинхронно і не блокують запис.
+
+Нотифікатор (`features/notifications/channels/telegram`) перевіряє прапорець і список статусів, токен бота, прив'язаний числовий id покупця (`users.communication.telegramId`), відмову (`/stop_orders`) і досяжність. Потім резервує пару (замовлення, статус) в `orders.telegramNotifications` у транзакції: не більше одного повідомлення на пару. Черга: 1 повідомлення на секунду на чат, 30 на секунду на под, повтори для 429, 5xx і мережевих помилок. Відповідь 403 позначає покупця недосяжним.
+
+Міграція не потрібна. Тексти: `telegram-mini-app.orderMessages` і `telegram-mini-app.orderStatus` у 5 локалях.
+
+Повідомлення продавцю про нове оплачене замовлення заплановано на v1.1 (лише дизайн, див. англійську версію). Кнопки в Telegram стануть першим способом для продавця змінювати статус замовлення.
+
+</Audience>

@@ -1,12 +1,14 @@
 'use client'
 
-import React, { useEffect, useState, useCallback, useRef } from 'react'
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Loader2, CheckCircle, XCircle, AlertCircle, RefreshCw } from 'lucide-react'
 import type { Locale } from '@/i18n/shared'
 import { useToast } from '@/hooks/use-toast'
 import { consumeReferralCheckoutFlash } from '@/features/refcodes/lib/checkout-referral-flash'
+import { useStoreSurface } from '@/features/store/context/store-surface-context'
+import { storeSurfacePaths } from '@/features/store/lib/store-surface'
 
 interface PaymentProcessingClientProps {
   orderId: string
@@ -25,6 +27,8 @@ export default function PaymentProcessingClient({
   const tCheckout = useTranslations('modules.store.checkout')
   const { success: toastSuccess } = useToast()
   const router = useRouter()
+  const storeSurface = useStoreSurface()
+  const surfacePaths = useMemo(() => storeSurfacePaths(storeSurface), [storeSurface])
   // TODO: Use initialStatus as default if provided, or 'processing' if not
   const [status, setStatus] = useState<PaymentStatus>('processing')
   const [error, setError] = useState<string | null>(null)
@@ -86,7 +90,7 @@ export default function PaymentProcessingClient({
           redirectStatus = 'cancel'
         }
         setTimeout(() => {
-          router.push(`/${locale}/store/checkout/${redirectStatus}?orderId=${orderId}`)
+          router.push(`/${locale}${surfacePaths.checkoutStatus(redirectStatus)}?orderId=${orderId}`)
         }, 1500)
       }
     } catch (err) {
@@ -97,7 +101,7 @@ export default function PaymentProcessingClient({
       setIsChecking(false)
       setAttempts(prev => prev + 1)
     }
-  }, [orderId, locale, t, router])
+  }, [orderId, locale, t, router, surfacePaths])
 
   /**
    * On mount: check flash message for referral and show toast if present
@@ -156,7 +160,7 @@ export default function PaymentProcessingClient({
    * Cancel or back-to-store handler (contextual label based on status)
    */
   const handleCancel = () => {
-    router.push(`/${locale}/store/checkout/cancel?orderId=${orderId}`)
+    router.push(`/${locale}${surfacePaths.checkoutStatus('cancel')}?orderId=${orderId}`)
   }
 
   /**
@@ -293,7 +297,7 @@ export default function PaymentProcessingClient({
             {/* Orders Link for completed/canceled/failed/refunded statuses */}
             {['paid', 'failed', 'cancelled', 'refunded'].includes(status) && (
               <button
-                onClick={() => router.push(`/${locale}/store/orders`)}
+                onClick={() => router.push(`/${locale}${surfacePaths.orders}`)}
                 className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
                 {t('viewOrders')}

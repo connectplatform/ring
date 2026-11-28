@@ -1,0 +1,44 @@
+---
+title: Набор Telegram Mini App
+description: L1 набор для Mini App клона под /tg-mini-app, публичные команды бота и сообщения покупателям о статусе заказа в Telegram.
+last_modified: "2026-11-28"
+audience: both
+---
+
+# Набор Telegram Mini App
+
+<Callout type="info">
+  Набор не содержит бренда. Имя бота, короткое имя Mini App, вкладки и переопределения текстов берутся из ring-config и локалей клона. Всё выключено, пока клон не включит.
+</Callout>
+
+<Audience for="founder">
+
+## Что получает покупатель
+
+- Mini App по адресу `t.me/<bot>/<app>`: магазин, корзина, оформление и заказы клона внутри Telegram, с кнопками Назад и Main button.
+- Команды бота в личном чате: `/start`, `/orders`, `/stop_orders`, `/start_orders`, `/help`.
+- Сообщение от бота, когда заказ оплачен, собирается, отправлен, выполнен или отменён, с кнопкой, открывающей заказ в Mini App. Для отправленных заказов добавляется номер отправления, если он есть.
+
+## Как включить
+
+1. Задайте `TELEGRAM_MINI_APP_BOT_TOKEN` (или используйте `ADMIN_BOT_TOKEN`) как runtime-секрет.
+2. В ring-config клона задайте `telegramMiniApp.enabled`, `botUsername`, `appShortName` и `tabs`.
+3. Для команд бота: `telegramMiniApp.publicBot.enabled: true`.
+4. Для сообщений о заказах: `features.notifications.telegram.orders.enabled: true`.
+5. Ops: вебхук бота должен содержать `message`, `callback_query`, `pre_checkout_query` и `my_chat_member` в `allowed_updates`.
+
+</Audience>
+
+<Audience for="developer">
+
+## Сообщения о заказах
+
+`StoreOrdersService.adminUpdateOrderStatus` является единственным путём записи `orders.status`. После записи он вызывает `emitOrderStatusChanged(orderId, from, to)`. Слушатели работают асинхронно и не блокируют запись.
+
+Нотификатор (`features/notifications/channels/telegram`) проверяет флаг и список статусов, токен бота, привязанный числовой id покупателя (`users.communication.telegramId`), отказ (`/stop_orders`) и достижимость. Затем резервирует пару (заказ, статус) в `orders.telegramNotifications` в транзакции: не больше одного сообщения на пару. Очередь: 1 сообщение в секунду на чат, 30 в секунду на под, повторы для 429, 5xx и сетевых ошибок. Ответ 403 помечает покупателя недостижимым.
+
+Миграция не нужна. Тексты: `telegram-mini-app.orderMessages` и `telegram-mini-app.orderStatus` в 5 локалях.
+
+Сообщение продавцу о новом оплаченном заказе запланировано на v1.1 (только дизайн, см. английскую версию). Кнопки в Telegram станут первым способом для продавца менять статус заказа.
+
+</Audience>

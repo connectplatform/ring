@@ -3,7 +3,7 @@
 // Imports
 import React, { useState, useTransition } from 'react'
 import Link from 'next/link'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import type { StoreProduct } from '@/features/store'
 import type { ExtendedVendorProfile } from '@/features/store/types/vendor'
 import { pickGalleryDisplayUrl } from '@/features/generative-media/types'
@@ -86,6 +86,7 @@ export function ProductCard({
   onImageUnavailable,
   shippableMax,
 }: EnhancedProductCardProps) {
+  const storeHrefs = useStoreHrefs(locale.toLowerCase() as Locale)
   // Get cart mutation from store context
   const { addToCart, addBackorder, cartItems } = useStore()
   const inCart = cartItems.some((item) => item.product?.id === product.id)
@@ -298,8 +299,8 @@ export function ProductCard({
   const leftChip = vendorLabel || getCategory()
   const outOfStock = shelfIsEmpty(product, shippableMax)
   const stockLabel = outOfStock ? t('inStockNo') : t('inStockYes')
-  const productHref = `${ROUTES.STORE(locale.toLowerCase() as Locale)}/${product.id}`
-  const cartHref = ROUTES.CART(locale.toLowerCase() as Locale)
+  const productHref = storeHrefs.product(product.id)
+  const cartHref = storeHrefs.cart
   const cartLabel = adding
     ? t('adding')
     : outOfStock

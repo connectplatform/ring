@@ -13,6 +13,7 @@ export type MessageScope =
   | 'confidential'
   | 'presentation'
   | 'auth'
+  | 'telegram-mini-app'
   | 'full'
 
 export type LocaleFileId =
@@ -70,6 +71,7 @@ export type LocaleFileId =
   | 'modCurtain'
   | 'vendor'
   | 'confidential'
+  | 'telegramMiniApp'
 
 const CORE: LocaleFileId[] = ['common', 'navigation', 'seo', 'config', 'modOnboarding', 'modCurtain']
 
@@ -148,6 +150,9 @@ const CONFIDENTIAL_EXTRA: LocaleFileId[] = ['confidential']
 
 const PRESENTATION_EXTRA: LocaleFileId[] = ['pages', 'landing', 'modAuth']
 
+/** Telegram Mini App kit: store, account and orders screens render signed in under /tg-mini-app. */
+const TELEGRAM_MINI_APP_EXTRA: LocaleFileId[] = ['telegramMiniApp', 'vendor']
+
 /** Login only: page copy + auth module. No nav, store, curtain, or notifications. */
 const AUTH_LEAN: LocaleFileId[] = ['common', 'pages', 'modAuth', 'config']
 
@@ -201,6 +206,7 @@ const ALL_FILES: LocaleFileId[] = [
   'modAccount',
   'vendor',
   'confidential',
+  'telegramMiniApp',
 ]
 
 function unique(ids: LocaleFileId[]): LocaleFileId[] {
@@ -227,6 +233,13 @@ export function getLocaleFileIdsForScope(scope: MessageScope): LocaleFileId[] {
       return unique([...CORE, ...PRESENTATION_EXTRA])
     case 'auth':
       return unique(AUTH_LEAN)
+    case 'telegram-mini-app':
+      return unique([
+        ...PUBLIC_HOME,
+        ...PUBLIC_CONTENT,
+        ...AUTHENTICATED_EXTRA,
+        ...TELEGRAM_MINI_APP_EXTRA,
+      ])
     case 'full':
     default:
       return unique(ALL_FILES)
@@ -239,6 +252,9 @@ export function resolveMessageScope(pathname: string): MessageScope {
   const normalized = p === '' ? '/' : p
 
   if (normalized === '/login') return 'auth'
+  if (normalized === '/tg-mini-app' || normalized.startsWith('/tg-mini-app/')) {
+    return 'telegram-mini-app'
+  }
   if (normalized.startsWith('/account/')) return 'authenticated'
   if (normalized.startsWith('/admin')) return 'admin'
   if (normalized.startsWith('/confidential')) return 'confidential'

@@ -824,6 +824,11 @@ export interface RingConfig {
     }
     notifications?: {
       enabled?: boolean
+      push?: boolean
+      email?: boolean
+      inApp?: boolean
+      /** Bot messages to buyers. See docs/en/features/telegram-mini-app.mdx (Order messages). */
+      telegram?: RingTelegramNotificationsConfig
     }
     reports?: {
       enabled?: boolean
@@ -838,10 +843,10 @@ export interface RingConfig {
   /**
    * Telegram Mini App chrome (L1 provider). Locale sync stays separate.
    * `backButtonHref` is locale-agnostic (`/n9`). Unset: do not show BackButton.
+   * Kit fields (`enabled`, `tabs`, `publicBot`, ...) drive features/telegram-mini-app.
+   * See docs/en/features/telegram-mini-app.mdx.
    */
-  telegramMiniApp?: {
-    backButtonHref?: string
-  }
+  telegramMiniApp?: TelegramMiniAppConfig
   hero?: RingHeroConfig                // Home page/marketing hero section
   seo?: {
     siteName?: string                  // Site or clone display name
@@ -1027,7 +1032,8 @@ export interface RingConfig {
   }
   /** Founder / publisher contacts for RingWidgetsContact on /about and /about-publisher. */
   founders?: {
-    primary?: RingWidgetsContactConfig
+    /** Set a contact to show the founder card. Null or omitted hides it; no placeholder name. */
+    primary?: RingWidgetsContactConfig | null
     /** Additional contacts (future co-founders, team). */
     team?: RingWidgetsContactConfig[]
   }
@@ -1218,4 +1224,73 @@ export type RingWidgetsContactConfig = {
     desc?: string                             // Optional description for link
   }>
   // TODO: Upgrade to new Next.js social linking primitives as API matures.
+}
+
+/** Lucide icon names the L1 Mini App tab nav can render (allowlist, see tab-nav icon map). */
+export type TelegramMiniAppTabIcon =
+  | 'home'
+  | 'store'
+  | 'shopping-bag'
+  | 'shopping-cart'
+  | 'users'
+  | 'package'
+  | 'user'
+  | 'search'
+  | 'heart'
+  | 'calendar'
+  | 'sparkles'
+  | 'briefcase'
+
+export interface TelegramMiniAppTabConfig {
+  /** Stable tab id, also the i18n key under `telegram-mini-app.tabs.<id>` unless `labelKey` is set. */
+  id: string
+  /** Locale-agnostic path under `/tg-mini-app` (for example `/tg-mini-app/store`). */
+  href: string
+  icon?: TelegramMiniAppTabIcon
+  /** Override i18n key (`telegram-mini-app.tabs.<labelKey>`). */
+  labelKey?: string
+  /** Built-in badge source. `cart` shows the store cart item count. */
+  badge?: 'cart'
+}
+
+export interface TelegramMiniAppConfig {
+  /** Locale-agnostic BackButton target for the L1 chrome sync (clones without the kit). */
+  backButtonHref?: string
+  /**
+   * Kit on: the clone mounts features/telegram-mini-app and the kit owns the BackButton.
+   * The L1 chrome sync then skips its global `backButtonHref` handler.
+   */
+  enabled?: boolean
+  /** Bot username without `@`, used for share links (`t.me/<bot>/<appShortName>?startapp=`). */
+  botUsername?: string
+  /** BotFather Mini App short name (`t.me/<bot>/<appShortName>`). */
+  appShortName?: string
+  /** Bottom tab nav. Empty or unset: the shell renders no tab nav. */
+  tabs?: TelegramMiniAppTabConfig[]
+  /**
+   * Public bot commands (/start, /orders, /stop_orders, /start_orders, /help) on the admin webhook.
+   * Order status messages live in `features.notifications.telegram.orders`.
+   */
+  publicBot?: {
+    enabled?: boolean
+  }
+  theme?: {
+    /** Paint Telegram themeParams inside the Mini App (default true; chrome sync owns painting). */
+    useTelegramTheme?: boolean
+  }
+}
+
+/** Order statuses a buyer can get a Telegram message for. */
+export type TelegramOrderMessageStatus = 'paid' | 'processing' | 'shipped' | 'completed' | 'canceled'
+
+export interface RingTelegramNotificationsConfig {
+  /**
+   * Buyer order status messages from the clone bot (TELEGRAM_MINI_APP_BOT_TOKEN, else
+   * ADMIN_BOT_TOKEN) to the buyer's linked Telegram id. Default off: a clone opts in.
+   */
+  orders?: {
+    enabled?: boolean
+    /** Default: paid, processing, shipped, completed, canceled. */
+    statuses?: TelegramOrderMessageStatus[]
+  }
 }

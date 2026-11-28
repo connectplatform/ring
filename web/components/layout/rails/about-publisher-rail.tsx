@@ -14,6 +14,7 @@ import { ROUTES } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
 import { cn } from '@/lib/utils'
 import { DavinciGlassChip, DavinciGlassStatBlock, davinciCtaPrimary } from '@/lib/ui/davinci'
+import { getAboutPublisherImpactStats } from '@/lib/about-publisher-impact-stats'
 
 export interface AboutPublisherRailProps {
   locale: string
@@ -24,12 +25,7 @@ export function AboutPublisherRail({ locale, onNavigate }: AboutPublisherRailPro
   const t = useTranslations('about-publisher')
   const localeKey = locale as Locale
 
-  const impactStats = [
-    { value: '50+', label: t('sections.impact.stats.deployments'), hint: t('sidebar.impact.deployments') },
-    { value: '€500M+', label: t('sections.impact.stats.value'), hint: t('sidebar.impact.value') },
-    { value: '2.5M+', label: t('sections.impact.stats.benefiting'), hint: t('sidebar.impact.benefiting') },
-    { value: '40+', label: t('sections.impact.stats.countries'), hint: t('sidebar.impact.countries') },
-  ] as const
+  const impactStats = getAboutPublisherImpactStats(t)
 
   return (
     <div className="space-y-5">
@@ -72,16 +68,18 @@ export function AboutPublisherRail({ locale, onNavigate }: AboutPublisherRailPro
         </a>
       </section>
 
-      <section className="space-y-3" aria-labelledby="publisher-impact-heading">
-        <h3 id="publisher-impact-heading" className="px-0.5 text-sm font-semibold tracking-tight text-foreground">
-          {t('sections.impact.title')}
-        </h3>
-        <div className="grid grid-cols-1 gap-3">
-          {impactStats.map((stat) => (
-            <DavinciGlassStatBlock key={stat.label} value={stat.value} label={stat.label} hint={stat.hint} />
-          ))}
-        </div>
-      </section>
+      {impactStats.length > 0 ? (
+        <section className="space-y-3" aria-labelledby="publisher-impact-heading">
+          <h3 id="publisher-impact-heading" className="px-0.5 text-sm font-semibold tracking-tight text-foreground">
+            {t('sections.impact.title')}
+          </h3>
+          <div className="grid grid-cols-1 gap-3">
+            {impactStats.map((stat) => (
+              <DavinciGlassStatBlock key={stat.label} value={stat.value} label={stat.label} hint={stat.hint} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }

@@ -10,8 +10,8 @@
 import React, { memo, useEffect, useEffectEvent, useMemo, useOptimistic, useState, useTransition } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ROUTES } from '@/constants/routes'
 import { useStore } from '@/features/store/context'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import {
   useStorePaymentMethods,
   resolveStorePriceCurrency,
@@ -187,6 +187,7 @@ const CartLine = memo(function CartLine({
 
 export default function CartClient({ locale }: { locale: Locale }) {
   const { cartItems, removeFromCart, updateQuantity, totalItems, stockNotice } = useStore()
+  const storeHrefs = useStoreHrefs(locale)
   const [shippable, setShippable] = useState<Record<string, number | null>>({})
   const [mounted, setMounted] = useState(false)
   const [, startRemoval] = useTransition()
@@ -276,7 +277,7 @@ export default function CartClient({ locale }: { locale: Locale }) {
               </div>
               <h2 className="mb-3 text-2xl font-bold">{tCart('empty')}</h2>
               <p className="mb-8 text-muted-foreground">{tCart('emptyDescription')}</p>
-              <Link href={ROUTES.STORE(locale)}>
+              <Link href={storeHrefs.store}>
                 <Button size="lg" className="gap-2">
                   <ShoppingCart className="h-5 w-5" />
                   {tProduct('backToStore')}

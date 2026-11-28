@@ -21,7 +21,7 @@ import {
 import type { CartItem } from '@/features/store/types'
 import { DEFAULT_STORE_SETTINGS, quoteFromSettings } from '@/features/store/types/store-settings'
 import { cartLineVendorId } from '@/features/store/lib/cart-pricing'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import type { Locale } from '@/i18n/shared'
 import { cn } from '@/lib/utils'
 import { useOptionalProductAgentChatContext } from '@/features/store/context/product-agent-chat-context'
@@ -78,6 +78,7 @@ export function ProductAgentCartSummaryBar({
   className?: string
   variant?: CartSummaryVariant
 }) {
+  const storeHrefs = useStoreHrefs(locale)
   const t = useTranslations('modules.store')
   const router = useRouter()
   const store = useOptionalStore()
@@ -116,14 +117,14 @@ export function ProductAgentCartSummaryBar({
   const openCart = useCallback(() => {
     rememberProductAgentContext(productId, chatCtx?.productName || '')
     chatCtx?.setOpen(false)
-    router.push(ROUTES.CART(locale))
-  }, [chatCtx, locale, productId, router])
+    router.push(storeHrefs.cart)
+  }, [chatCtx, productId, router, storeHrefs])
 
   const payAndBuy = useCallback(() => {
     rememberProductAgentContext(productId, chatCtx?.productName || '')
     chatCtx?.setOpen(false)
-    router.push(ROUTES.CHECKOUT(locale))
-  }, [chatCtx, locale, productId, router])
+    router.push(storeHrefs.checkout)
+  }, [chatCtx, productId, router, storeHrefs])
 
   // In `chat` the message bubble already draws the card edge — do not nest another.
   const surface =

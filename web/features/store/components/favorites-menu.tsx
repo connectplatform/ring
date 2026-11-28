@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Heart, ShoppingCart } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useOptionalStore } from '@/features/store/context'
 import { MAIN_CURRENCY } from '@/features/store/currency-context'
@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl'
 import type { Locale } from '@/i18n/shared'
 
 export function FavoritesMenu({ locale }: { locale: Locale }) {
+  const storeHrefs = useStoreHrefs(locale)
   const [favorites, setFavorites] = useLocalStorage<string[]>('ring_favorites', [])
   const store = useOptionalStore()
   const [open, setOpen] = useState(false)
@@ -80,7 +81,7 @@ export function FavoritesMenu({ locale }: { locale: Locale }) {
                     <div className="flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <Link
-                          href={`${ROUTES.STORE(locale)}/${p.id}`}
+                          href={storeHrefs.product(p.id)}
                           className="block font-medium text-sm hover:text-primary transition-colors truncate"
                           onClick={() => setOpen(false)}
                         >
@@ -108,7 +109,7 @@ export function FavoritesMenu({ locale }: { locale: Locale }) {
                 <div className="border-t pt-3 mt-4">
                   <Link
                     className="w-full text-center py-2 px-4 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium block"
-                    href={ROUTES.STORE(locale)}
+                    href={storeHrefs.store}
                     onClick={() => setOpen(false)}
                   >
                     {t('browseStore')}

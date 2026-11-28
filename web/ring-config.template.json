@@ -123,7 +123,13 @@
     "notifications": {
       "push": true,
       "email": true,
-      "inApp": true
+      "inApp": true,
+      "telegram": {
+        "orders": {
+          "enabled": false,
+          "statuses": ["paid", "processing", "shipped", "completed", "canceled"]
+        }
+      }
     },
     "ai": {
       "enabled": true,
@@ -520,21 +526,7 @@
     }
   },
   "founders": {
-    "primary": {
-      "firstName": "Your",
-      "lastName": "Name",
-      "photoAvatar": "/images/avatar-placeholder.jpg",
-      "xUsername": "your_handle",
-      "linkedInUsername": "your-linkedin",
-      "projectUsername": "your-username",
-      "customLinks": [
-        {
-          "uri": "https://github.com/your-org",
-          "name": "GitHub",
-          "desc": "Your organization on GitHub"
-        }
-      ]
-    }
+    "primary": null
   },
   "payment": {
     "cardPaymentProcessor": "wayforpay",

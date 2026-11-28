@@ -8,8 +8,8 @@ import { useState, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, Package, Truck, Shield, Heart } from 'lucide-react'
 import { WikiMarkdownPreview } from '@/features/wiki/wiki-markdown'
-import { ROUTES } from '@/constants/routes'
 import { useStore } from '@/features/store/context'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { useStorePaymentMethods } from '@/features/store/currency-context'
 import type { Locale } from '@/i18n/shared'
 import { useLocalStorage } from '@/hooks/use-local-storage'
@@ -97,6 +97,7 @@ export default function ProductDetailsClient({
   maxShippable,
 }: ProductDetailsClientProps) {
   const { addToCart, products, cartItems } = useStore()
+  const storeHrefs = useStoreHrefs(locale)
   const [favorites, setFavorites] = useLocalStorage<string[]>('ring_favorites', [])
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
   const [finalPrice, setFinalPrice] = useState(0)
@@ -119,8 +120,8 @@ export default function ProductDetailsClient({
       router.back()
       return
     }
-    router.push(saved.href || ROUTES.STORE(locale))
-  }, [locale, router])
+    router.push(saved.href || storeHrefs.store)
+  }, [router, storeHrefs])
   const storeCurrencyContext = useStorePaymentMethods()
   const categoryName = useStoreCategoryName(product.category ?? null)
 
@@ -233,12 +234,12 @@ export default function ProductDetailsClient({
   )
 
   const breadcrumbItems = [
-    { label: t('title', { defaultValue: 'Store' }), href: ROUTES.STORE(locale) },
+    { label: t('title', { defaultValue: 'Store' }), href: storeHrefs.store },
     ...(product.category
       ? [
           {
             label: categoryName ?? prettifyCategorySlug(product.category),
-            href: `${ROUTES.STORE(locale)}?category=${encodeURIComponent(product.category)}`,
+            href: storeHrefs.category(product.category),
           },
         ]
       : []),

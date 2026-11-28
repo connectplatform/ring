@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Tractor, Home, Store, ChefHat, Users, ShieldCheck, BadgeCheck, Star } from 'lucide-react'
 import Link from 'next/link'
+import { useStoreSurface } from '@/features/store/context/store-surface-context'
 import Image from 'next/image'
 
 export interface VendorInfo {
@@ -38,6 +39,7 @@ const vendorTypeIcons = {
 }
 
 export function VendorAttributionBar({ vendor, compact = false, className = '' }: VendorAttributionBarProps) {
+  const storeBase = useStoreSurface().basePath
   const t = useTranslations('modules.store.vendorAttribution')
   const VendorIcon = vendorTypeIcons[vendor.vendorType]
   const tierKey = vendor.trustTier && vendor.trustTier !== 'NEW' ? vendor.trustTier : null
@@ -62,7 +64,7 @@ export function VendorAttributionBar({ vendor, compact = false, className = '' }
         ${className}
       `}
     >
-      <Link href={`/store/vendors/${vendor.vendorId}`} className="group">
+      <Link href={`${storeBase}/vendors/${vendor.vendorId}`} className="group">
         <div
           className={`${compact ? 'w-8 h-8' : 'w-10 h-10'} border-2 border-primary/30 transition-transform group-hover:scale-110 rounded-full overflow-hidden relative`}
         >
@@ -83,7 +85,7 @@ export function VendorAttributionBar({ vendor, compact = false, className = '' }
       </Link>
 
       <div className="flex-1 min-w-0">
-        <Link href={`/store/vendors/${vendor.vendorId}`} className="group">
+        <Link href={`${storeBase}/vendors/${vendor.vendorId}`} className="group">
           <h4
             className={`
             ${compact ? 'text-xs' : 'text-sm'} 
@@ -150,11 +152,12 @@ export function VendorAttributionBarCompact(props: VendorAttributionBarProps) {
 }
 
 export function VendorBadge({ vendor }: { vendor: VendorInfo }) {
+  const storeBase = useStoreSurface().basePath
   const t = useTranslations('modules.store.vendorAttribution')
   const VendorIcon = vendorTypeIcons[vendor.vendorType]
 
   return (
-    <Link href={`/store/vendors/${vendor.vendorId}`}>
+    <Link href={`${storeBase}/vendors/${vendor.vendorId}`}>
       <Badge
         variant="outline"
         className="flex items-center gap-1.5 hover:bg-muted transition-colors cursor-pointer"

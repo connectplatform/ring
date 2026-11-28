@@ -188,6 +188,10 @@ async function importLocaleFile(
       return import(`@/locales/${targetLocale}/confidential.json`)
         .then((m) => m.default)
         .catch(() => ({}))
+    case 'telegramMiniApp':
+      return import(`@/locales/${targetLocale}/telegram-mini-app.json`)
+        .then((m) => m.default)
+        .catch(() => ({}))
     default:
       return {}
   }
@@ -260,6 +264,7 @@ function assembleMessages(loaded: Partial<Record<LocaleFileId, JsonRecord>>): Js
   if (loaded.reviews) messages.reviews = loaded.reviews
   if (loaded.confidential) messages.confidential = loaded.confidential
   if (loaded.vendor) messages.vendor = loaded.vendor
+  if (loaded.telegramMiniApp) messages['telegram-mini-app'] = loaded.telegramMiniApp
 
   if (loaded.modNews) {
     messages.news = {

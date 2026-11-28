@@ -135,7 +135,10 @@ export function useTelegramMiniAppChromeSync(enabled = true): void {
 
   useEffect(() => {
     if (!enabled || !inMiniApp) return
-    const backHref = getSystemConfigSnapshot().telegramMiniApp?.backButtonHref
+    const miniAppConfig = getSystemConfigSnapshot().telegramMiniApp
+    // Kit on: features/telegram-mini-app useTelegramBackButton owns the button.
+    if (miniAppConfig?.enabled === true) return
+    const backHref = miniAppConfig?.backButtonHref
     if (!backHref || isPeerGamesPath(pathname)) return
     const back = readWebApp()?.BackButton
     if (!back) return

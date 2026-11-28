@@ -245,20 +245,6 @@
         "countriesReached": "Países alcanzados",
         "communitiesEmpowered": "Comunidades empoderadas"
       },
-      "teamMembers": {
-        "ray": {
-          "role": "Fundador y editor",
-          "specialty": "Visionario y fundador"
-        },
-        "max": {
-          "role": "Tesorero",
-          "specialty": "Contabilidad y vaults"
-        },
-        "dima": {
-          "role": "Espíritu de la comunidad",
-          "specialty": "Estrategia global y desarrollo"
-        }
-      },
       "mission": "Nuestra misión",
       "missionText": "La tecnología debe unir, no dividir. Ring permite a cualquiera, en cualquier lugar, resolver necesidades colectivas sin desarrolladores caros ni vendor lock-in.",
       "philosophy": "Nuestra filosofía",
@@ -284,7 +270,7 @@
       "roadmap2025q3": "🔧 En progreso: LegioX MCP y flujos de operador alineados con NODUS, AI-CONTEXT más rico, personalización gobernada por prompts, rutas de despliegue ConnectPlatform/Firebase y Cache Components por etapas donde las rutas son seguras con auth/headers.",
       "roadmap2026q1": "🔭 Siguiente: orquestación durable, controles multi-tenant auditables y rings que ensamblan progresivamente módulos validados desde intención en lenguaje natural — con aprobación human-in-the-loop.",
       "meetTeam": "Conoce al equipo detrás de Ring",
-      "teamSubtitle": "Sonoratek LLC y contribuidores de Ring Platform",
+      "teamSubtitle": "Contribuidores de Ring Platform",
       "joinMission": "Únete a nuestra misión",
       "joinMissionText": "Ayúdanos a democratizar el acceso a la tecnología en todo el mundo. Seas developer, organización o líder comunitario — hay un lugar para ti en el ecosistema Ring.",
       "cloneRing": "Clonar Ring ahora",
@@ -299,7 +285,7 @@
           "hint": "Clona, personaliza, self-host — sin licencia"
         },
         "modules": {
-          "value": "20+",
+          "value": "Open",
           "label": "Módulos de plataforma",
           "hint": "Entities, opportunities, store, wallet, NFT, messaging…"
         },

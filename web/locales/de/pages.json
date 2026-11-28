@@ -245,20 +245,6 @@
         "countriesReached": "Länder erreicht",
         "communitiesEmpowered": "Communities gestärkt"
       },
-      "teamMembers": {
-        "ray": {
-          "role": "Gründer & Publisher",
-          "specialty": "Visionär & Gründer"
-        },
-        "max": {
-          "role": "Schatzmeister",
-          "specialty": "Accounting & Vaults"
-        },
-        "dima": {
-          "role": "Community Spirit",
-          "specialty": "Globale Strategie & Entwicklung"
-        }
-      },
       "mission": "Unsere Mission",
       "missionText": "Technologie soll vereinen, nicht teilen. Ring ermöglicht jedem, überall kollektive Bedürfnisse zu lösen — ohne teure Entwickler oder Vendor-Lock-in.",
       "philosophy": "Unsere Philosophie",
@@ -284,7 +270,7 @@
       "roadmap2025q3": "🔧 In Arbeit: LegioX MCP und NODUS-aligned Operator-Workflows, reicheres AI-CONTEXT, governed Prompt-driven Customizing, ConnectPlatform/Firebase-Deployment-Pfade und gestufte Cache Components wo Routes auth/headers-sicher sind.",
       "roadmap2026q1": "🔭 Als Nächstes: durable Orchestration, audit-freundliche Multi-Tenant-Controls und Rings, die geprüfte Module schrittweise aus Natural-Language-Intent zusammenbauen — mit Human-in-the-Loop-Freigabe.",
       "meetTeam": "Das Team hinter Ring kennenlernen",
-      "teamSubtitle": "Sonoratek LLC und Ring Platform Contributors",
+      "teamSubtitle": "Ring Platform Contributors",
       "joinMission": "Unserer Mission beitreten",
       "joinMissionText": "Helfen Sie, Technologiezugang weltweit zu demokratisieren. Ob Developer, Organisation oder Community-Leader — im Ring-Ökosystem ist Platz für Sie.",
       "cloneRing": "Ring jetzt klonen",
@@ -299,7 +285,7 @@
           "hint": "Klonen, customizen, self-hosten — ohne Lizenzgebühr"
         },
         "modules": {
-          "value": "20+",
+          "value": "Open",
           "label": "Plattformmodule",
           "hint": "Entities, Opportunities, Store, Wallet, NFT, Messaging…"
         },

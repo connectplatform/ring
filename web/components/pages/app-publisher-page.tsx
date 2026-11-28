@@ -12,27 +12,21 @@ import { Users, Globe, Heart, Target, Sparkles, ArrowRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Locale } from '@/i18n/shared'
 
-type TeamMemberId = 'ray' | 'max' | 'dima'
-
 type ImpactMetric = 'globalDeployments' | 'peopleServed' | 'countriesReached' | 'communitiesEmpowered'
 
 const IMPACT_STAT_CONFIG: ReadonlyArray<{
   icon: LucideIcon
   metric: ImpactMetric
-  value: string
   color: string
 }> = [
-  { icon: Globe, metric: 'globalDeployments', value: '50+', color: 'text-blue-500' },
-  { icon: Users, metric: 'peopleServed', value: '10,000+', color: 'text-green-500' },
-  { icon: Target, metric: 'countriesReached', value: '25+', color: 'text-purple-500' },
-  { icon: Heart, metric: 'communitiesEmpowered', value: '200+', color: 'text-red-500' }
+  { icon: Globe, metric: 'globalDeployments', color: 'text-blue-500' },
+  { icon: Users, metric: 'peopleServed', color: 'text-green-500' },
+  { icon: Target, metric: 'countriesReached', color: 'text-purple-500' },
+  { icon: Heart, metric: 'communitiesEmpowered', color: 'text-red-500' }
 ]
 
-const TEAM_MEMBER_ROWS: ReadonlyArray<{ id: TeamMemberId; name: string; image: string }> = [
-  { id: 'ray', name: 'Ray', image: '/images/team/ray.jpg' },
-  { id: 'max', name: 'Max', image: '/images/team/max.jpg' },
-  { id: 'dima', name: 'Dima', image: '/images/team/dima.jpg' }
-]
+/** Team cards come from clone locale overlays (`teamMembers.<id>.name|role|specialty`). L1 ships none. */
+type TeamMember = { id: string; name: string; role: string; specialty: string }
 
 interface appPublisherPageProps {
   userAgent: string | null
@@ -48,6 +42,32 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
   locale
 }) => {
   const t = useTranslations('pages.home.appPublisher')
+
+  const impactStats = IMPACT_STAT_CONFIG.flatMap((stat) => {
+    const valueKey = `impactStats.${stat.metric}Value` as const
+    if (!t.has(valueKey)) return []
+    const value = t(valueKey).trim()
+    if (!value) return []
+    return [{ ...stat, value }]
+  })
+
+  const teamMembers: TeamMember[] = (() => {
+    if (!t.has('teamMembers')) return []
+    const raw = t.raw('teamMembers') as Record<string, Record<string, unknown> | undefined> | null
+    if (!raw || typeof raw !== 'object') return []
+    return Object.entries(raw).flatMap(([id, row]) => {
+      const name = typeof row?.name === 'string' ? row.name.trim() : ''
+      if (!name) return []
+      return [
+        {
+          id,
+          name,
+          role: typeof row?.role === 'string' ? row.role : '',
+          specialty: typeof row?.specialty === 'string' ? row.specialty : '',
+        },
+      ]
+    })
+  })()
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -207,19 +227,21 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
             </p>
           </motion.div>
 
-          <motion.div variants={itemVariants} className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-            {IMPACT_STAT_CONFIG.map((stat, index) => (
-              <Card key={index} className="text-center">
-                <CardContent className="p-6">
-                  <stat.icon className={`h-12 w-12 mx-auto mb-4 ${stat.color}`} />
-                  <div className="text-3xl font-bold mb-2">{stat.value}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {t(`impactStats.${stat.metric}`)}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </motion.div>
+          {impactStats.length > 0 ? (
+            <motion.div variants={itemVariants} className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+              {impactStats.map((stat) => (
+                <Card key={stat.metric} className="text-center">
+                  <CardContent className="p-6">
+                    <stat.icon className={`h-12 w-12 mx-auto mb-4 ${stat.color}`} />
+                    <div className="text-3xl font-bold mb-2">{stat.value}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {t(`impactStats.${stat.metric}`)}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </motion.div>
+          ) : null}
 
           {/* World Map Placeholder */}
           <motion.div variants={itemVariants} className="bg-gradient-to-r from-blue-50 to-green-50 dark:from-blue-950/20 dark:to-green-950/20 rounded-lg p-8 text-center">
@@ -296,6 +318,7 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
       </motion.section>
 
       {/* Team Section */}
+{teamMembers.length > 0 ? (
       <motion.section
         className="py-20 px-4 bg-muted/30"
         variants={containerVariants}
@@ -312,8 +335,8 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
           </motion.div>
 
           <motion.div variants={itemVariants} className="grid md:grid-cols-3 gap-8">
-            {TEAM_MEMBER_ROWS.map((member, index) => (
-              <Card key={index} className="text-center">
+            {teamMembers.map((member) => (
+              <Card key={member.id} className="text-center">
                 <CardContent className="p-6">
                   <div className="w-24 h-24 bg-gradient-to-r from-blue-400 to-purple-500 rounded-full mx-auto mb-4 flex items-center justify-center">
                     <span className="text-white text-2xl font-bold">
@@ -321,18 +344,21 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
                     </span>
                   </div>
                   <h3 className="text-xl font-semibold mb-2">{member.name}</h3>
-                  <Badge variant="secondary" className="mb-3">
-                    {t(`teamMembers.${member.id}.role`)}
-                  </Badge>
-                  <p className="text-sm text-muted-foreground">
-                    {t(`teamMembers.${member.id}.specialty`)}
-                  </p>
+                  {member.role ? (
+                    <Badge variant="secondary" className="mb-3">
+                      {member.role}
+                    </Badge>
+                  ) : null}
+                  {member.specialty ? (
+                    <p className="text-sm text-muted-foreground">{member.specialty}</p>
+                  ) : null}
                 </CardContent>
               </Card>
             ))}
           </motion.div>
         </div>
       </motion.section>
+) : null}
 
       {/* Call to Action */}
       <motion.section
@@ -511,19 +537,21 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
                 </p>
               </motion.div>
 
-              <motion.div variants={itemVariants} className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-            {IMPACT_STAT_CONFIG.map((stat, index) => (
-              <Card key={index} className="text-center">
-                <CardContent className="p-6">
-                  <stat.icon className={`h-12 w-12 mx-auto mb-4 ${stat.color}`} />
-                  <div className="text-3xl font-bold mb-2">{stat.value}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {t(`impactStats.${stat.metric}`)}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-              </motion.div>
+              {impactStats.length > 0 ? (
+                <motion.div variants={itemVariants} className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                  {impactStats.map((stat) => (
+                    <Card key={stat.metric} className="text-center">
+                      <CardContent className="p-6">
+                        <stat.icon className={`h-12 w-12 mx-auto mb-4 ${stat.color}`} />
+                        <div className="text-3xl font-bold mb-2">{stat.value}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {t(`impactStats.${stat.metric}`)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </motion.div>
+              ) : null}
 
               {/* World Map Placeholder */}
               <motion.div variants={itemVariants} className="bg-gradient-to-r from-blue-50 to-green-50 dark:from-blue-950/20 dark:to-green-950/20 rounded-lg p-8 text-center">
@@ -600,6 +628,7 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
           </motion.section>
 
           {/* Team Section */}
+{teamMembers.length > 0 ? (
           <motion.section
             className="py-20 px-4 bg-muted/30"
             variants={containerVariants}
@@ -616,8 +645,8 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
               </motion.div>
 
               <motion.div variants={itemVariants} className="grid md:grid-cols-3 gap-8">
-            {TEAM_MEMBER_ROWS.map((member, index) => (
-              <Card key={index} className="text-center">
+            {teamMembers.map((member) => (
+              <Card key={member.id} className="text-center">
                 <CardContent className="p-6">
                   <div className="w-24 h-24 bg-gradient-to-r from-blue-400 to-purple-500 rounded-full mx-auto mb-4 flex items-center justify-center">
                     <span className="text-white text-2xl font-bold">
@@ -625,18 +654,21 @@ const appPublisherPage: React.FC<appPublisherPageProps> = ({
                     </span>
                   </div>
                   <h3 className="text-xl font-semibold mb-2">{member.name}</h3>
-                  <Badge variant="secondary" className="mb-3">
-                    {t(`teamMembers.${member.id}.role`)}
-                  </Badge>
-                  <p className="text-sm text-muted-foreground">
-                    {t(`teamMembers.${member.id}.specialty`)}
-                  </p>
+                  {member.role ? (
+                    <Badge variant="secondary" className="mb-3">
+                      {member.role}
+                    </Badge>
+                  ) : null}
+                  {member.specialty ? (
+                    <p className="text-sm text-muted-foreground">{member.specialty}</p>
+                  ) : null}
                 </CardContent>
               </Card>
             ))}
               </motion.div>
             </div>
           </motion.section>
+) : null}
 
           {/* Call to Action */}
           <motion.section

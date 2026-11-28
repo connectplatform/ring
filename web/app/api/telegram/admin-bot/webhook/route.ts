@@ -9,6 +9,9 @@
  * 
  * Security Layers (PALADIN):
  * 1. Webhook secret token validation
+ *    (then: Stars multiplex, my_chat_member block/unblock for order messages, and public
+ *    Mini App bot commands in private chats when ring-config telegramMiniApp.publicBot.enabled;
+ *    see features/telegram-mini-app)
  * 2. Telegram Chat ID whitelist check
  * 3. Spotlighting in Anthropic router
  * 4. Output validation before execution
@@ -29,9 +32,22 @@ import {
   handleStarsPreCheckout,
   handleStarsSuccessfulPayment,
 } from '@/lib/telegram/stars-bot/payment-handler'
+import { getTelegramMiniAppConfig } from '@/features/telegram-mini-app/lib/telegram-mini-app-config'
+import {
+  createDefaultPublicBotDeps,
+  handlePublicBotCommand,
+  parsePublicBotCommand,
+} from '@/features/telegram-mini-app/services/public-bot'
+import {
+  createDefaultBotMembershipDeps,
+  handleMyChatMember,
+  type MyChatMemberUpdate,
+} from '@/features/telegram-mini-app/services/bot-membership'
+import { getTelegramOrderMessagesConfig } from '@/features/notifications/channels/telegram/order-status-config'
 
 interface TelegramUpdate {
   update_id: number
+  my_chat_member?: MyChatMemberUpdate
   pre_checkout_query?: {
     id: string
     from: { id: number }
@@ -49,9 +65,11 @@ interface TelegramUpdate {
     message_id: number
     from: {
       id: number
+      is_bot?: boolean
       first_name: string
       last_name?: string
       username?: string
+      language_code?: string
     }
     chat: {
       id: number
@@ -102,6 +120,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true }, { status: 200 })
     }
 
+    // Block/unblock in a private chat: flip order message reachability, never reach the admin router.
+    if (update.my_chat_member) {
+      await tryBotMembership(update.my_chat_member)
+      return NextResponse.json({ ok: true }, { status: 200 })
+    }
+
+    // Public Mini App bot commands (/start, /orders, /stop_orders, /start_orders, /help)
+    // run before the whitelist so any user in a private chat gets a reply.
+    // Admin commands below stay whitelist-only.
+    const publicReply = await tryPublicBotCommand(update.message)
+    if (publicReply) {
+      return NextResponse.json({ ok: true }, { status: 200 })
+    }
+
     if (update.callback_query?.data?.startsWith('news_')) {
       const cq = update.callback_query
       const chatId = cq.message?.chat?.id?.toString() ?? cq.from.id.toString()
@@ -141,6 +173,36 @@ export async function POST(request: NextRequest) {
     console.error('[admin BOT WEBHOOK] Error handling webhook:', error)
     await logFailedRequest(null, null, `Webhook error: ${error.message}`)
     return NextResponse.json({ ok: true }, { status: 200 }) // Always 200
+  }
+}
+
+/**
+ * Public command dispatch. Returns true when the update was a public command
+ * (handled, throttled or failed), so it never reaches the admin router.
+ * Non-public text returns false and keeps the PALADIN whitelist path.
+ */
+async function tryPublicBotCommand(message: TelegramUpdate['message']): Promise<boolean> {
+  if (!message?.text || message.chat?.type !== 'private') return false
+  const config = getTelegramMiniAppConfig()
+  if (!config.publicBotEnabled) return false
+  const parsed = parsePublicBotCommand(message.text, config.botUsername)
+  if (!parsed) return false
+  try {
+    const deps = await createDefaultPublicBotDeps()
+    return await handlePublicBotCommand(message, parsed, deps)
+  } catch (error) {
+    console.error('[admin BOT WEBHOOK] public command error:', error)
+    return true
+  }
+}
+
+/** my_chat_member dispatch, active when the public bot or buyer order messages are on. */
+async function tryBotMembership(update: MyChatMemberUpdate): Promise<void> {
+  if (!getTelegramMiniAppConfig().publicBotEnabled && !getTelegramOrderMessagesConfig().enabled) return
+  try {
+    await handleMyChatMember(update, await createDefaultBotMembershipDeps())
+  } catch (error) {
+    console.error('[admin BOT WEBHOOK] my_chat_member error:', error instanceof Error ? error.message : error)
   }
 }
 

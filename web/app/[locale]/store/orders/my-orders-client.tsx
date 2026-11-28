@@ -16,6 +16,7 @@ import { normalizePaginatedResponse } from '@/lib/pagination/normalize-paginated
 import { readBuyerShipment, readOpportunityOffer, type OpportunityOffer } from '@/features/store/lib/order-dashboard'
 import type { BuyerOrderLine, BuyerOrderPayment } from '@/features/store/lib/buyer-order-view'
 import { useOptionalStore } from '@/features/store/context'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { useOptionalStorePaymentMethods, resolveStorePriceCurrency, type StorePaymentMethods } from '@/features/store/currency-context'
 import { priceCartLine } from '@/features/store/lib/cart-pricing'
 
@@ -234,6 +235,7 @@ export default function MyOrdersClient({ params }: { params: Promise<{ locale: L
 
 function CurrentCartCard({ locale }: { locale: Locale }) {
   const t = useTranslations('modules.store.myOrders')
+  const storeHrefs = useStoreHrefs(locale)
   const store = useOptionalStore()
   const currency = useOptionalStorePaymentMethods()
   const [open, setOpen] = useState(false)
@@ -290,7 +292,7 @@ function CurrentCartCard({ locale }: { locale: Locale }) {
                   <li key={item.product.id} className="flex items-start justify-between gap-3 text-sm">
                     <div className="min-w-0">
                       <Link
-                        href={ROUTES.STORE_PRODUCT(item.product.id, locale)}
+                        href={storeHrefs.product(item.product.id)}
                         className="block truncate font-medium text-foreground"
                       >
                         {item.product.name}
@@ -306,7 +308,7 @@ function CurrentCartCard({ locale }: { locale: Locale }) {
             </ul>
           )}
           <Link
-            href={ROUTES.CART(locale)}
+            href={storeHrefs.cart}
             className="mt-4 inline-flex text-sm font-medium text-[var(--davinci-beam)]"
           >
             {t('viewCart')}
@@ -319,6 +321,7 @@ function CurrentCartCard({ locale }: { locale: Locale }) {
 
 function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
   const t = useTranslations('modules.store.myOrders')
+  const storeHrefs = useStoreHrefs(locale)
   const shipment = readBuyerShipment(order)
   const statusKey = order.status || 'new'
   const labelKey = statusKey in STATUS_LABEL ? STATUS_LABEL[statusKey as keyof typeof STATUS_LABEL] : null
@@ -441,7 +444,7 @@ function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
         ) : null}
       </div>
       <Link
-        href={ROUTES.STORE_ORDER_DETAILS(locale, order.id)}
+        href={storeHrefs.order(order.id)}
         className="mt-3 inline-flex text-sm font-medium text-[var(--davinci-beam)]"
       >
         {t('open')}

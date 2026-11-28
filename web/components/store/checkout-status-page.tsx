@@ -4,6 +4,7 @@ import React from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import type { Locale } from '@/i18n/shared'
 import { cn } from '@/lib/utils'
 import { davinciBeamInnerSurface, davinciCtaPrimary, davinciGlassSurface } from '@/lib/ui/davinci'
@@ -31,6 +32,7 @@ const STATUS_CONFIG = {
 } as const
 
 export default function CheckoutStatusPage({ status, locale, orderId }: CheckoutStatusPageProps) {
+  const storeHrefs = useStoreHrefs(locale)
   const t = useTranslations('modules.store.checkout.status')
   const tCart = useTranslations('modules.store.cart')
 
@@ -84,10 +86,10 @@ export default function CheckoutStatusPage({ status, locale, orderId }: Checkout
             <div className="space-y-3">
               {(status === 'success' || status === 'complete') && (
                 <>
-                  <Link href={ROUTES.STORE_ORDERS(locale)} className={primaryClass}>
+                  <Link href={storeHrefs.orders} className={primaryClass}>
                     {t('actions.viewOrder')}
                   </Link>
-                  <Link href={ROUTES.STORE(locale)} className={secondaryClass}>
+                  <Link href={storeHrefs.store} className={secondaryClass}>
                     {tCart('continueShopping')}
                   </Link>
                 </>
@@ -95,10 +97,10 @@ export default function CheckoutStatusPage({ status, locale, orderId }: Checkout
 
               {(status === 'failure' || status === 'error') && (
                 <>
-                  <Link href={ROUTES.CART(locale)} className={primaryClass}>
+                  <Link href={storeHrefs.cart} className={primaryClass}>
                     {t('actions.tryAgain')}
                   </Link>
-                  <Link href={ROUTES.STORE(locale)} className={secondaryClass}>
+                  <Link href={storeHrefs.store} className={secondaryClass}>
                     {tCart('continueShopping')}
                   </Link>
                 </>
@@ -106,10 +108,10 @@ export default function CheckoutStatusPage({ status, locale, orderId }: Checkout
 
               {status === 'cancel' && (
                 <>
-                  <Link href={ROUTES.CART(locale)} className={primaryClass}>
+                  <Link href={storeHrefs.cart} className={primaryClass}>
                     {tCart('backToCart')}
                   </Link>
-                  <Link href={ROUTES.STORE(locale)} className={secondaryClass}>
+                  <Link href={storeHrefs.store} className={secondaryClass}>
                     {tCart('continueShopping')}
                   </Link>
                 </>
@@ -118,11 +120,11 @@ export default function CheckoutStatusPage({ status, locale, orderId }: Checkout
               {(status === 'pending' || status === 'processing') && (
                 <>
                   {orderId ? (
-                    <Link href={ROUTES.STORE_ORDER_DETAILS(locale, orderId)} className={primaryClass}>
+                    <Link href={storeHrefs.order(orderId)} className={primaryClass}>
                       {t('actions.checkStatus')}
                     </Link>
                   ) : null}
-                  <Link href={ROUTES.STORE(locale)} className={secondaryClass}>
+                  <Link href={storeHrefs.store} className={secondaryClass}>
                     {tCart('continueShopping')}
                   </Link>
                 </>

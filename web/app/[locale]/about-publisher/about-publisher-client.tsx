@@ -25,6 +25,7 @@ import {
   davinciBeamInnerSurface,
   davinciGlassSurface,
 } from '@/lib/ui/davinci'
+import { getAboutPublisherImpactStats } from '@/lib/about-publisher-impact-stats'
 
 /** Horizontal inset for text/CTAs — bands themselves stay edge-to-edge. */
 const INSET = 'px-4 sm:px-5 lg:px-6'
@@ -37,32 +38,7 @@ export type AboutPublisherClientProps = {
 export function AboutPublisherClient({ primaryFounder }: AboutPublisherClientProps) {
   const t = useTranslations('about-publisher')
 
-  const impactStats = [
-    {
-      value: t.has('sections.impact.stats.deploymentsValue')
-        ? t('sections.impact.stats.deploymentsValue')
-        : '50+',
-      label: t('sections.impact.stats.deployments'),
-    },
-    {
-      value: t.has('sections.impact.stats.valueValue')
-        ? t('sections.impact.stats.valueValue')
-        : '€500M+',
-      label: t('sections.impact.stats.value'),
-    },
-    {
-      value: t.has('sections.impact.stats.benefitingValue')
-        ? t('sections.impact.stats.benefitingValue')
-        : '2.5M+',
-      label: t('sections.impact.stats.benefiting'),
-    },
-    {
-      value: t.has('sections.impact.stats.countriesValue')
-        ? t('sections.impact.stats.countriesValue')
-        : '40+',
-      label: t('sections.impact.stats.countries'),
-    },
-  ] as const
+  const impactStats = getAboutPublisherImpactStats(t)
 
   return (
     <div className="w-full min-w-0">
@@ -170,18 +146,20 @@ export function AboutPublisherClient({ primaryFounder }: AboutPublisherClientPro
             <p className="text-base text-muted-foreground sm:text-lg">{t('sections.impact.subtitle')}</p>
           </div>
 
-          <div className="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {impactStats.map((stat) => (
-              <DavinciGlassStatBlock
-                key={stat.label}
-                value={stat.value}
-                label={stat.label}
-                hint=""
-                beamOnHover={false}
-                className="min-w-0"
-              />
-            ))}
-          </div>
+          {impactStats.length > 0 ? (
+            <div className="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {impactStats.map((stat) => (
+                <DavinciGlassStatBlock
+                  key={stat.label}
+                  value={stat.value}
+                  label={stat.label}
+                  hint=""
+                  beamOnHover={false}
+                  className="min-w-0"
+                />
+              ))}
+            </div>
+          ) : null}
 
           <div className="grid gap-8 md:grid-cols-2">
             <div className="space-y-4">

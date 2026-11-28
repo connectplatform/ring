@@ -245,20 +245,6 @@
         "countriesReached": "Countries reached",
         "communitiesEmpowered": "Communities empowered"
       },
-      "teamMembers": {
-        "ray": {
-          "role": "Founder & Publisher",
-          "specialty": "CEO Visionary"
-        },
-        "max": {
-          "role": "Treasurer",
-          "specialty": "Trust & Accounting"
-        },
-        "dima": {
-          "role": "Community Spirit",
-          "specialty": "Latam Growth"
-        }
-      },
       "mission": "Mission",
       "missionText": "Technology should unite, not divide. Ring enables anyone, anywhere to solve collective needs without expensive developers or vendor lock-in.",
       "philosophy": "Ring Philosophy",
@@ -284,7 +270,7 @@
       "roadmap2025q3": "🔧 In progress: LegioX MCP and NODUS-aligned operator workflows, richer AI-CONTEXT, governed prompt-driven customization, ConnectPlatform/Firebase deployment paths, and staged Cache Components where routes are auth/headers-safe.",
       "roadmap2026q1": "🔭 Next: durable orchestration, audit-friendly multi-tenant controls, and rings that progressively assemble vetted modules from natural-language intent—with human-in-the-loop approval.",
       "meetTeam": "Meet the team behind Ring",
-      "teamSubtitle": "Sonoratek LLC and Ring Platform contributors",
+      "teamSubtitle": "Ring Platform contributors",
       "joinMission": "Join Our Mission",
       "joinMissionText": "Help us democratize technology access worldwide. Whether you're a developer, organization, or community leader - there's a place for you in the Ring ecosystem.",
       "cloneRing": "Clone Ring Now",
@@ -299,7 +285,7 @@
           "hint": "Clone, customize, self-host without a license fee"
         },
         "modules": {
-          "value": "40+",
+          "value": "Open",
           "label": "Platform modules",
           "hint": "Messaging, opportunities, store, wallet, NFT, ERP,…"
         },

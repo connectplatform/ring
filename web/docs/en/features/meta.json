@@ -2,6 +2,7 @@
   "title": "Features",
   "pages": [
     "tunnel-protocol",
-    "push-notifications-fcm"
+    "push-notifications-fcm",
+    "telegram-mini-app"
   ]
 }

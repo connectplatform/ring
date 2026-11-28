@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { ShoppingCart } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { useOptionalStore } from '@/features/store/context'
 import {
   MAIN_CURRENCY,
@@ -14,6 +14,7 @@ import { useTranslations } from 'next-intl'
 import type { Locale } from '@/i18n/shared'
 
 export function MiniCart({ locale }: { locale: Locale }) {
+  const storeHrefs = useStoreHrefs(locale)
   const store = useOptionalStore()
   const storeCurrency = useOptionalStorePaymentMethods()
   const tCommon = useTranslations('common')
@@ -34,7 +35,7 @@ export function MiniCart({ locale }: { locale: Locale }) {
   if (!store) { 
     return (
       <div className="relative" ref={containerRef}>
-        <Link href={ROUTES.CART(locale)} className="relative inline-flex items-center" title={tStore('cart.title')}>
+        <Link href={storeHrefs.cart} className="relative inline-flex items-center" title={tStore('cart.title')}>
           <ShoppingCart className="h-5 w-5" />
         </Link>
       </div>
@@ -95,14 +96,14 @@ export function MiniCart({ locale }: { locale: Locale }) {
                   <div className="flex gap-3">
                     <Link
                       className="flex-1 text-center py-2 px-4 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"
-                      href={ROUTES.CART(locale)}
+                      href={storeHrefs.cart}
                       onClick={() => setOpen(false)}
                     >
                       {tStore('cart.title')}
                     </Link>
                     <Link
                       className="flex-1 text-center py-2 px-4 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/90 transition-colors text-sm font-medium"
-                      href={ROUTES.CHECKOUT(locale)}
+                      href={storeHrefs.checkout}
                       onClick={() => setOpen(false)}
                     >
                       {tStore('checkout.title')}

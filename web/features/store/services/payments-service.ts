@@ -9,6 +9,7 @@
 
 import { db } from '@/lib/database'
 import type { StorePayment, VendorSettlement } from '@/features/store/types'
+import { StoreOrdersService } from '@/features/store/services/orders-service'
 
 export interface CreateStripeSessionInput {
   orderId: string
@@ -58,9 +59,9 @@ export const StorePaymentsService = {
     try {
       await db().updateDoc('orders', orderId, {
         payment: { method: 'stripe', status: 'paid', stripeSessionId },
-        status: 'paid',
         updatedAt: new Date().toISOString()
       })
+      await StoreOrdersService.adminUpdateOrderStatus(orderId, 'paid')
       
       return { ok: true, orderId }
     } catch (error) {
@@ -87,9 +88,9 @@ export const StorePaymentsService = {
     try {
       await db().updateDoc('orders', orderId, {
         payment: { method: 'crypto', status: 'paid', txHash },
-        status: 'paid',
         updatedAt: new Date().toISOString()
       })
+      await StoreOrdersService.adminUpdateOrderStatus(orderId, 'paid')
       
       return { ok: true, orderId, txHash }
     } catch (error) {
@@ -107,9 +108,9 @@ export const StorePaymentsService = {
           wayforpayOrderId,
           ...paymentData
         },
-        status: 'paid',
         updatedAt: new Date().toISOString()
       })
+      await StoreOrdersService.adminUpdateOrderStatus(orderId, 'paid')
       
       return { ok: true, orderId, wayforpayOrderId }
     } catch (error) {

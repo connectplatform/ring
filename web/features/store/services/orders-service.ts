@@ -11,6 +11,7 @@ import { orderCreateSchema } from '@/lib/zod'
 import { db } from '@/lib/database'
 import type { Order, StoreOrder, StorePayment, VendorSettlement } from '@/features/store/types'
 import { getMainCurrencySymbol } from '@/lib/ring-config-core'
+import { emitOrderStatusChanged } from '@/features/store/lib/order-status-events'
 
 type OrderRow = Order & Record<string, unknown> & { id: string }
 type StoreOrderRow = StoreOrder & Record<string, unknown> & { id: string }
@@ -179,13 +180,26 @@ export const StoreOrdersService = {
     }
   }),
 
+  /**
+   * Single write path for `orders.status` (despite the name, every status path uses it:
+   * checkout cancel, paid fulfillment, payment status poll, admin action/APIs, MCP).
+   * Emits `order.status.changed` after the write; listeners are async and never block.
+   */
   async adminUpdateOrderStatus(id: string, status: 'new' | 'paid' | 'processing' | 'shipped' | 'completed' | 'canceled') {
     try {
-      await db().updateDoc('orders', id, {
-        status, 
-        updatedAt: new Date().toISOString() 
+      const prior = await db()
+        .findDocById<OrderRow>('orders', id)
+        .then((r) => (r.success && r.data ? String(r.data.status ?? '') : null))
+        .catch(() => null)
+
+      const write = await db().updateDoc('orders', id, {
+        status,
+        updatedAt: new Date().toISOString()
       })
-      
+      // Keep the historic contract (no throw on a soft write failure); only announce real writes.
+      if (write?.success !== false) {
+        void emitOrderStatusChanged(id, prior, status)
+      }
       return true
     } catch (error) {
       console.error('[StoreOrdersService] Error updating order status:', error)

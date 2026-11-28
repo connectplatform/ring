@@ -18,7 +18,7 @@ import { productCardImageSrc } from '@/features/store/components/product-card'
 import { useCursorFeed } from '@/hooks/use-cursor-feed'
 import { buildFilterFingerprint } from '@/lib/pagination/filter-fingerprint'
 import { RingBreadcrumbs } from '@/components/common/ring-breadcrumbs'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { markStoreListLeft, rememberStoreListLocation } from '@/lib/pagination/store-list-return'
 
 interface StorePageClientProps {
@@ -36,6 +36,7 @@ export default function StorePageClient({
   onNicheFacetsUpdate,
   filters: parentFilters,
 }: StorePageClientProps) {
+  const storeHrefs = useStoreHrefs(locale)
   // useTransition to batch state updates and avoid excessive renders when updating filters
   const [, startTransition] = useTransition()
 
@@ -262,7 +263,7 @@ export default function StorePageClient({
     <div>
       {/* Header/title row */}
       <div className="mb-6 space-y-3">
-        <RingBreadcrumbs items={[{ label: t('title'), href: ROUTES.STORE(locale) }]} />
+        <RingBreadcrumbs items={[{ label: t('title'), href: storeHrefs.store }]} />
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold">{t('title')}</h1>
         </div>

@@ -1,0 +1,70 @@
+{
+  "opening": "Abriendo la app...",
+  "authFailed": "No pudimos iniciar tu sesión con Telegram.",
+  "authFailedHint": "Cierra la app y vuelve a abrirla desde el bot.",
+  "openInBrowser": "Abrir en el navegador",
+  "nav": {
+    "label": "Navegación de la app",
+    "badge": "{count, plural, one {# artículo} other {# artículos}}"
+  },
+  "tabs": {
+    "home": "Inicio",
+    "market": "Mercado",
+    "store": "Tienda",
+    "groupBuy": "Compra conjunta",
+    "cart": "Carrito",
+    "orders": "Pedidos",
+    "account": "Cuenta",
+    "vendor": "Vendedor"
+  },
+  "bot": {
+    "start": {
+      "greeting": "¡Bienvenido a {siteName}! Pulsa el botón de abajo para abrir la app.",
+      "button": "Abrir app"
+    },
+    "help": {
+      "text": "Comandos:\n/start - abrir la app\n/orders - tus últimos pedidos\n/stop_orders - desactivar los mensajes de estado de pedidos\n/start_orders - volver a activar los mensajes de estado de pedidos\n/help - esta ayuda"
+    },
+    "orders": {
+      "title": "Tus últimos pedidos:",
+      "line": "{id}: {status}, {total}",
+      "empty": "Todavía no tienes pedidos.",
+      "notLinked": "Abre la app una vez con el botón de abajo para que podamos encontrar tus pedidos.",
+      "button": "Abrir pedidos"
+    },
+    "stopOrders": {
+      "done": "Los mensajes de estado de pedidos están desactivados. Envía /start_orders para activarlos de nuevo.",
+      "notLinked": "Abre la app una vez con el botón de abajo y luego envía /stop_orders otra vez."
+    },
+    "startOrders": {
+      "done": "Los mensajes de estado de pedidos están activados. Envía /stop_orders para desactivarlos.",
+      "notLinked": "Abre la app una vez con el botón de abajo y luego envía /start_orders otra vez."
+    },
+    "error": "Algo salió mal. Inténtalo más tarde."
+  },
+  "orderStatus": {
+    "new": "nuevo",
+    "paid": "pagado",
+    "processing": "en proceso",
+    "shipped": "enviado",
+    "completed": "completado",
+    "canceled": "cancelado"
+  },
+  "orderMessages": {
+    "title": "Pedido {orderId}",
+    "status": {
+      "paid": "Pago recibido. Estamos preparando tu pedido.",
+      "processing": "Tu pedido se está preparando.",
+      "shipped": "Tu pedido está en camino.",
+      "completed": "Tu pedido está completo. ¡Gracias!",
+      "canceled": "Tu pedido fue cancelado."
+    },
+    "statusLine": "Estado: {status}",
+    "items": "Artículos: {items}",
+    "moreItems": "y {count} más",
+    "total": "Total: {total}",
+    "tracking": "Número de seguimiento: {tracking}",
+    "button": "Abrir pedido",
+    "footer": "Envía /stop_orders para dejar de recibir estos mensajes."
+  }
+}

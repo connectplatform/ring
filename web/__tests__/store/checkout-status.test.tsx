@@ -23,7 +23,9 @@ jest.mock('@/constants/routes', () => ({
     CONTACT: (locale: string) => `/${locale}/contact`,
     STORE_ORDERS: (locale: string) => `/${locale}/store/orders`,
     STORE_ORDER_DETAILS: (locale: string, id: string) => `/${locale}/store/orders/${id}`,
-  }
+  },
+  // Store links now come from features/store/lib/store-surface (withLocale, prefix always here).
+  withLocale: (locale: string, path: string) => (path === '/' ? `/${locale}` : `/${locale}${path}`),
 }))
 
 // Mock translations

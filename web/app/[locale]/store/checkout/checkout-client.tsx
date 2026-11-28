@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useMemo, useActionState, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs, useStoreSurface } from '@/features/store/context/store-surface-context'
+import { buildCheckoutReturnUrl, storeSurfacePaths } from '@/features/store/lib/store-surface'
 import { useStore } from '@/features/store/context'
 import { PrebillingPage, type BillingData } from '@/features/store/components/checkout/prebilling-page'
 import { ReviewStep } from '@/features/store/components/checkout/review-step'
@@ -27,8 +28,21 @@ import {
 } from '@/app/_actions/store-checkout-payment'
 import { useFormStatus } from 'react-dom'
 
-export default function CheckoutClient({ locale }: { locale: Locale }) {
+export default function CheckoutClient({
+  locale,
+  returnPath,
+}: {
+  locale: Locale
+  /**
+   * Localized, same-origin path the payment provider returns to (for example
+   * `/uk/tg-mini-app/store/checkout/processing`). Default: the surface processing screen.
+   */
+  returnPath?: string
+}) {
   const router = useRouter()
+  const storeSurface = useStoreSurface()
+  const storeHrefs = useStoreHrefs(locale)
+  const surfacePaths = useMemo(() => storeSurfacePaths(storeSurface), [storeSurface])
   const [orderId, setOrderId] = useState<string | null>(null)
   // Idempotency contract: one key per checkout session, reused across retries so a
   // client retry after timeout never double-charges the native treasury.
@@ -139,7 +153,7 @@ export default function CheckoutClient({ locale }: { locale: Locale }) {
     }
     fd.set(
       'returnUrl',
-      `${window.location.origin}/${locale}/store/checkout/processing?orderId=PENDING`,
+      buildCheckoutReturnUrl(window.location.origin, locale, storeSurface, returnPath),
     )
     fd.set('locale', locale)
     try {
@@ -212,7 +226,7 @@ export default function CheckoutClient({ locale }: { locale: Locale }) {
 
     if (placeState.doneInline) {
       clearCart()
-      router.push(`/${locale}/store/checkout/success`)
+      router.push(`/${locale}${surfacePaths.checkoutStatus('success')}`)
       return
     }
 
@@ -228,7 +242,7 @@ export default function CheckoutClient({ locale }: { locale: Locale }) {
     if (placeState.success && placeState.orderId) {
       setStep('confirmation')
     }
-  }, [placeState, billingData, clearCart, locale, router, t, toastSuccess])
+  }, [placeState, billingData, clearCart, locale, router, t, toastSuccess, surfacePaths])
 
   const handleProceedToPayment = async (data: BillingData) => {
     setBillingData(data)
@@ -242,7 +256,7 @@ export default function CheckoutClient({ locale }: { locale: Locale }) {
         <div className="mb-6">
           {t('yourOrderId')}: {orderId}
         </div>
-        <Link className="underline" href={ROUTES.STORE(locale)}>
+        <Link className="underline" href={storeHrefs.store}>
           {t('continueShopping')}
         </Link>
       </div>
@@ -288,7 +302,7 @@ export default function CheckoutClient({ locale }: { locale: Locale }) {
           currency={currency}
           mainCurrency={currency}
           onProceedToPayment={handleProceedToPayment}
-          returnTo={`/${locale}/store/checkout`}
+          returnTo={`/${locale}${surfacePaths.checkout}`}
         />
       )}
 

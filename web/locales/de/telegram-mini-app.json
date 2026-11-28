@@ -1,0 +1,70 @@
+{
+  "opening": "App wird geöffnet...",
+  "authFailed": "Die Anmeldung über Telegram ist fehlgeschlagen.",
+  "authFailedHint": "Schließe die App und öffne sie erneut über den Bot.",
+  "openInBrowser": "Im Browser öffnen",
+  "nav": {
+    "label": "App-Navigation",
+    "badge": "{count, plural, one {# Artikel} other {# Artikel}}"
+  },
+  "tabs": {
+    "home": "Start",
+    "market": "Markt",
+    "store": "Shop",
+    "groupBuy": "Sammelbestellung",
+    "cart": "Warenkorb",
+    "orders": "Bestellungen",
+    "account": "Konto",
+    "vendor": "Verkäufer"
+  },
+  "bot": {
+    "start": {
+      "greeting": "Willkommen bei {siteName}! Tippe auf die Schaltfläche unten, um die App zu öffnen.",
+      "button": "App öffnen"
+    },
+    "help": {
+      "text": "Befehle:\n/start - App öffnen\n/orders - deine letzten Bestellungen\n/stop_orders - Statusmeldungen zu Bestellungen abschalten\n/start_orders - Statusmeldungen zu Bestellungen wieder einschalten\n/help - diese Hilfe"
+    },
+    "orders": {
+      "title": "Deine letzten Bestellungen:",
+      "line": "{id}: {status}, {total}",
+      "empty": "Du hast noch keine Bestellungen.",
+      "notLinked": "Öffne die App einmal über die Schaltfläche unten, damit wir deine Bestellungen finden.",
+      "button": "Bestellungen öffnen"
+    },
+    "stopOrders": {
+      "done": "Statusmeldungen zu Bestellungen sind aus. Sende /start_orders, um sie wieder einzuschalten.",
+      "notLinked": "Öffne die App einmal über die Schaltfläche unten und sende dann erneut /stop_orders."
+    },
+    "startOrders": {
+      "done": "Statusmeldungen zu Bestellungen sind an. Sende /stop_orders, um sie abzuschalten.",
+      "notLinked": "Öffne die App einmal über die Schaltfläche unten und sende dann erneut /start_orders."
+    },
+    "error": "Etwas ist schiefgelaufen. Bitte versuche es später erneut."
+  },
+  "orderStatus": {
+    "new": "neu",
+    "paid": "bezahlt",
+    "processing": "in Bearbeitung",
+    "shipped": "versendet",
+    "completed": "abgeschlossen",
+    "canceled": "storniert"
+  },
+  "orderMessages": {
+    "title": "Bestellung {orderId}",
+    "status": {
+      "paid": "Zahlung erhalten. Wir bereiten Ihre Bestellung vor.",
+      "processing": "Ihre Bestellung wird vorbereitet.",
+      "shipped": "Ihre Bestellung ist unterwegs.",
+      "completed": "Ihre Bestellung ist abgeschlossen. Vielen Dank!",
+      "canceled": "Ihre Bestellung wurde storniert."
+    },
+    "statusLine": "Status: {status}",
+    "items": "Artikel: {items}",
+    "moreItems": "und {count} weitere",
+    "total": "Summe: {total}",
+    "tracking": "Sendungsnummer: {tracking}",
+    "button": "Bestellung öffnen",
+    "footer": "Senden Sie /stop_orders, um diese Nachrichten abzustellen."
+  }
+}

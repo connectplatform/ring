@@ -6,7 +6,7 @@ jest.mock('@/lib/seo-metadata', () => ({
   },
 }))
 
-import { resolveMessageScope } from '@/lib/i18n/message-scopes'
+import { getLocaleFileIdsForScope, resolveMessageScope } from '@/lib/i18n/message-scopes'
 
 describe('resolveMessageScope', () => {
   it('maps primary segments after layout unification', () => {
@@ -24,5 +24,16 @@ describe('resolveMessageScope', () => {
     expect(resolveMessageScope('/ray')).toBe('public')
     expect(resolveMessageScope('/en/ray')).toBe('public')
     expect(resolveMessageScope('/ray/my-article')).toBe('public')
+  })
+
+  it('routes the Telegram Mini App to its own scope with store, account and vendor copy', () => {
+    expect(resolveMessageScope('/tg-mini-app')).toBe('telegram-mini-app')
+    expect(resolveMessageScope('/uk/tg-mini-app/store/p1')).toBe('telegram-mini-app')
+    expect(resolveMessageScope('/en/tg-mini-app/orders/o1')).toBe('telegram-mini-app')
+    expect(resolveMessageScope('/tg-mini-appx')).not.toBe('telegram-mini-app')
+    const ids = getLocaleFileIdsForScope('telegram-mini-app')
+    expect(ids).toEqual(expect.arrayContaining(['telegramMiniApp', 'vendor', 'common']))
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(getLocaleFileIdsForScope('full')).toContain('telegramMiniApp')
   })
 })

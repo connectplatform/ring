@@ -1,0 +1,70 @@
+{
+  "opening": "Opening the app...",
+  "authFailed": "We could not sign you in with Telegram.",
+  "authFailedHint": "Close the app and open it again from the bot.",
+  "openInBrowser": "Open in browser",
+  "nav": {
+    "label": "App navigation",
+    "badge": "{count, plural, one {# item} other {# items}}"
+  },
+  "tabs": {
+    "home": "Home",
+    "market": "Market",
+    "store": "Store",
+    "groupBuy": "Group buy",
+    "cart": "Cart",
+    "orders": "Orders",
+    "account": "Account",
+    "vendor": "Vendor"
+  },
+  "bot": {
+    "start": {
+      "greeting": "Welcome to {siteName}! Tap the button below to open the app.",
+      "button": "Open app"
+    },
+    "help": {
+      "text": "Commands:\n/start - open the app\n/orders - your latest orders\n/stop_orders - stop order status messages\n/start_orders - turn order status messages back on\n/help - this help"
+    },
+    "orders": {
+      "title": "Your latest orders:",
+      "line": "{id}: {status}, {total}",
+      "empty": "You have no orders yet.",
+      "notLinked": "Open the app once with the button below so we can find your orders.",
+      "button": "Open orders"
+    },
+    "stopOrders": {
+      "done": "Order status messages are off. Send /start_orders to turn them back on.",
+      "notLinked": "Open the app once with the button below, then send /stop_orders again."
+    },
+    "startOrders": {
+      "done": "Order status messages are on. Send /stop_orders to turn them off.",
+      "notLinked": "Open the app once with the button below, then send /start_orders again."
+    },
+    "error": "Something went wrong. Please try again later."
+  },
+  "orderStatus": {
+    "new": "new",
+    "paid": "paid",
+    "processing": "processing",
+    "shipped": "shipped",
+    "completed": "completed",
+    "canceled": "canceled"
+  },
+  "orderMessages": {
+    "title": "Order {orderId}",
+    "status": {
+      "paid": "Payment received. We are getting your order ready.",
+      "processing": "Your order is being prepared.",
+      "shipped": "Your order is on its way.",
+      "completed": "Your order is complete. Thank you!",
+      "canceled": "Your order was canceled."
+    },
+    "statusLine": "Status: {status}",
+    "items": "Items: {items}",
+    "moreItems": "and {count} more",
+    "total": "Total: {total}",
+    "tracking": "Tracking number: {tracking}",
+    "button": "Open order",
+    "footer": "Send /stop_orders to stop these messages."
+  }
+}

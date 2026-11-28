@@ -2,12 +2,13 @@
 
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { ROUTES } from '@/constants/routes'
+import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useOptionalStore } from '@/features/store/context'
 import type { Locale } from '@/i18n/shared'
 
 export function LocalFavoritesIsland({ locale }: { locale: Locale }) {
+  const storeHrefs = useStoreHrefs(locale)
   const [favoriteIds] = useLocalStorage<string[]>('ring_favorites', [])
   const store = useOptionalStore()
   const t = useTranslations('modules.store.favorites')
@@ -31,7 +32,7 @@ export function LocalFavoritesIsland({ locale }: { locale: Locale }) {
           {resolved.map((product) => (
             <li key={product.id}>
               <Link
-                href={ROUTES.STORE_PRODUCT(product.id, locale)}
+                href={storeHrefs.product(product.id)}
                 className="text-sm font-medium hover:underline"
               >
                 {product.name}
