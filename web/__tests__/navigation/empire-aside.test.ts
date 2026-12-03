@@ -2,6 +2,7 @@ jest.mock('@/lib/ring-config-core', () => ({
   getPresetPack: () => null,
   getSystemConfigSnapshot: () => ({}),
   readFeatureFlagPath: () => undefined,
+  isSupportEnabled: () => false,
 }))
 
 import { ROUTES } from '@/constants/routes'
@@ -49,6 +50,7 @@ describe('resolveEmpireAsideGroups', () => {
   it('swaps calculator for support and hosting upsell', () => {
     const groups = resolve({
       calculatorEnabled: false,
+      supportEnabled: true,
       supportUpsell: { href: 'https://ringdom.org/calculator', labelKey: 'sidebar.hostingUpsell' },
     })
     expect(shape(groups)[1]).toEqual({ id: 'docs', items: ['quickStart', 'support', 'hostingUpsell', 'roadmap'] })
@@ -80,5 +82,49 @@ describe('resolveEmpireAsideGroups', () => {
     })
     expect(groups[groups.length - 1].items[0].href).toBe('https://example.org/a')
     expect(groups[groups.length - 1].label).toBe('')
+  })
+
+  it('appends support after roadmap when include lists it and calculator stays on', () => {
+    const groups = resolve({ config: { include: ['support'] }, supportEnabled: true })
+    expect(shape(groups)[1]).toEqual({
+      id: 'docs',
+      items: ['quickStart', 'calculator', 'roadmap', 'support'],
+    })
+    expect(groups[1].items[3]).toMatchObject({
+      href: ROUTES.SUPPORT('en'),
+      label: 't:sidebar.support',
+      icon: 'heart-handshake',
+    })
+  })
+
+  it('does not duplicate support when calculator is already swapped', () => {
+    const groups = resolve({
+      calculatorEnabled: false,
+      supportEnabled: true,
+      config: { include: ['support'] },
+    })
+    expect(shape(groups)[1]).toEqual({ id: 'docs', items: ['quickStart', 'support', 'roadmap'] })
+  })
+
+  it('respects exclude over include for support', () => {
+    const groups = resolve({
+      supportEnabled: true,
+      config: { include: ['support'], exclude: ['support'] },
+    })
+    expect(shape(groups)[1]).toEqual({ id: 'docs', items: ['quickStart', 'calculator', 'roadmap'] })
+  })
+
+  it('ignores include support when support.enabled is off', () => {
+    const groups = resolve({ config: { include: ['support'] }, supportEnabled: false })
+    expect(shape(groups)[1]).toEqual({ id: 'docs', items: ['quickStart', 'calculator', 'roadmap'] })
+  })
+
+  it('does not swap calculator for support when support.enabled is off', () => {
+    const groups = resolve({
+      calculatorEnabled: false,
+      supportEnabled: false,
+      supportUpsell: { href: 'https://ringdom.org/calculator', labelKey: 'sidebar.hostingUpsell' },
+    })
+    expect(shape(groups)[1]).toEqual({ id: 'docs', items: ['quickStart', 'roadmap'] })
   })
 })

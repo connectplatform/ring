@@ -263,6 +263,12 @@ const nextConfig = {
         { protocol: 'https', hostname: 'fonts.gstatic.com' },
         { protocol: 'https', hostname: 'example.com' },
         { protocol: 'https', hostname: 'cdn.ring-platform.org' },
+        // Telegram-auth avatars (users.image = t.me/userpic) — messenger
+        // roster/header broken on clones using Telegram sign-in without this
+        // (2026-11-16 ring.ck.ua: peer avatar missing in chat header).
+        { protocol: 'https', hostname: 't.me' },
+        { protocol: 'https', hostname: 'cdn.telegram.org' },
+        { protocol: 'https', hostname: 'telegram.org' },
       ]
       return [...base, ...collectCloneImageRemotePatterns(base)]
     })(),

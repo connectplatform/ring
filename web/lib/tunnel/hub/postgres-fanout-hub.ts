@@ -128,6 +128,10 @@ export class PostgresFanoutTunnelHub implements TunnelHub, TunnelHubLifecycle {
     return this.local.isUserConnected(userId);
   }
 
+  getUserLastSeen(userId: string): number | null {
+    return this.local.getUserLastSeen(userId);
+  }
+
   getActiveConnectionCount(): number {
     return this.local.getActiveConnectionCount();
   }

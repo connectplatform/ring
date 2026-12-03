@@ -53,7 +53,7 @@
   "deskPurchaseCreditCertificate": "Credit-Zertifikat kaufen",
   "loadMoreTransactions": "Mehr laden",
   "quickActions": "Schnellaktionen",
-  "sendTokens": "RING senden",
+  "sendTokens": "{token} senden",
   "receiveTokens": "RING empfangen",
   "contacts": "Kontakte",
   "topUpBalance": "Guthaben aufladen",
@@ -171,8 +171,8 @@
     "noWalletSelected": "Kein Wallet ausgewählt",
     "loadWalletsError": "Wallets konnten nicht geladen werden",
     "resolveWalletError": "Empfänger-Wallet konnte nicht aufgelöst werden",
-    "sendSuccess": "{amount} RING an {name} gesendet",
-    "sendFailed": "RING konnte nicht gesendet werden. Bitte erneut versuchen.",
+    "sendSuccess": "{amount} {token} an {name} gesendet",
+    "sendFailed": "{token} konnte nicht gesendet werden. Bitte erneut versuchen.",
     "recipientFallback": "Empfänger"
   },
   "transactionKinds": {

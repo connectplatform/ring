@@ -396,7 +396,8 @@ export default function WalletRequestFsModal({
               </AlertDescription>
             </Alert>
             {!recipient.isVerified && (
-              <Alert variant="destructive">
+              // Semantic warning (not an error) — amber per ring-theme-enhancer C3.
+              <Alert className="border-amber-400/40 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300 [&>svg]:text-amber-500">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   {tSend('recipientUnverified', { name: recipient.displayName })}

@@ -63,6 +63,17 @@ export async function createEntity(
   const contactEmail = formData.get('contactEmail') as string
   const isConfidential = formData.get('isConfidential') === 'true'
   const logoFile = formData.get('logo') as File
+  // Avatar-style logo uploader posts the resolved media URL (hidden input).
+  const logoUrlField = (formData.get('entityLogoUrl') as string | null)?.trim()
+  const logoUrl =
+    logoUrlField && /^https?:\/\//i.test(logoUrlField) ? logoUrlField : ''
+  // GenerativeMediaField entity photos (comma URLs) → entity.gallery entries.
+  const photosRaw = (formData.get('entityImages') as string | null)?.trim() || ''
+  const photoUrls = photosRaw
+    .split(',')
+    .map((u) => u.trim())
+    .filter((u) => /^https?:\/\//i.test(u))
+  const entityGallery = photoUrls.map((url) => ({ description: '', url }))
   const tagsString = formData.get('tags') as string
 
   // --- Server-side validation of input data ---
@@ -108,7 +119,11 @@ export async function createEntity(
 
     // Prepare the entity object conforming to expected server Entity interface.
     const entityData = {
-      locale: session.user.settings.language,
+      // Auth.js session users do not carry DB `settings` — fall back to the
+      // request locale (fixes 'Cannot read properties of undefined (reading
+      // language)' that 500'd entity creation kingdom-wide; session.settings
+      // is only present for enriched tokens).
+      locale: session.user.settings?.language || locale,
       name: name.trim(),
       type: type as any, // Cast to EntityType (Could be improved with zod or more strict TS generics)
       shortDescription: shortDescription.trim(),
@@ -116,7 +131,10 @@ export async function createEntity(
       location: entityLocation.trim(),
       website: website?.trim() || '',
       contactEmail: contactEmail?.trim() || '',
-      logo: '', // Logo handled after record creation
+      // Widget path: logo URL already uploaded via /api/uploads (Avatar uploader);
+      // legacy file path: logo handled after record creation below.
+      logo: logoUrl,
+      ...(entityGallery.length > 0 ? { gallery: entityGallery } : {}),
       tags: tags || [],
       isConfidential,
       addedBy: session.user.id,

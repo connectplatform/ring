@@ -4,6 +4,7 @@ Reference for agents changing `app-client-shell.tsx`. The file is the client pro
 
 Source: `ring/web/components/providers/app-client-shell.tsx`  
 Mounted from: `ring/web/app/layout.tsx` (`AuthenticatedAppShell` inside `<Suspense>`)  
+Locale chrome (child of this tree): `ring/web/components/layout/locale-app-chrome.tsx`, mounted by `ring/web/app/[locale]/layout.tsx`  
 Hook index: `ring/web/hooks/HOOKS-README.md`  
 Matrix (partial, see staleness note): `AI-CONTEXT/ring-platform.org/concepts/hooks-provider-subscription-matrix.json`
 
@@ -53,9 +54,10 @@ SessionProvider
                             GoogleOneTap          omitted when isLoginPath
                             RingAnalyticsBeacon
                             AppShellServiceWorker
-                    FCMPermissionPrompt           omitted when isLoginPath
                     Toaster
 ```
+
+`FCMPermissionPrompt` is not in this tree. It moved to `LocaleAppChrome` on 2026-11-12 (commit `7b2689a7`) because it calls `useTranslations` and must sit inside `I18nProvider`. See the FCMProvider section and the locale chrome table.
 
 `void StoreScreen` is not in the tree. It is a live import so Turbopack evaluates the store screen with this module. See the StoreScreen section.
 
@@ -63,19 +65,21 @@ SessionProvider
 
 1. **One children slot.** `TunnelProvider`, `FCMProvider`, `CreditBalanceProvider`, and `Web3ScopeProvider` each render `children` once. Do not also pass `children` as a Suspense fallback. Next.js 16 hydrates that slot once; a duplicate leaves SSR chrome frozen (icon rail, dead theme, language, add, and login).
 
-2. **Do not swap to a lean provider tree on `/login`.** `usePathname()` becomes `/login` before the locale RSC replaces the full chrome. Navigation, `CurtainHost`, and `GlobalIncomingCallBanner` are still mounted and call `useCallSession` and `useCreditBalanceContext`. Dropping `CallSessionProvider` (or credit, or tunnel) throws, and `app/error.tsx` shows “Oops! Something went wrong” on `login?from=/profile`, `from=/settings`, and `from=/consultant`. Keep this one tree. The login screen only skips `GoogleOneTap` and `FCMPermissionPrompt`.
+2. **Do not swap to a lean provider tree on `/login`.** `usePathname()` becomes `/login` before the locale RSC replaces the full chrome. Navigation, `CurtainHost`, and `GlobalIncomingCallBanner` are still mounted and call `useCallSession` and `useCreditBalanceContext`. Dropping `CallSessionProvider` (or credit, or tunnel) throws, and `app/error.tsx` shows “Oops! Something went wrong” on `login?from=/profile`, `from=/settings`, and `from=/consultant`. Keep this one tree. This shell only skips `GoogleOneTap` on the exact login screen.
+
+That rule covers the soft navigation window only. Once the locale layout renders, `app/[locale]/layout.tsx` passes `variant="login"` to `LocaleAppChrome` for the exact `/login` path (`isLoginPath`). That variant renders only `I18nProvider`, `DocumentHtmlLang`, optional `HreflangLinks`, and `LoginBackButton` around the page. It has no navigation, `NotificationProvider`, `GlobalTunnelListeners`, `CurtainHost`, `FCMPermissionPrompt`, or onboarding gate. The messages bundle for that path is the `auth` scope. The provider tree in this file stays the same either way.
 
 3. **`isLoginPath` is exact.** `lib/pathname-without-locale.ts` returns true only when the locale-stripped path is `/login`. `/login/onboarding` is not the login screen. Prompts still mount there.
 
 4. **One owner per subscription.** Credit balance, unread notifications, and `useFCM()` each have a single runtime. Consumers use the context hook. A second `useTunnel()` or `useFCM()` in a leaf reopens the loops fixed in 2026-06 and 2026-07.
 
-5. **Global tunnel listeners do not mount here.** `AccountStatusTunnelListener`, `GlobalIncomingCallBanner`, and `GlobalIncomingGameBanner` belong in `components/providers/global-tunnel-listeners.tsx`, which `locale-app-chrome.tsx` mounts under this `TunnelProvider`.
+5. **Global tunnel listeners do not mount here.** `AccountStatusTunnelListener`, `GlobalIncomingCallBanner`, and `GlobalIncomingGameBanner` belong in `components/providers/global-tunnel-listeners.tsx`, which `components/layout/locale-app-chrome.tsx` mounts under this `TunnelProvider` (not on the `login` variant).
 
 ## What the matrix still says
 
-`hooks-provider-subscription-matrix.json` (updated 2026-06-20) lists the global layer as `SessionProvider`, `CreditBalanceProvider`, `FCMProvider`, `TunnelProvider`, `Web3Provider`, `StoreProvider`, and the locale layer as `I18nProvider`, `NotificationProvider`.
+`hooks-provider-subscription-matrix.json` (its `updated` field is 2026-11-05, but the provider lists below were not refreshed) lists the global layer as `SessionProvider`, `CreditBalanceProvider`, `FCMProvider`, `TunnelProvider`, `Web3Provider`, `StoreProvider`, and the locale layer as `I18nProvider`, `NotificationProvider`.
 
-The live shell also has `WebVitalsProvider`, `DeviceTelemetryProvider`, `ThemeProvider`, `InstanceConfigClientProvider`, `AppProvider`, `MediaUseTargetProvider`, `CallSessionProvider`, `Web3ScopeProvider` (not a root `Web3Provider`), and `StorePaymentMethodsProvider`. `I18nProvider` and `NotificationProvider` stay in `locale-app-chrome.tsx`. Validation script named by the matrix: `ring-platform.org/scripts/validate-provider-ssot.sh` (historical path; confirm before running).
+The live shell also has `WebVitalsProvider`, `DeviceTelemetryProvider`, `ThemeProvider`, `InstanceConfigClientProvider`, `AppProvider`, `MediaUseTargetProvider`, `CallSessionProvider`, `Web3ScopeProvider` (not a root `Web3Provider`), and `StorePaymentMethodsProvider`. `I18nProvider` and `NotificationProvider` stay in `components/layout/locale-app-chrome.tsx`. Validation script named by the matrix: `ring-platform.org/scripts/validate-provider-ssot.sh`. As of 2026-11-28 no file named `validate-provider-ssot.sh` is tracked in the `ring` repository, so treat that name as historical and do not rely on it.
 
 Related record: `AI-CONTEXT/concepts/2026-07-07-ssot-duplicate-fetch-tunnel-timing.json` (SessionProvider refetch, web-vitals batching, credit bootstrap single-flight).
 
@@ -208,13 +212,14 @@ Context fields: `isEnabled`, `isSupported`, `isLoading`, `error`, `needsHomeScre
 
 Foreground behavior: `call_invite` and `game_request` return without a toast (the call and game banners own them). `chat` navigates to `/chat/${chatId}`.
 
-`FCMPermissionPrompt` has no props. It reads context. Session keys: `fcm-prompt-dismissed`, `fcm-install-prompt-dismissed`. It does not show when:
+`FCMPermissionPrompt` has no props. It reads `useFCMContext()` and `useTranslations('modules.notifications.pushPrompt')`, so it mounts in `LocaleAppChrome` (`components/layout/locale-app-chrome.tsx`) under `I18nProvider` and under `FCMProvider` from this shell. It is not mounted by `app-client-shell.tsx`. It only appears for an authenticated session at subscriber role or above, about 3 seconds after mount. Session keys: `fcm-prompt-dismissed`, `fcm-install-prompt-dismissed`. It does not show when:
 
-- `isLoginPath(pathname)` (also enforced by the shell returning `null`)
+- `isLoginPath(pathname)` (the component checks this itself; the `login` chrome variant does not mount it at all)
 - the matching sessionStorage flag is set
 - permission is already `granted` and this is not the iOS install prompt
 - `isTelegramMiniAppShell()` (Telegram already delivers Mini App notifications)
 - iOS needs a home-screen install and the browser is not iOS Safari
+- the session is not authenticated, or the role is below subscriber
 
 `AppShellServiceWorker` registers the worker and does not ask for permission. The prompt is the only permission UI.
 
@@ -303,7 +308,7 @@ Props: `children` only.
 
 Mounts wagmi only when `pathNeedsWeb3` is true (`lib/pathname-without-locale.ts`):
 
-- `/login` (wallet connect on the login screen)
+- `/login` (wallet connect on the login screen; the check is `startsWith`, so `/login/onboarding` also matches)
 - `/auth/wallet-connect`
 - `/wallet`
 - `/store/checkout`
@@ -312,7 +317,9 @@ Mounts wagmi only when `pathNeedsWeb3` is true (`lib/pathname-without-locale.ts`
 - `/admin/nft`
 - `/admin/web3`
 
-On other paths the provider renders `children` with no wagmi tree. The chunk loads in an effect (`import('@/providers/web3-provider')`) and hydrates with `cookieToInitialState(wagmiConfig, document.cookie)`.
+Every entry is a `startsWith` prefix match, so child paths match too.
+
+On other paths the provider renders `children` with no wagmi tree. Once the chunk has loaded it is retained: the provider is not removed again when the user navigates from a web3 path to a non-web3 path, because unmounting it mid-transition crashed still-visible wallet components. The chunk loads in an effect (`import('@/providers/web3-provider')`) and hydrates with `cookieToInitialState(wagmiConfig, document.cookie)`.
 
 Do not use `next/dynamic({ ssr: false })` here. Under `cacheComponents` that bails the whole route out to client rendering. `/login` is a web3 path, and that pattern painted a white screen with only the document title.
 
@@ -428,13 +435,16 @@ Do not remove the import as an unused-symbol cleanup. Do not patch `requireModul
 
 ## Locale chrome that depends on this shell
 
-These are not declared in `app-client-shell.tsx`. They mount later and still require the providers above.
+These are not declared in `app-client-shell.tsx`. They mount later and still require the providers above. Source: `components/layout/locale-app-chrome.tsx`, rendered by `app/[locale]/layout.tsx` with `variant` `login` (exact `/login`), `minimal` (`/account/*`), or `full` (everything else). The `login` variant mounts none of the pieces in this table except `I18nProvider`. The `minimal` variant has no navigation, `CurtainHost`, or referral attribution.
 
 | Piece | File | Needs |
 |---|---|---|
-| `I18nProvider` | `components/providers/i18n-provider.tsx` via `locale-app-chrome.tsx` | nothing from this shell except to be inside the client tree |
+| `I18nProvider` | `components/providers/i18n-provider.tsx` via `components/layout/locale-app-chrome.tsx` | nothing from this shell except to be inside the client tree |
 | `NotificationProvider` | notifications feature, locale chrome | sole `useUnreadCount` / `notifications:unread` subscription |
 | `GlobalTunnelListeners` | `components/providers/global-tunnel-listeners.tsx` | `TunnelProvider`, `CallSessionProvider`, `SessionProvider` |
+| `FCMPermissionPrompt` | `components/providers/fcm-provider.tsx`, mounted in `locale-app-chrome.tsx` | `FCMProvider` (this shell) and `I18nProvider` (locale chrome) |
+| `EnabledLocalesProvider` | `components/providers/enabled-locales-provider.tsx` | wraps navigation and content on `full` and `account` chrome |
+| `UserOnboardingGate`, `CreditRewardReceivedListener`, `ReferralAttributionEffect`, Telegram Mini App syncs | `locale-app-chrome.tsx` | client tree and `SessionProvider` (the reward listener also subscribes through the tunnel) |
 | `CurtainHost` | `features/curtain/components/curtain-host.tsx` | `useCallSession`, optional store, `useTranslations('modules.curtain')` |
 | Navigation credit chip | `components/navigation/navigation.tsx` | `useCreditBalanceContext`, `useStore` |
 

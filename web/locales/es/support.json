@@ -24,5 +24,26 @@
   },
   "gratitude": "Gracias por apoyar el código abierto. Tu contribución mantiene Ring libre, independiente y avanzando.",
   "metaTitle": "Apoya Ring Platform",
-  "metaDescription": "Apoya la plataforma libre Ring con una donación PayPal a support@ring-platform.org — o aloja tu proyecto en Ringdom."
+  "metaDescription": "Apoya la plataforma libre Ring con una donación PayPal a support@ring-platform.org — o aloja tu proyecto en Ringdom.",
+  "intro": "{siteName} es una plataforma gratuita de código abierto. Si te ayudó a lanzar tu proyecto, considera apoyar su futuro.",
+  "funding": "Tu donación financia el desarrollo: nuevas funciones, trabajo de seguridad, documentación y el alojamiento del proyecto de código abierto.",
+  "recipient": "Las donaciones llegan a quienes mantienen el proyecto a través de PayPal. PayPal te envía el recibo por correo. Son regalos personales para el desarrollo, no compras, y no dan recompensas, participación ni tokens, ni son deducibles de impuestos.",
+  "fallback": "¿No carga el botón? Dona a través de <link>este enlace de PayPal</link>.",
+  "closing": "Gracias por apoyar el código abierto. Tu aportación mantiene {siteName} libre, independiente y en marcha.",
+  "donateButtonAlt": "Botón de donar con PayPal",
+  "donateButtonTitle": "Donar con PayPal",
+  "completed": {
+    "title": "Gracias",
+    "body": "Si el pago se completó, PayPal te enviará un recibo por correo. Tu apoyo se destina al desarrollo de código abierto.",
+    "follow": "Para seguir lo que construimos, consulta <news>la página de noticias</news> y <docs>la documentación</docs>.",
+    "metaTitle": "Donación recibida",
+    "metaDescription": "Si el pago se completó, PayPal te enviará un recibo por correo."
+  },
+  "cancel": {
+    "title": "No se realizó ningún pago",
+    "body": "Cancelaste el pago antes de terminarlo en PayPal, así que no se te cobró. Si quieres intentarlo de nuevo, vuelve a <support>la página de apoyo</support>.",
+    "otherWays": "También puedes <selfhost>alojarlo tú mismo</selfhost> o marcar con una estrella el <github>repositorio de GitHub</github>.",
+    "metaTitle": "No se realizó ningún pago",
+    "metaDescription": "Cancelaste el pago antes de terminarlo en PayPal, así que no se te cobró."
+  }
 }

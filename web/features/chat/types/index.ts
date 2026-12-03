@@ -88,6 +88,8 @@ export interface ConversationParticipant {
   lastReadAt?: RingTimestamp
   isTyping: boolean
   isOnline: boolean
+  /** Epoch ms of the peer's last tunnel socket activity (null = unknown) — "last seen" for the header. */
+  lastSeenAt?: number | null
   /** Enriched from users.image / users.photoURL at read time */
   avatarUrl?: string
   displayName?: string

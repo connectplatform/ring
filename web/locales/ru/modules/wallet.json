@@ -53,7 +53,7 @@
   "deskPurchaseCreditCertificate": "Приобрести кредитный сертификат",
   "loadMoreTransactions": "Загрузить ещё",
   "quickActions": "Быстрые действия",
-  "sendTokens": "Отправить RING",
+  "sendTokens": "Отправить {token}",
   "receiveTokens": "Получить RING",
   "contacts": "Контакты",
   "topUpBalance": "Пополнить баланс",
@@ -171,8 +171,8 @@
     "noWalletSelected": "Кошелёк не выбран",
     "loadWalletsError": "Не удалось загрузить кошельки",
     "resolveWalletError": "Не удалось определить кошелёк получателя",
-    "sendSuccess": "Отправлено {amount} RING пользователю {name}",
-    "sendFailed": "Не удалось отправить RING. Попробуйте снова.",
+    "sendSuccess": "Отправлено {amount} {token} пользователю {name}",
+    "sendFailed": "Не удалось отправить {token}. Попробуйте снова.",
     "recipientFallback": "получателю"
   },
   "transactionKinds": {

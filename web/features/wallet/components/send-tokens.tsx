@@ -222,6 +222,7 @@ export default function SendTokens({ locale, embedded = false, onTransactionComp
         description: t('sendSuccess', {
           amount: amountSnapshot,
           name: recipientLabel || t('recipientFallback'),
+          token: getNativeTokenSymbol(),
         }),
       })
 
@@ -250,7 +251,7 @@ export default function SendTokens({ locale, embedded = false, onTransactionComp
       console.error('Failed to send tokens:', error)
       toast({
         title: tCommon('error'),
-        description: error instanceof Error ? error.message : t('sendFailed'),
+        description: error instanceof Error ? error.message : t('sendFailed', { token: getNativeTokenSymbol() }),
         variant: 'destructive',
       })
     } finally {

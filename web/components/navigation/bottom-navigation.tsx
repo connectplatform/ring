@@ -36,6 +36,7 @@ import {
   navHrefIsActive,
   resolveNavLabel,
 } from '@/lib/navigation/primary-nav'
+import { resolveMobileNavItems } from '@/lib/navigation/mobile-menu-config'
 import {
   getPlatformMenuConfig,
   getResolvedPlatformMenuItems,
@@ -524,7 +525,7 @@ export default function BottomNavigation() {
   const isActive = (href: string) => sidebarPathIsActive(pathname, href, locale)
 
   const menuItems: BottomNavMenuItem[] = useMemo(() => {
-    const hasDocsSlot = getPrimaryNavManifest().mobile.some(
+    const hasDocsSlot = resolveMobileNavItems(getPrimaryNavManifest().mobile).some(
       (item) => item.kind === 'docs-or-admin',
     )
     const docsOnBar = hasDocsSlot && !(isMemberPlus && hasAdminSupermenu)
@@ -614,7 +615,7 @@ export default function BottomNavigation() {
    */
   const navItems = useMemo(() => {
     const manifest = getPrimaryNavManifest()
-    return manifest.mobile.map((item) => {
+    return resolveMobileNavItems(manifest.mobile).map((item) => {
       if (item.kind === 'href') {
         const href = item.href(locale)
         return {

@@ -30,6 +30,8 @@ export interface TunnelHub {
   unregisterWsConnection(userId: string, socket: TunnelWsSocket): void;
 
   isUserConnected(userId: string): boolean;
+  /** Epoch ms of the user's last socket register/unregister (null = unknown). */
+  getUserLastSeen(userId: string): number | null;
   getActiveConnectionCount(): number;
 
   /** Messages queued while user was offline — drain on SSE connect (max batch). */

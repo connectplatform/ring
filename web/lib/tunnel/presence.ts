@@ -24,6 +24,7 @@ import { publishToChannel } from '@/lib/tunnel/publisher'
 export type PresenceUpdate = {
   userId: string
   online: boolean
+  lastSeenAt?: number | null
 }
 
 /** Conversation IDs where the user is a participant (presence fan-out targets). */
@@ -52,6 +53,13 @@ export async function publishPresenceForUser(
 ): Promise<void> {
   try {
     if (!userId) return
+    let lastSeenAt: number | null = null
+    try {
+      const { getTunnelHub } = await import('@/lib/tunnel/hub')
+      lastSeenAt = getTunnelHub().getUserLastSeen(userId)
+    } catch {
+      /* non-fatal */
+    }
     const ids = await conversationIdsForUser(userId)
     if (ids.length === 0) return
     await Promise.allSettled(
@@ -59,6 +67,7 @@ export async function publishPresenceForUser(
         publishToChannel(`conversation:${id}`, 'presence:update', {
           userId,
           online,
+          lastSeenAt,
         } satisfies PresenceUpdate),
       ),
     )

@@ -27,6 +27,9 @@ import { Building2, Sparkles, X } from 'lucide-react'
 import { ROUTES } from '@/constants/routes'
 import { entityTypeConfigs } from '@/components/entities/entity-type-icons'
 import { MemberUpgradeGate } from '@/components/membership/member-upgrade-gate'
+import { Avatar } from '@/components/ui/avatar'
+import { GenerativeMediaField } from '@/features/generative-media/components/generative-media-field'
+import { galleryFromUrlList, type GenerativeGalleryValue } from '@/features/generative-media/types'
 
 const DEFAULT_LOCALE = 'en' as const
 
@@ -83,6 +86,39 @@ function AddEntityFormContent({ locale }: { locale: Locale } = { locale: DEFAULT
   const router = useRouter()
   const [tags, setTags] = useState<string[]>([])
   const [newTag, setNewTag] = useState('')
+  const [logoUrl, setLogoUrl] = useState('')
+  const [logoUploading, setLogoUploading] = useState(false)
+  const [photosGallery, setPhotosGallery] = useState<GenerativeGalleryValue>(() =>
+    galleryFromUrlList([]),
+  )
+
+  /**
+   * Logo upload — same /api/uploads path as the /profile photoAvatar uploader.
+   * Posts entityLogoUrl (hidden input) on submit; server action uses it directly.
+   */
+  const handleLogoUpload = async (file: File) => {
+    setLogoUploading(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('type', 'logo')
+      formData.append('purpose', 'entity:logo')
+      const response = await fetch('/api/uploads', {
+        method: 'POST',
+        body: formData,
+      })
+      const result = await response.json()
+      if (result.success && result.url) {
+        setLogoUrl(result.url)
+      } else {
+        console.error('Logo upload failed:', result.error)
+      }
+    } catch (error) {
+      console.error('Logo upload error:', error)
+    } finally {
+      setLogoUploading(false)
+    }
+  }
 
   const [state, formAction] = useActionState<EntityFormState | null, FormData>(
     (prevState: EntityFormState | null, formData: FormData) =>
@@ -246,8 +282,51 @@ function AddEntityFormContent({ locale }: { locale: Locale } = { locale: DEFAULT
             <Label htmlFor="logo" className="text-sm font-medium">
               {t('logo')}
             </Label>
-            <Input id="logo" name="logo" type="file" accept="image/*" className="h-11 pt-2" />
+            {/* Logo: photoAvatar-style uploader (same Avatar widget as /profile) —
+                posts entityLogoUrl hidden input; server action uses it directly. */}
+            <div className="flex items-center gap-3">
+              <Avatar
+                src={logoUrl || undefined}
+                alt={t('logo')}
+                size="2xl"
+                fallback="?"
+                editable={true}
+                onUpload={handleLogoUpload}
+                uploading={logoUploading}
+                className="border-2 border-border"
+              />
+              {logoUrl ? (
+                <button
+                  type="button"
+                  className="text-xs text-[var(--davinci-beam)] hover:underline"
+                  onClick={() => setLogoUrl('')}
+                >
+                  {t('remove') || 'Remove'}
+                </button>
+              ) : null}
+            </div>
+            <input type="hidden" name="entityLogoUrl" value={logoUrl} />
             <FieldError message={state?.fieldErrors?.logo} />
+          </div>
+
+          <div className="space-y-2 lg:col-span-2">
+            <Label className="text-sm font-medium">
+              {t('photos') || 'Photos'}
+            </Label>
+            {/* Entity photos gallery — shared GenerativeMediaField (product-form widget);
+                posts entityImages (comma URLs) → action maps to entity.gallery. */}
+            <GenerativeMediaField
+              name="entityPrimaryImage"
+              imagesFieldName="entityImages"
+              scope="product"
+              fieldId="entity-photos"
+              pageSlug="entity-add"
+              purpose="entity:media"
+              maxItems={8}
+              actionUrl={`/${locale}/entities/add`}
+              value={photosGallery}
+              onChange={setPhotosGallery}
+            />
           </div>
         </div>
 

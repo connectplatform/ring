@@ -136,6 +136,15 @@ function ExternalWalletTopupPanelInner({
   }, [address, selected, amount, oracleRate])
 
   if (!isConnected || !address) {
+    // TODO(TBD): Globally hide the "Підключіть гаманець, щоб поповнити активами входу"
+    // (signinWalletDisconnected) external top-up prompt until wallet-connect UX is
+    // revisited — Emperor order 2026-09-14, hide-until-TBD. Restore by reverting this
+    // early-return to the Alert below. Tech debt tracked in AI-CONTEXT.
+    return null
+  }
+
+  /* eslint-disable-next-line no-unreachable -- kept as reference for the TBD restore */
+  if (false && (!isConnected || !address)) {
     return (
       <Alert>
         <Wallet className="h-4 w-4" />

@@ -199,7 +199,7 @@ export const AUDIENCE_CURATED_DOCS = {
     // firebase-full operators need Hosting + Cloud Scheduler cron guidance
     backend: ['firebase'],
     // AI remote ops + OSS/settler decision — dual-audience manuals founders need for clone control
-    development: ['ring-mcp', 'oss-vs-enterprise'],
+    development: ['ring-mcp', 'oss-vs-enterprise', 'app-client-shell'],
   },
 
   // ---------------------------------------------------------------
@@ -325,6 +325,7 @@ export const AUDIENCE_CURATED_DOCS = {
     development: [
       'local-setup',
       'code-structure',
+      'app-client-shell',
       'code-style',
       'best-practices',
       'testing',

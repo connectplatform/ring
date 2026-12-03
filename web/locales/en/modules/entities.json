@@ -609,5 +609,7 @@
       },
       "confidentialNote": "Mark as confidential only for trusted-partner visibility (confidential role). Most organizations should stay public."
     }
-  }
+  },
+  "remove": "Remove",
+  "photos": "Photos"
 }

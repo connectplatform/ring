@@ -51,8 +51,10 @@ echo "[push-forgejo] compose-shadow-report (base=origin/main, head=worktree)…"
 bash "$ROOT/scripts/run-compose-shadow-report.sh" --base origin/main
 
 if [[ -x "$ROOT/scripts/cancel-stale-forgejo-runs.sh" ]]; then
-  echo "[push-forgejo] cancel stale Forgejo rebuilds (k3s-3 queue)…"
-  bash "$ROOT/scripts/cancel-stale-forgejo-runs.sh" || true
+  echo "[push-forgejo] cancel stale Layer1 trigger/fan-out only (clone overlay-ci stays queued)…"
+  CANCEL_REPOS="ringdom/ring,ringdom-clones/ring-platform-org" \
+  CANCEL_WORKFLOWS="layer1-trigger.yml,layer1-fanout.yml" \
+    bash "$ROOT/scripts/cancel-stale-forgejo-runs.sh" || true
 fi
 
 if [[ "$DRY" -eq 1 ]]; then

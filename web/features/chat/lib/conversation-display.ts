@@ -18,6 +18,33 @@ function tr(
   return t ? t(key, values) : fallback
 }
 
+/**
+ * Format a last-seen epoch for the messenger subtitle (client-side — message
+ * data arrives after hydration, so Intl output never mismatches SSR).
+ * Same day → HH:mm; yesterday → "yesterday HH:mm"; older → short date + HH:mm.
+ */
+function formatLastSeen(epochMs: number): string | null {
+  const date = new Date(epochMs)
+  if (Number.isNaN(date.getTime())) return null
+  const now = new Date()
+  const time = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date)
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000)
+  if (days <= 0) return time
+  if (days === 1) {
+    const yesterday = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(date)
+    return `${yesterday} ${time}`
+  }
+  const full = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+  }).format(date)
+  return `${full} ${time}`
+}
+
 const TYPE_LABEL_KEYS: Record<string, string> = {
   direct: 'typeDirect',
   group: 'typeGroup',
@@ -110,9 +137,18 @@ export function getConversationSubtitle(
 
   if (conversation.type === 'direct') {
     const other = conversation.participants.find((p) => p.userId !== currentUserId)
-    return other?.isOnline
-      ? tr(t, 'statusOnline', 'Online')
-      : tr(t, 'statusOffline', 'Offline')
+    if (other?.isOnline) {
+      return tr(t, 'statusOnline', 'Online')
+    }
+    // Last seen — epoch ms from the hub's socket lifecycle; formatted
+    // client-side (data arrives after hydration, so no SSR mismatch).
+    if (other?.lastSeenAt) {
+      const when = formatLastSeen(other.lastSeenAt)
+      if (when) {
+        return tr(t, 'lastSeen', `Last seen ${when}`, { when })
+      }
+    }
+    return tr(t, 'statusOffline', 'Offline')
   }
 
   const participantCount = conversation.participants.length

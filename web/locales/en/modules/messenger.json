@@ -145,6 +145,7 @@
   "fileTooLargeHint": "{name} exceeds the 25MB limit",
   "statusOnline": "Online",
   "statusOffline": "Offline",
+  "lastSeen": "Last seen {when}",
   "participantsLine": "{count} participants · {online} online",
   "typeDirect": "Direct",
   "typeGroup": "Group",

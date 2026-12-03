@@ -501,4 +501,13 @@
   html[data-sidebar-anim] main {
     transition: padding-left 500ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-} 
+}
+
+/* GIS One Tap: color_scheme themes the account card only.
+   The iframe canvas stays white unless this element is dark and transparent. */
+html.dark #credential_picker_container,
+html.dark #credential_picker_iframe {
+  color-scheme: dark;
+  background-color: transparent !important;
+}
+ 

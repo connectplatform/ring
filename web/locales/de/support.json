@@ -24,5 +24,26 @@
   },
   "gratitude": "Danke, dass du Open Source unterstützt. Dein Beitrag hält Ring frei, unabhängig und vorwärtsgerichtet.",
   "metaTitle": "Ring Platform unterstützen",
-  "metaDescription": "Unterstütze die freie Open-Source-Plattform Ring per PayPal-Spende an support@ring-platform.org — oder hoste dein Projekt auf Ringdom."
+  "metaDescription": "Unterstütze die freie Open-Source-Plattform Ring per PayPal-Spende an support@ring-platform.org — oder hoste dein Projekt auf Ringdom.",
+  "intro": "{siteName} ist eine kostenlose Open-Source-Plattform. Wenn sie dir geholfen hat, dein Projekt zu starten, erwäge, ihre Zukunft zu unterstützen.",
+  "funding": "Deine Spende finanziert die Entwicklung: neue Funktionen, Sicherheitsarbeit, Dokumentation und Hosting für das Open-Source-Projekt.",
+  "recipient": "Spenden gehen über PayPal an die Maintainer des Projekts. PayPal schickt dir die Quittung per E-Mail. Spenden sind persönliche Zuwendungen für die Entwicklung, keine Käufe. Es gibt dafür keine Prämien, keine Anteile und keine Token, und sie sind nicht steuerlich absetzbar.",
+  "fallback": "Button lädt nicht? Spende über <link>diesen PayPal-Link</link>.",
+  "closing": "Danke, dass du Open Source unterstützt. Dein Beitrag hält {siteName} frei, unabhängig und in Bewegung.",
+  "donateButtonAlt": "Mit PayPal spenden (Button)",
+  "donateButtonTitle": "Mit PayPal spenden",
+  "completed": {
+    "title": "Danke",
+    "body": "Wenn deine Zahlung durchgegangen ist, schickt PayPal dir eine Quittung per E-Mail. Deine Unterstützung fließt in die Open-Source-Entwicklung.",
+    "follow": "Was wir bauen, siehst du auf der <news>News-Seite</news> und in den <docs>Docs</docs>.",
+    "metaTitle": "Spende eingegangen",
+    "metaDescription": "Wenn deine Zahlung durchgegangen ist, schickt PayPal dir eine Quittung per E-Mail."
+  },
+  "cancel": {
+    "title": "Es wurde nicht gezahlt",
+    "body": "Du hast die Zahlung auf PayPal abgebrochen, bevor sie abgeschlossen war. Es wurde nichts abgebucht. Wenn du es erneut versuchen möchtest, gehe zurück zur <support>Support-Seite</support>.",
+    "otherWays": "Du kannst auch <selfhost>selbst hosten</selfhost> oder dem <github>GitHub-Repository</github> einen Stern geben.",
+    "metaTitle": "Es wurde nicht gezahlt",
+    "metaDescription": "Du hast die Zahlung auf PayPal abgebrochen, bevor sie abgeschlossen war. Es wurde nichts abgebucht."
+  }
 }

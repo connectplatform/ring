@@ -5,6 +5,7 @@ import DeskWidget from '@/features/wallet/components/desk-widget'
 import CreditAddFsModal from '@/features/wallet/components/credit-add-fs-modal'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
 import { getClientCreditUnitLabel, getClientNativeTokenSymbol } from '@/lib/ring-config-client'
 import type { WalletInfo } from '@/features/wallet/services/list-wallets'
@@ -18,7 +19,9 @@ export interface WalletRechargeFsModalProps {
 }
 
 /**
- * Recharge flow for a native wallet: Token Desk (credit → RING) + optional card top-up.
+ * Recharge flow for a native wallet: Token Desk (credit → native token) + optional card top-up.
+ * Desk 'Buy {creditUnit}' tile is confidential-only (Emperor 2026-09-14) — the card
+ * 'Add credits' button below remains for everyone (both opened the same CreditAddFsModal).
  */
 export default function WalletRechargeFsModal({
   open,
@@ -28,9 +31,11 @@ export default function WalletRechargeFsModal({
   onSuccess,
 }: WalletRechargeFsModalProps) {
   const t = useTranslations('modules.wallet')
+  const { data: session } = useSession()
   const token = wallet.tokenSymbol ?? getClientNativeTokenSymbol()
   const creditUnit = getClientCreditUnitLabel()
   const [addCreditOpen, setAddCreditOpen] = useState(false)
+  const isConfidential = session?.user?.role === 'confidential'
 
   return (
     <>
@@ -55,7 +60,9 @@ export default function WalletRechargeFsModal({
               onSuccess?.()
               onOpenChange(false)
             }}
-            onPurchaseCredit={() => setAddCreditOpen(true)}
+            // 'Buy {creditUnit}' tile inside DeskWidget renders only when this is passed —
+            // confidential role gates it; non-confidential users see only 'Add credits' below.
+            onPurchaseCredit={isConfidential ? () => setAddCreditOpen(true) : undefined}
           />
           <Button
             type="button"

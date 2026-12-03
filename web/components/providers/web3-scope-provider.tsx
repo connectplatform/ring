@@ -1,9 +1,21 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import type { State } from 'wagmi'
 import { pathNeedsWeb3, pathnameWithoutLocaleClient } from '@/lib/pathname-without-locale'
+
+/**
+ * Latches true once wagmi's Web3Provider has mounted at least once (retained
+ * after that). Wagmi-hook components (e.g. SignInWalletListItem) must gate
+ * their render on this — they run useConfig() at mount and would crash with
+ * WagmiProviderNotFoundError during the provider's lazy first load.
+ */
+const Web3ScopeReadyContext = createContext(false)
+
+export function useWeb3ScopeReady(): boolean {
+  return useContext(Web3ScopeReadyContext)
+}
 
 function useWagmiInitialState(): State | undefined {
   const [initialState, setInitialState] = useState<State | undefined>(undefined)
@@ -41,6 +53,9 @@ function Web3ScopeProviderInner({ children }: Web3ScopeProviderProps) {
   const pathWithoutLocale = pathnameWithoutLocaleClient(pathname ?? '/')
   const initialState = useWagmiInitialState()
   const [Web3Provider, setWeb3Provider] = useState<Web3ProviderComponent | null>(null)
+  // Latch: true forever after the first successful provider mount (retained
+  // wagmi — see FIX note below). Late-mounted wagmi-hook rows gate on this.
+  const [everMounted, setEverMounted] = useState(false)
   const needsWeb3 = pathNeedsWeb3(pathWithoutLocale)
 
   // FIX (WagmiProviderNotFoundError): retain wagmi once loaded. Removing the
@@ -60,11 +75,23 @@ function Web3ScopeProviderInner({ children }: Web3ScopeProviderProps) {
     }
   }, [needsWeb3, Web3Provider])
 
+  useEffect(() => {
+    if (Web3Provider && !everMounted) setEverMounted(true)
+  }, [Web3Provider, everMounted])
+
   if (!needsWeb3 || !Web3Provider) {
-    return <>{children}</>
+    return (
+      <Web3ScopeReadyContext.Provider value={everMounted}>
+        {children}
+      </Web3ScopeReadyContext.Provider>
+    )
   }
 
-  return <Web3Provider initialState={initialState}>{children}</Web3Provider>
+  return (
+    <Web3ScopeReadyContext.Provider value={everMounted || true}>
+      <Web3Provider initialState={initialState}>{children}</Web3Provider>
+    </Web3ScopeReadyContext.Provider>
+  )
 }
 
 export function Web3ScopeProvider({ children }: Web3ScopeProviderProps) {

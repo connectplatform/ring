@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import type { Session } from 'next-auth'
-import { setRequestLocale } from 'next-intl/server'
+import { getMessages, setRequestLocale } from 'next-intl/server'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
 import { connection } from 'next/server'
 import { auth } from '@/auth'
@@ -35,10 +35,19 @@ import type { LocalePageProps } from '@/utils/page-props'
  * 
  * // TODO: When Next.js supports static segment metadata per-locale, migrate to `export const metadata = {...}`
  */
+function singleQueryToken(raw: string | string[] | undefined): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (!value) return null
+  const parts = value.split(',').map((part) => part.trim()).filter(Boolean)
+  return parts.length === 1 ? parts[0] : null
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }): Promise<Metadata> {
   const { locale: localeParam } = await params
 
@@ -50,11 +59,24 @@ export async function generateMetadata({
   // Set the detected/validated locale for downstream Next Intl localization.
   setRequestLocale(locale)
 
+  const query = await searchParams
+  const typeToken = singleQueryToken(query.types) ?? singleQueryToken(query.type)
+  let path = 'opportunities.list'
+  if (typeToken === 'civic_inquiry' || typeToken === 'urban_improvement') {
+    const messages = await getMessages()
+    const typed = (messages.seo as { opportunities?: Record<string, unknown> } | undefined)
+      ?.opportunities?.[typeToken]
+    if (typed && typeof typed === 'object') path = `opportunities.${typeToken}`
+  }
+
   // Generate correct i18n-aware metadata for the /opportunities list route.
   return buildLocalizedMetadata({
     locale,
-    path: 'opportunities.list',   // Used for SEO page title/description lookup
-    pathname: '/opportunities',
+    path,
+    pathname:
+      path === 'opportunities.list' || !typeToken
+        ? '/opportunities'
+        : `/opportunities?types=${encodeURIComponent(typeToken)}`,
     robots: { index: false, follow: false }, // Opt-out of indexing for this page
   })
 }

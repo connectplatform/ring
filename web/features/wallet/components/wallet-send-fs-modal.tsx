@@ -246,24 +246,36 @@ export default function WalletSendFsModal({
         }),
       })
       const data = (await res.json()) as { error?: string }
-      if (!res.ok) throw new Error(data.error || t('sendFailed'))
+      if (!res.ok) throw new Error(data.error || t('sendFailed', { token: tokenSymbol }))
 
       toast({
         title: tCommon('success'),
         description: t('sendSuccess', {
           amount,
           name: recipient.displayName,
+          token: tokenSymbol,
         }),
       })
       onSuccess?.()
       onOpenChange(false)
       resetModal()
     } catch (error) {
-      toast({
-        title: tCommon('error'),
-        description: error instanceof Error ? error.message : t('sendFailed'),
-        variant: 'destructive',
-      })
+      const raw = error instanceof Error ? error.message : ''
+      // Raw chain messages ('Simulation failed', 'custom program error', RPC dumps)
+      // are a wall of red — surface a short localized failure line, keep details in console.
+      if (/simulation failed|custom (contract|program) error|Transaction failed to simulate/i.test(raw)) {
+        console.error('[send] on-chain transfer rejected:', raw)
+        toast({
+          title: t('sendFailed', { token: tokenSymbol }),
+          variant: 'destructive',
+        })
+      } else {
+        toast({
+          title: tCommon('error'),
+          description: raw || t('sendFailed', { token: tokenSymbol }),
+          variant: 'destructive',
+        })
+      }
     } finally {
       setIsSending(false)
     }
@@ -482,7 +494,8 @@ export default function WalletSendFsModal({
               {t('previewIrreversible', { amount, name: recipient.displayName })}
             </p>
             {!recipient.isVerified && (
-              <Alert className="mt-3" variant="destructive">
+              // Semantic warning (not an error) — amber per ring-theme-enhancer C3.
+              <Alert className="mt-3 border-amber-400/40 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300 [&>svg]:text-amber-500">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   {t('recipientUnverified', { name: recipient.displayName })}
@@ -490,17 +503,13 @@ export default function WalletSendFsModal({
               </Alert>
             )}
             <div className="mt-4 space-y-2 rounded-xl border bg-muted/30 p-3 text-sm">
-              <div className="flex justify-between gap-4">
+              <div className="flex flex-col gap-0.5">
                 <span className="text-muted-foreground">{t('fromWallet')}</span>
-                <span className="font-mono text-xs">
-                  {wallet.address.slice(0, 6)}…{wallet.address.slice(-4)}
-                </span>
+                <span className="break-all font-mono text-xs">{wallet.address}</span>
               </div>
-              <div className="flex justify-between gap-4">
+              <div className="flex flex-col gap-0.5">
                 <span className="text-muted-foreground">{t('toAddress')}</span>
-                <span className="font-mono text-xs">
-                  {recipient.address.slice(0, 6)}…{recipient.address.slice(-4)}
-                </span>
+                <span className="break-all font-mono text-xs">{recipient.address}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">{t('amount')}</span>

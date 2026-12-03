@@ -53,7 +53,7 @@
   "deskPurchaseCreditCertificate": "Comprar certificado de crédito",
   "loadMoreTransactions": "Cargar más",
   "quickActions": "Acciones rápidas",
-  "sendTokens": "Enviar RING",
+  "sendTokens": "Enviar {token}",
   "receiveTokens": "Recibir RING",
   "contacts": "Contactos",
   "topUpBalance": "Recargar saldo",
@@ -171,8 +171,8 @@
     "noWalletSelected": "No hay wallet seleccionada",
     "loadWalletsError": "Error al cargar wallets",
     "resolveWalletError": "No se pudo resolver la wallet del destinatario",
-    "sendSuccess": "Se enviaron {amount} RING a {name}",
-    "sendFailed": "Error al enviar RING. Inténtalo de nuevo.",
+    "sendSuccess": "Se enviaron {amount} {token} a {name}",
+    "sendFailed": "Error al enviar {token}. Inténtalo de nuevo.",
     "recipientFallback": "destinatario"
   },
   "transactionKinds": {

@@ -289,6 +289,12 @@ export interface NavigationConfigSchema {
    * Omit to keep the Layer1 default groups. Chrome stays on Layer1.
    */
   aside?: AsideNavConfig
+  /**
+   * Mobile bottom-bar slot replacements (`lib/navigation/mobile-menu-config.ts`).
+   * `replaceById` swaps a primary-nav mobile id (e.g. `entities`) in place.
+   * Desktop rail is unchanged. Omit to keep the Layer1 / pack slots. Default off.
+   */
+  mobileMenu?: MobileMenuConfig
 }
 
 /**
@@ -302,10 +308,22 @@ export interface AsideNavConfig {
    * Applies to default items only, never to `extra`. A group left empty is dropped.
    */
   exclude?: string[]
+  /**
+   * Default item ids to add even when the calculator swap would hide them.
+   * `support` is appended at the end of the Get Started group (after roadmap).
+   * Ignored if the id is already present or listed in `exclude`. Default: none.
+   */
+  include?: string[]
   /** Clone-only links rendered as their own group after the defaults. `href` is locale-agnostic (`/maps`). */
   extra?: PlatformMenuExtraItem[]
   /** `navigation` message key for the extra group header, e.g. `sidebar.ringdom` */
   extraLabelKey?: string
+}
+
+/** Clone-local mobile bottom-bar replacements. Unknown source ids are ignored. */
+export interface MobileMenuConfig {
+  /** Replace a mobile slot id with a clone item. `href` is locale-agnostic (`/support`). */
+  replaceById?: Record<string, PlatformMenuExtraItem>
 }
 
 /** Clone-local overflow catalog. Unknown ids are ignored unless listed in `extra`. */
@@ -733,11 +751,20 @@ export interface RingConfig {
    * SSOT is top-level — do not nest under features.
    */
   support?: {
+    /**
+     * When true, /support is reachable and Support nav hooks may show the item.
+     * Default false: the page 404s and nav hooks skip Support.
+     */
+    enabled?: boolean
     upsell?: {
       /** Absolute (https://) or localized-path upsell link, e.g. https://ringdom.org/calculator */
       href?: string
       /** Locale key under navigation.sidebar for the upsell label (default: sidebar.hostingUpsell) */
       labelKey?: string
+    }
+    /** Optional PayPal hosted Donate button for the generic /support page. */
+    paypal?: {
+      hostedButtonId?: string
     }
   }
   /**

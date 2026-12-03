@@ -102,13 +102,18 @@ export default function NativeWalletListItem({
           ) : null}
         </div>
 
-        <p className="truncate font-mono text-xs text-muted-foreground">
-          {formatAddress(wallet.address)}
+        {/* Full address (Emperor 2026-09-14) — replaces the truncated form */}
+        <p className="break-all font-mono text-xs leading-relaxed text-muted-foreground">
+          {wallet.address}
         </p>
 
+        {/* TODO(TBD): chain-generated label ("Native Token Chain (Solana)") hidden until
+            a meaningful wallet-naming UX exists — Emperor order 2026-09-14.
+            Restore by re-enabling the wallet.label line below. Tech debt in AI-CONTEXT.
         {wallet.label ? (
           <p className="truncate text-xs text-muted-foreground">{wallet.label}</p>
         ) : null}
+        */}
       </div>
     </>
   )
@@ -145,13 +150,13 @@ export default function NativeWalletListItem({
           variant="ghost"
           size="sm"
           onClick={onCopy}
-          className="mt-0.5 h-7 w-7 shrink-0 rounded-[99px] p-0 text-muted-foreground hover:text-[var(--davinci-beam)]"
+          className="mt-0.5 h-9 w-9 shrink-0 rounded-[99px] p-0 text-muted-foreground hover:text-[var(--davinci-beam)]"
           aria-label={t('copyAddress')}
         >
           {copied ? (
-            <Check className="h-3.5 w-3.5 text-[var(--davinci-beam)]" />
+            <Check className="h-5 w-5 text-[var(--davinci-beam)]" />
           ) : (
-            <Copy className="h-3.5 w-3.5" />
+            <Copy className="h-5 w-5" />
           )}
         </Button>
 

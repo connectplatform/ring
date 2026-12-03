@@ -399,6 +399,7 @@ export class ConversationService {
       const hub = getTunnelHub()
       for (const participant of participants) {
         participant.isOnline = hub.isUserConnected(participant.userId)
+        participant.lastSeenAt = hub.getUserLastSeen(participant.userId)
       }
     } catch {
       /* non-fatal — keep stored flags */

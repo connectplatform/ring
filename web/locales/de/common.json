@@ -132,5 +132,6 @@
       "district": "Bezirk"
     },
     "searching": "Suche…"
-  }
+  },
+  "error": "Fehler"
 }

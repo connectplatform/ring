@@ -403,6 +403,17 @@ export const isRoadmapModuleEnabled = cache(
 );
 
 /**
+ * Public /support donation page and Support nav hooks.
+ * Default off: the page 404s and nav hooks skip the item until a clone
+ * sets top-level `support.enabled: true`.
+ */
+export const isSupportEnabled = cache(
+  (config: RingConfig = getSystemConfigSnapshot()): boolean => {
+    return config.support?.enabled === true
+  }
+);
+
+/**
  * Converts features config into strict boolean flags for server-side logic.
  * - Flattens 'enabled' keys from legacy/complex objects.
  * - Only returns SERVER_FEATURE_KEYS and expertServicesMarketplace flag.

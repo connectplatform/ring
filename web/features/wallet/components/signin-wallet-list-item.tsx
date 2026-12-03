@@ -43,10 +43,6 @@ export type SignInWalletListItemProps = {
   className?: string
 }
 
-function formatAddr(address: string): string {
-  return `${address.slice(0, 8)}...${address.slice(-6)}`
-}
-
 function AllowlistTokenBalance({
   tokenAddress,
   owner,
@@ -269,6 +265,16 @@ function SignInWalletListItemInner({ className }: SignInWalletListItemProps) {
     Number.parseFloat(amountIn) > 0
 
   if (!isConnected || !address) {
+    // TODO(TBD): Globally hide the "Підключіть гаманець, щоб поповнити активами входу"
+    // (signinWalletDisconnected) Lane C prompt until wallet-connect UX is revisited —
+    // Emperor order 2026-09-14, hide-until-TBD. Restore by reverting this early-return
+    // to the BorderBeam placeholder below. Tracked as tech debt in AI-CONTEXT
+    // ring-cherkasy-app-soft-launch-plan (backlog: wallet-connect UX).
+    return null
+  }
+
+  /* eslint-disable-next-line no-unreachable -- kept as reference for the TBD restore */
+  if (false && (!isConnected || !address)) {
     return (
       <BorderBeam
         disabled
@@ -337,15 +343,16 @@ function SignInWalletListItemInner({ className }: SignInWalletListItemProps) {
               </span>
               <DavinciGlassChip className="uppercase tracking-wide">EVM</DavinciGlassChip>
             </div>
+            {/* Full address (Emperor 2026-09-14) — replaces the truncated form */}
             <div className="flex min-w-0 items-center gap-1">
-              <p className="truncate font-mono text-xs text-muted-foreground">
-                {formatAddr(address)}
+              <p className="break-all font-mono text-xs text-muted-foreground">
+                {address}
               </p>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 shrink-0 rounded-[99px] p-0 text-muted-foreground hover:text-[var(--davinci-beam)]"
+                className="h-9 w-9 shrink-0 rounded-[99px] p-0 text-muted-foreground hover:text-[var(--davinci-beam)]"
                 aria-label={t('copyAddress')}
                 onClick={async () => {
                   try {
@@ -358,9 +365,9 @@ function SignInWalletListItemInner({ className }: SignInWalletListItemProps) {
                 }}
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-[var(--davinci-beam)]" />
+                  <Check className="h-5 w-5 text-[var(--davinci-beam)]" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="h-5 w-5" />
                 )}
               </Button>
             </div>

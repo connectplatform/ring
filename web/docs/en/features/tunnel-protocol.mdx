@@ -1,7 +1,7 @@
 ---
 title: Tunnel Protocol
 description: Realtime inbox and topic channels for Ring clones — SSOT subscriptions, transports, and publishing for founders and integrators
-last_modified: "2026-07-24"
+last_modified: "2026-11-28"
 audience: both
 ---
 
@@ -161,21 +161,32 @@ Publish sites: `ensure-wallet.ts`, `refreshBalancesForUser`, `setPrimaryWallet`,
 
 ### Provider tree (`AppClientShell`)
 
-Tunnel consumers must be **descendants of `TunnelProvider`**. `CreditBalanceProvider` and `GlobalTunnelListeners` mount inside the provider so they share one registry (fix 2026-06-23):
+Tunnel consumers must be **descendants of `TunnelProvider`**. `CallSessionProvider` and `CreditBalanceProvider` mount inside it so they share one registry (fix 2026-06-23). `GlobalTunnelListeners` is **not** declared in the shell. `LocaleAppChrome` mounts it later, and it still sits below `TunnelProvider` because the locale chrome is part of the shell's `{children}`:
 
 ```tsx
 // components/providers/app-client-shell.tsx (simplified)
 <TunnelProvider autoConnect={false} debug={false}>
-  <CreditBalanceProvider>
-    <GlobalTunnelListeners />  {/* AccountStatusTunnelListener */}
-    <Web3ScopeProvider>
-      {/* …children, GoogleOneTap, StoreProvider… */}
-    </Web3ScopeProvider>
-  </CreditBalanceProvider>
+  <CallSessionProvider>
+    <CreditBalanceProvider>
+      <Web3ScopeProvider>
+        {/* StorePaymentMethodsProvider > StoreProvider > {children}, GoogleOneTap, … */}
+      </Web3ScopeProvider>
+    </CreditBalanceProvider>
+    <Toaster />
+  </CallSessionProvider>
 </TunnelProvider>
 ```
 
-`AccountStatusTunnelListener` lives under `GlobalTunnelListeners` — do **not** delete it; add future global listeners there instead of mounting siblings directly in `AppClientShell`. Root shell uses `next/navigation` (`usePathname`, `useRouter`); locale resolution is **`localeFromPathname`** from `lib/pathname-without-locale.ts` (same contract as `GoogleOneTap`).
+```tsx
+// components/layout/locale-app-chrome.tsx (inside {children}, simplified)
+<NotificationProvider>
+  <GlobalTunnelListeners />  {/* AccountStatusTunnelListener + incoming call and game banners */}
+  <FCMPermissionPrompt />
+  {/* …navigation, curtain, page content… */}
+</NotificationProvider>
+```
+
+`components/providers/global-tunnel-listeners.tsx` renders `AccountStatusTunnelListener`, `GlobalIncomingCallBanner`, and `GlobalIncomingGameBanner`. Do **not** delete it. Add future global listeners there instead of mounting siblings directly in `AppClientShell`. The `login` chrome variant (exact `/login`) does not mount these listeners. Root shell uses `next/navigation` (`usePathname`, `useRouter`); locale resolution is **`localeFromPathname`** from `lib/pathname-without-locale.ts` (same contract as `GoogleOneTap`).
 
 ### Client subscriptions (SSOT)
 
@@ -248,7 +259,7 @@ Production chat uses **`hooks/use-messaging.ts`** (`useMessages`, `useTyping`) �
 
 <Steps>
   <Step title="Verify provider tree in AppClientShell">
-    Confirm `TunnelProvider` wraps `CreditBalanceProvider`, `GlobalTunnelListeners`, and route children. No standalone `useTunnel({ autoConnect: true })` parallel to the app provider.
+    Confirm `TunnelProvider` wraps `CallSessionProvider`, `CreditBalanceProvider`, and route children. The locale chrome inside those children mounts `GlobalTunnelListeners`. No standalone `useTunnel({ autoConnect: true })` parallel to the app provider.
   </Step>
   <Step title="Subscribe via useTunnelChannel">
     Pass stable `useCallback` handlers to `onMessage` or `onTunnelMessage`. Never put `subscribe` in effect deps.
@@ -380,7 +391,7 @@ Documented in `lib/tunnel/SUBSCRIPTION-SSOT.md` and `hooks/HOOKS-README.md` Prov
 | HTTP (not tunnel) | vendor sidebar | — | `useVendorStatus()` → `GET /api/vendor/status` (30s TTL, single-flight) |
 | Conversation | `conversation:${id}` | chat `MessageService` / `sendSystemMessage`; call-invite/call-event return `data.message` for local append; peer-games `game:invite|accept|decline|resign|move` | `use-messaging.ts` (`message:new` + `conversation-message` CustomEvent + quiet poll when tunnel down); peer-games banner/session hooks |
 | Peer games session | `game:${sessionId}` | `features/peer-games/service.ts` (`game:accept|decline|resign|move|expire|dc-signal`) | `use-peer-game-session` / mini-app hydrate then `useTunnelChannel` — **subscribe ACL participant-only (HTTP + native WS via `getSessionForParticipant`)** |
-| Peer games inbox | `games:incoming` | `publishToUserTunnel(peer, 'games:incoming', …)` | `IncomingGameBanner` via `GlobalTunnelListeners` (app-wide) |
+| Peer games inbox | `games:incoming` | `publishToUserTunnel(peer, 'games:incoming', …)` | `GlobalIncomingGameBanner` via `GlobalTunnelListeners` (app-wide except the `login` chrome variant) |
 | Discovery | `opportunities`, `entities` | `sync-discovery.ts` (`{ id, event, snippet? }`) | `use-realtime-opportunities.ts`, `use-realtime-entities.ts` (+ `parseDiscoveryTunnelMessage`); entity-details / confidential / my-entities subscribed |
 | Matcher | `matcher` | matcher services | matcher moderation UI |
 

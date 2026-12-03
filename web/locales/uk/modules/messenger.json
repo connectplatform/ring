@@ -145,6 +145,7 @@
   "fileTooLargeHint": "{name} перевищує ліміт 25 МБ",
   "statusOnline": "Онлайн",
   "statusOffline": "Офлайн",
+  "lastSeen": "Був(ла) {when}",
   "participantsLine": "{count} учасників · {online} онлайн",
   "typeDirect": "Особистий",
   "typeGroup": "Група",

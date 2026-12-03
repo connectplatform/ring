@@ -739,11 +739,11 @@ export default function ProfileContent({
             </div>
           )}
 
-          {/* Profile hero — no nested BorderBeam; pane already carries davinciPanelSurface gradient */}
+          {/* Profile hero — avatar LEFT at every viewport (Emperor 2026-09-14); pane carries davinciPanelSurface gradient */}
           <div className="pr-16 sm:pr-20">
-            <div className="flex flex-col items-center gap-5 md:flex-row md:items-start">
-              {/* Avatar Section */}
-              <div className="flex shrink-0 flex-col items-center space-y-2">
+            <div className="flex items-start gap-4 sm:gap-5">
+              {/* Avatar Section (left column) */}
+              <div className="relative shrink-0">
                 <Avatar
                   src={(user as { avatarThumb?: string | null }).avatarThumb || user.photoURL || session?.user?.image}
                   alt={user.name || 'User'}
@@ -754,81 +754,133 @@ export default function ProfileContent({
                   uploading={avatarUploading}
                   className="border-4 border-border"
                 />
-                {uploadError && (
-                  <Alert variant="destructive" className="text-xs">
-                    <AlertDescription className="text-xs">{uploadError}</AlertDescription>
-                  </Alert>
-                )}
               </div>
+              {uploadError && (
+                <Alert variant="destructive" className="min-w-0 flex-1 text-xs">
+                  <AlertDescription className="text-xs">{uploadError}</AlertDescription>
+                </Alert>
+              )}
 
-              {/* Profile main info */}
-              <div className="w-full min-w-0 flex-1 space-y-3 text-center md:text-left">
-                <h1 className="text-2xl font-bold md:text-3xl">{user.name || 'Anonymous User'}</h1>
+              {/* Profile main info — name once, then contact action rows */}
+              <div className="min-w-0 flex-1 space-y-2.5 text-left">
+                <h1 className="text-xl font-bold leading-tight sm:text-2xl md:text-3xl">{user.name || 'Anonymous User'}</h1>
 
-                {/* Bio editable */}
-                <div>
-                  {(user as any)?.bio ? (
-                    <div className="flex items-start justify-center gap-2 md:justify-start">
-                      <p className="max-w-lg text-sm text-muted-foreground">{(user as any).bio}</p>
-                      <button
-                        type="button"
-                        className="mt-0.5 shrink-0 text-xs text-[var(--davinci-beam)] hover:underline"
-                        onClick={() => setBioEditModalOpen(true)}
-                      >
-                        {t('edit') || 'Edit'}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
+                {/* Organization / country (context row — no action) */}
+                {((user as any)?.organization || (user as any)?.cultural?.country) && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {(user as any)?.organization && (
+                      <span className="flex items-center gap-1.5">
+                        <Building className="h-3.5 w-3.5" />
+                        <span>{(user as any).organization}</span>
+                      </span>
+                    )}
+                    {(user as any)?.cultural?.country && (
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5" />
+                        <span>{(user as any).cultural.country}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Contact action list — value when known, 'Add X' action when unknown */}
+                <ul className="space-y-1 text-sm">
+                  {/* Bio */}
+                  <li className="flex items-center justify-between gap-2">
+                    {(user as any)?.bio ? (
+                      <p className="line-clamp-2 min-w-0 flex-1 text-muted-foreground">{(user as any).bio}</p>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t('bio') || 'Bio'}</span>
+                    )}
+                    <Button
                       type="button"
-                      className="text-sm text-[var(--davinci-beam)] hover:underline"
+                      variant={(user as any)?.bio ? 'ghost' : 'default'}
+                      size="sm"
+                      className="h-7 shrink-0 rounded-[99px] text-xs"
                       onClick={() => setBioEditModalOpen(true)}
                     >
-                      {t('addBio') || 'Add bio'}
-                    </button>
-                  )}
-                </div>
+                      {(user as any)?.bio ? (t('edit') || 'Edit') : (t('addBio') || 'Add bio')}
+                    </Button>
+                  </li>
 
-                {/* Email/phone display — never show virtual-email */}
-                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground md:justify-start">
-                  {realEmail ? (
-                    <span className="flex items-center gap-1">
-                      <Mail className="h-3.5 w-3.5" />
-                      {realEmail}
+                  {/* Email — never show virtual-email */}
+                  <li className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+                      <Mail className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate text-xs">{realEmail || t('email')}</span>
                     </span>
-                  ) : null}
-                  {(user as any)?.phoneNumber && (
-                    <>
-                      {realEmail ? (
-                        <span className="hidden text-muted-foreground/40 md:inline">|</span>
-                      ) : null}
-                      <span className="flex items-center gap-1">
-                        {formatPhone((user as any).phoneNumber)}
+                    {realEmail ? null : (
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="sm"
+                        className="h-7 shrink-0 rounded-[99px] text-xs"
+                        onClick={() => setLinkEmailOpen(true)}
+                      >
+                        {t('linkEmail') || 'Link Email'}
+                      </Button>
+                    )}
+                  </li>
+
+                  {/* Telegram */}
+                  <li className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+                      <Send className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate text-xs">
+                        {isTelegramLinked((user as any)?.communication)
+                          ? formatTelegramProfileLabel((user as any).communication)
+                          : t('telegramAccount')}
                       </span>
-                    </>
-                  )}
-                </div>
+                    </span>
+                    {isTelegramLinked((user as any)?.communication) ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 shrink-0 rounded-[99px] text-xs"
+                        onClick={() => setTelegramLinking(true)}
+                      >
+                        {t('edit') || 'Edit'}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="sm"
+                        className="h-7 shrink-0 rounded-[99px] text-xs"
+                        onClick={() => setTelegramLinking(true)}
+                      >
+                        {t('addTelegram') || 'Add Telegram'}
+                      </Button>
+                    )}
+                  </li>
 
-                {/* Organization/country */}
-                <div className="flex flex-wrap justify-center gap-3 text-xs md:justify-start md:gap-4">
-                  {(user as any)?.organization && (
-                    <div className="flex items-center gap-1.5">
-                      <Building className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{(user as any).organization}</span>
-                    </div>
-                  )}
-                  {(user as any)?.cultural?.country && (
-                    <div className="flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{(user as any).cultural.country}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Credit + native balances */}
-                {mounted ? <ProfileHeroBalances locale={locale.toLowerCase()} /> : null}
+                  {/* Phone */}
+                  <li className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+                      <Phone className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate text-xs">
+                        {(user as any)?.phoneNumber ? formatPhone((user as any).phoneNumber) : t('phone')}
+                      </span>
+                    </span>
+                    {(user as any)?.phoneNumber ? null : (
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="sm"
+                        className="h-7 shrink-0 rounded-[99px] text-xs"
+                        onClick={() => setActiveTab('communications')}
+                      >
+                        {t('addPhone') || 'Add & Verify Phone'}
+                      </Button>
+                    )}
+                  </li>
+                </ul>
               </div>
             </div>
+
+            {/* Credit + native balances — full width under the hero row */}
+            {mounted ? <ProfileHeroBalances locale={locale.toLowerCase()} className="mt-4" /> : null}
           </div>
 
           {/* Reward quests — hidden when credit.rewards.enabled is false */}

@@ -57,12 +57,15 @@ export class InMemoryTunnelHub implements TunnelHub {
   private pollLastMessageIds = new Map<string, string>();
   /** Cross-transport dedupe — prevents SSE + WS double delivery */
   private deliveredMessageIds = new Map<string, Set<string>>();
+  /** Per-user last socket activity (epoch ms) — presence last-seen. */
+  private userLastSeen = new Map<string, number>();
 
   registerSseConnection(userId: string, controller: ReadableStreamDefaultController): void {
     if (!this.sseConnections.has(userId)) {
       this.sseConnections.set(userId, new Set());
     }
     this.sseConnections.get(userId)!.add(controller);
+    this.userLastSeen.set(userId, Date.now());
   }
 
   unregisterSseConnection(userId: string, controller: ReadableStreamDefaultController): void {
@@ -71,6 +74,7 @@ export class InMemoryTunnelHub implements TunnelHub {
     connections.delete(controller);
     if (connections.size === 0) {
       this.sseConnections.delete(userId);
+      this.userLastSeen.set(userId, Date.now());
     }
   }
 
@@ -79,6 +83,7 @@ export class InMemoryTunnelHub implements TunnelHub {
       this.wsConnections.set(userId, new Set());
     }
     this.wsConnections.get(userId)!.add(socket);
+    this.userLastSeen.set(userId, Date.now());
   }
 
   unregisterWsConnection(userId: string, socket: TunnelWsSocket): void {
@@ -87,7 +92,18 @@ export class InMemoryTunnelHub implements TunnelHub {
     connections.delete(socket);
     if (connections.size === 0) {
       this.wsConnections.delete(userId);
+      this.userLastSeen.set(userId, Date.now());
     }
+  }
+
+  /**
+   * Epoch ms of the user's most recent tunnel socket register/unregister —
+   * "last seen" for the messenger header (null when unknown, e.g. never
+   * connected since process start). isUserConnected is the live truth;
+   * this is the historical complement.
+   */
+  getUserLastSeen(userId: string): number | null {
+    return this.userLastSeen.get(userId) ?? null;
   }
 
   isUserConnected(userId: string): boolean {

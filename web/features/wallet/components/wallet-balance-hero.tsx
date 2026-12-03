@@ -14,6 +14,7 @@ import WalletRequestFsModal from '@/features/wallet/components/wallet-request-fs
 import WalletRechargeFsModal from '@/features/wallet/components/wallet-recharge-fs-modal'
 import type { Locale } from '@/i18n/shared'
 import { isClientEvmEnabled } from '@/lib/ring-config-client'
+import { useWeb3ScopeReady } from '@/components/providers/web3-scope-provider'
 
 export interface WalletBalanceHeroProps {
   locale: Locale
@@ -51,6 +52,7 @@ export function WalletBalanceHero({
   className,
 }: WalletBalanceHeroProps) {
   const t = useTranslations('modules.wallet')
+  const web3Ready = useWeb3ScopeReady()
   const [sendWallet, setSendWallet] = useState<WalletInfo | null>(null)
   const [requestWallet, setRequestWallet] = useState<WalletInfo | null>(null)
   const [rechargeWallet, setRechargeWallet] = useState<WalletInfo | null>(null)
@@ -81,8 +83,10 @@ export function WalletBalanceHero({
         />
 
         {/* Lane C: browser-connected sign-in EVM wallet (wagmi). Hidden when EVM is off
-            so wagmi hooks inside the row never run without WagmiProvider. */}
-        {isClientEvmEnabled() ? <SignInWalletListItem /> : null}
+            so wagmi hooks inside the row never run without WagmiProvider, and gated on
+            the provider's lazy first load (useWeb3ScopeReady — fixes
+            WagmiProviderNotFoundError ×5 on first /wallet load). */}
+        {isClientEvmEnabled() && web3Ready ? <SignInWalletListItem /> : null}
 
         {walletsLoading ? (
           <p className="py-2 text-sm text-muted-foreground">{t('loadingWallets')}</p>

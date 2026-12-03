@@ -15,9 +15,13 @@
  *      overwrite primary-nav.ts.
  *   2. Confidential roles never see the concepts group.
  *   3. `calculator.enabled: false` swaps calculator for support + optional
- *      `support.upsell` link.
- *   4. ring-config `navigation.aside.exclude` hides default item ids.
- *   5. ring-config `navigation.aside.extra` is appended as its own group,
+ *      `support.upsell` link, only when `support.enabled` is true.
+ *   4. ring-config `navigation.aside.include` adds listed default ids that the
+ *      calculator swap would hide. `support` is appended after roadmap (same
+ *      Get Started group). No-op if the id is already present or excluded,
+ *      or if `support.enabled` is not true. Default: none.
+ *   5. ring-config `navigation.aside.exclude` hides default item ids.
+ *   6. ring-config `navigation.aside.extra` is appended as its own group,
  *      titled by `navigation.aside.extraLabelKey`.
  * Groups left with zero items are dropped, so no orphan divider renders.
  *
@@ -25,7 +29,7 @@
  * keep their labels in their own `navigation.*` locale overlay. Chrome stays L1.
  * With no `navigation.aside` key the output matches the L1 default exactly.
  */
-import { getPresetPack, getSystemConfigSnapshot } from '@/lib/ring-config-core'
+import { getPresetPack, getSystemConfigSnapshot, isSupportEnabled } from '@/lib/ring-config-core'
 import { ROUTES, withLocale } from '@/constants/routes'
 import { sidebarPathIsActive } from '@/lib/navigation/desktop-primary-nav'
 import type { AsideNavConfig } from '@/lib/ring-config-types'
@@ -111,6 +115,7 @@ export type ResolveEmpireAsideOptions = {
   packId?: string | null
   config?: AsideNavConfig
   calculatorEnabled?: boolean
+  supportEnabled?: boolean
   supportUpsell?: SupportAsideUpsell
 }
 
@@ -125,6 +130,7 @@ export function resolveEmpireAsideGroups(options: ResolveEmpireAsideOptions): Em
   const hidePackGroups = hideEmpireAsideGroups(options.packId)
   const config = options.config ?? getAsideNavConfig()
   const calculatorEnabled = options.calculatorEnabled ?? isCalculatorAsideEnabled()
+  const supportEnabled = options.supportEnabled ?? isSupportEnabled()
   const supportUpsell =
     options.supportUpsell === undefined ? getSupportAsideUpsell(locale) : options.supportUpsell
   const exclude = new Set(config.exclude ?? [])
@@ -158,7 +164,7 @@ export function resolveEmpireAsideGroups(options: ResolveEmpireAsideOptions): Em
     ]
     if (calculatorEnabled) {
       docs.push(item('calculator', ROUTES.CALCULATOR(locale), tNav('sidebar.calculatorCta'), 'calculator'))
-    } else {
+    } else if (supportEnabled) {
       docs.push(
         item('support', ROUTES.SUPPORT(locale), tNav('sidebar.support', { default: 'Support' }), 'heart-handshake'),
       )
@@ -174,6 +180,16 @@ export function resolveEmpireAsideGroups(options: ResolveEmpireAsideOptions): Em
       }
     }
     docs.push(item('roadmap', ROUTES.ROADMAP(locale), tNav('sidebar.roadmap'), 'map'))
+    const include = new Set(config.include ?? [])
+    if (
+      supportEnabled &&
+      include.has('support') &&
+      !docs.some((entry) => entry.id === 'support')
+    ) {
+      docs.push(
+        item('support', ROUTES.SUPPORT(locale), tNav('sidebar.support', { default: 'Support' }), 'heart-handshake'),
+      )
+    }
     groups.push({ id: 'docs', label: tNav('sidebar.getStarted'), items: docs })
   }
 

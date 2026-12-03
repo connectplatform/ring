@@ -189,12 +189,19 @@ export function validateEntityData(data: any): boolean {
   if (!data || typeof data !== 'object') {
     return false
   }
-  
-  const requiredFields = ['name', 'type', 'description'] as const
-  return requiredFields.every(field => Object.hasOwn(data, field) && 
-    typeof data[field] === 'string' && 
-    data[field].trim().length > 0
-  )
+
+  // Entity actions build {name, type, shortDescription?, fullDescription?} —
+  // accept either description shape (the strict 'description' requirement made
+  // validateEntityData always false and crashed every createEntity).
+  const hasNonEmptyString = (field: string): boolean =>
+    Object.hasOwn(data, field) &&
+    typeof data[field] === 'string' &&
+    (data[field] as string).trim().length > 0
+
+  if (!hasNonEmptyString('name') || !hasNonEmptyString('type')) {
+    return false
+  }
+  return hasNonEmptyString('description') || hasNonEmptyString('shortDescription')
 }
 
 /**

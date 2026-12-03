@@ -76,9 +76,13 @@ export function ConversationHeader({
   const [busy, setBusy] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [avatarBroken, setAvatarBroken] = useState(false)
+  // Stale remote avatar (e.g. rotated t.me userpic seed → 404) falls back to
+  // the initial glyph instead of a broken image.
   const title = getConversationTitle(conversation, currentUserId, label)
   const subtitle = getConversationSubtitle(conversation, currentUserId, label)
   const avatarUrl = getConversationAvatarUrl(conversation, currentUserId)
+  const effectiveAvatarUrl = avatarBroken ? undefined : avatarUrl
   const other = conversation.participants.find((p) => p.userId !== currentUserId)
   const isMuted = conversation.metadata?.mutedBy?.includes(currentUserId) ?? false
 
@@ -114,13 +118,14 @@ export function ConversationHeader({
 
   const avatar = (
     <>
-      {avatarUrl ? (
+      {effectiveAvatarUrl ? (
         <Image
-          src={avatarUrl}
+          src={effectiveAvatarUrl}
           alt={title}
           width={40}
           height={40}
           className="h-full w-full object-cover"
+          onError={() => setAvatarBroken(true)}
         />
       ) : (
         <span className="flex h-full w-full items-center justify-center" aria-hidden>
@@ -268,13 +273,14 @@ export function ConversationHeader({
       >
         <div className="flex flex-col items-center gap-4 pb-2 text-center">
           <div className="relative h-24 w-24 overflow-hidden rounded-full bg-primary text-2xl font-medium text-primary-foreground">
-            {avatarUrl ? (
+            {effectiveAvatarUrl ? (
               <Image
-                src={avatarUrl}
+                src={effectiveAvatarUrl}
                 alt={title}
                 width={96}
                 height={96}
                 className="h-full w-full object-cover"
+                onError={() => setAvatarBroken(true)}
               />
             ) : (
               <span className="flex h-full w-full items-center justify-center">

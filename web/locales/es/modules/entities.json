@@ -531,5 +531,7 @@
       },
       "confidentialNote": "Marca como confidencial solo para visibilidad de partners de confianza (rol confidential). La mayoría de organizaciones deberían permanecer públicas."
     }
-  }
+  },
+  "remove": "Quitar",
+  "photos": "Fotos"
 }

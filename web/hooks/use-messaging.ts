@@ -405,9 +405,10 @@ export function useConversation(conversationId: string, options?: { enabled?: bo
     enabled: Boolean(session?.user?.id && conversationId),
     onTunnelMessage: useCallback((msg: TunnelMessage) => {
       if (msg.event !== 'presence:update' || !msg.payload) return
-      const { userId, online } = msg.payload as {
+      const { userId, online, lastSeenAt } = msg.payload as {
         userId?: string
         online?: boolean
+        lastSeenAt?: number | null
       }
       if (!userId) return
       setConversation((prev) => {
@@ -416,7 +417,9 @@ export function useConversation(conversationId: string, options?: { enabled?: bo
         return {
           ...prev,
           participants: prev.participants.map((p) =>
-            p.userId === userId ? { ...p, isOnline: Boolean(online) } : p,
+            p.userId === userId
+              ? { ...p, isOnline: Boolean(online), lastSeenAt: lastSeenAt ?? p.lastSeenAt }
+              : p,
           ),
         }
       })

@@ -531,5 +531,7 @@
       },
       "confidentialNote": "Nur als vertraulich markieren für Sichtbarkeit vertrauenswürdiger Partner (Confidential-Rolle). Die meisten Organisationen sollten öffentlich bleiben."
     }
-  }
+  },
+  "remove": "Entfernen",
+  "photos": "Fotos"
 }

@@ -24,5 +24,26 @@
   },
   "gratitude": "Thank you for supporting open source. Your contribution keeps Ring free, independent, and moving forward.",
   "metaTitle": "Support Ring Platform",
-  "metaDescription": "Support the free, open-source Ring Platform via PayPal donation to support@ring-platform.org — or host your project on Ringdom."
+  "metaDescription": "Support the free, open-source Ring Platform via PayPal donation to support@ring-platform.org — or host your project on Ringdom.",
+  "intro": "{siteName} is a free, open-source platform. If it helped you launch your project, consider supporting its future.",
+  "funding": "Your donation funds development: new features, security work, documentation, and hosting for the open-source project.",
+  "recipient": "Donations go to the project maintainers through PayPal. PayPal emails your receipt. Donations are personal gifts toward development, not purchases, and they don't buy rewards, equity or tokens, and aren't tax-deductible.",
+  "fallback": "Button not loading? Donate through <link>this PayPal link</link>.",
+  "closing": "Thank you for supporting open source. Your contribution keeps {siteName} free, independent, and moving forward.",
+  "donateButtonAlt": "Donate with PayPal button",
+  "donateButtonTitle": "Donate with PayPal",
+  "completed": {
+    "title": "Thank you",
+    "body": "If your payment went through, PayPal will email you a receipt. Your support goes into open-source development.",
+    "follow": "To follow what we build, see <news>the news page</news> and <docs>the docs</docs>.",
+    "metaTitle": "Donation received",
+    "metaDescription": "If your payment went through, PayPal will email you a receipt."
+  },
+  "cancel": {
+    "title": "No payment was made",
+    "body": "You cancelled before finishing on PayPal, so nothing was charged. If you'd like to try again, go back to <support>the support page</support>.",
+    "otherWays": "You can also <selfhost>self-host</selfhost> or star the <github>GitHub repository</github>.",
+    "metaTitle": "No payment was made",
+    "metaDescription": "You cancelled before finishing on PayPal, so nothing was charged."
+  }
 }
