@@ -12,6 +12,7 @@ import { QuickSearchFilter } from '@/components/common/quick-search-filter'
 import { useVendorStatus } from '@/hooks/use-vendor-status'
 import { useAdminSupermenu } from '@/features/admin/use-admin-supermenu'
 import { filterSupermenuGroups } from '@/features/admin/filter-admin-supermenu'
+import { packSupermenuColumns } from '@/features/admin/pack-admin-supermenu-columns'
 import {
   useOptionalAdminSupermenuState,
 } from '@/components/navigation/admin-supermenu-context'
@@ -63,7 +64,7 @@ function GroupColumn({
   onNavigate: () => void
 }) {
   return (
-    <section className={cn(davinciGlassSurface, 'min-w-0 p-3')}>
+    <section className={cn(davinciGlassSurface, 'h-fit w-full min-w-0 p-3')}>
       <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         {group.title}
       </h3>
@@ -91,6 +92,38 @@ function GroupColumn({
       </div>
     </section>
   )
+}
+
+/** Matches the desktop grid: sm 40rem / md 48rem / lg 64rem / xl 80rem. */
+const SUPERMENU_COLUMN_QUERIES: ReadonlyArray<readonly [string, number]> = [
+  ['(min-width: 80rem)', 5],
+  ['(min-width: 64rem)', 4],
+  ['(min-width: 48rem)', 3],
+  ['(min-width: 40rem)', 2],
+]
+
+function supermenuColumnCount(): number {
+  if (typeof window === 'undefined') return 5
+  for (const [query, count] of SUPERMENU_COLUMN_QUERIES) {
+    if (window.matchMedia(query).matches) return count
+  }
+  return 1
+}
+
+function useSupermenuColumnCount(): number {
+  const [count, setCount] = useState(5)
+
+  useEffect(() => {
+    const update = () => setCount(supermenuColumnCount())
+    update()
+    const media = SUPERMENU_COLUMN_QUERIES.map(([query]) => window.matchMedia(query))
+    for (const mq of media) mq.addEventListener('change', update)
+    return () => {
+      for (const mq of media) mq.removeEventListener('change', update)
+    }
+  }, [])
+
+  return count
 }
 
 function useSupermenuFilter(open: boolean) {
@@ -126,6 +159,11 @@ export function AdminSupermenuOverlay() {
   const filteredGroups = useMemo(
     () => filterSupermenuGroups(groups, deferredQuery),
     [groups, deferredQuery],
+  )
+  const columnCount = useSupermenuColumnCount()
+  const packedColumns = useMemo(
+    () => packSupermenuColumns(filteredGroups, columnCount).filter((column) => column.length > 0),
+    [filteredGroups, columnCount],
   )
 
   useEffect(() => {
@@ -219,17 +257,24 @@ export function AdminSupermenuOverlay() {
         ) : (
           <div
             className={cn(
-              'grid gap-3',
+              'grid items-start gap-3',
               'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5',
             )}
           >
-            {filteredGroups.map((group) => (
-              <GroupColumn
-                key={group.id}
-                group={group}
-                pathWithQuery={pathWithQuery}
-                onNavigate={() => close({ restoreFocus: false })}
-              />
+            {packedColumns.map((column) => (
+              <div
+                key={column.map((group) => group.id).join('|')}
+                className="flex min-w-0 flex-col gap-3"
+              >
+                {column.map((group) => (
+                  <GroupColumn
+                    key={group.id}
+                    group={group}
+                    pathWithQuery={pathWithQuery}
+                    onNavigate={() => close({ restoreFocus: false })}
+                  />
+                ))}
+              </div>
             ))}
           </div>
         )}
