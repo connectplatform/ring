@@ -87,6 +87,7 @@ export async function purchaseGateAction(slug: NftGateSlug) {
     if (result.success) {
       revalidatePath(ROUTES.NFT_GATES())
       revalidatePath(ROUTES.VENDOR_DASHBOARD())
+      revalidatePath(ROUTES.VENDOR_START())
     }
     return result
   }
@@ -102,6 +103,7 @@ export async function purchaseGateAction(slug: NftGateSlug) {
   if (result.success) {
     revalidatePath(ROUTES.NFT_GATES())
     revalidatePath(ROUTES.VENDOR_DASHBOARD())
+    revalidatePath(ROUTES.VENDOR_START())
   }
   return result
 }
@@ -157,6 +159,7 @@ export async function stakeGateAction(
   if (result.success) {
     revalidatePath(ROUTES.NFT_GATES())
     revalidatePath(ROUTES.VENDOR_DASHBOARD())
+    revalidatePath(ROUTES.VENDOR_START())
   }
   return result
 }
@@ -173,6 +176,7 @@ export async function unstakeGateAction(asset: string) {
   if (result.success) {
     revalidatePath(ROUTES.NFT_GATES())
     revalidatePath(ROUTES.VENDOR_DASHBOARD())
+    revalidatePath(ROUTES.VENDOR_START())
   }
   return result
 }

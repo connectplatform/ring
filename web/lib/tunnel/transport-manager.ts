@@ -81,6 +81,15 @@ const transportFactories: Record<TunnelProvider, (options?: TunnelConnectionOpti
 };
 
 /**
+ * Cooldown before promoting back to the primary (native WSS) transport after its
+ * self-heal was exhausted. Without it every fallback `disconnect` immediately
+ * retried WebSocket: token fetch + fallback teardown in a loop every few
+ * seconds (ring-platform.org, 2026-12-07 — 3× POST /api/tunnel/token +
+ * POST /api/tunnel/disconnect per cycle).
+ */
+export const TUNNEL_PRIMARY_RETRY_COOLDOWN_MS = 30_000;
+
+/**
  * Tunnel Transport Manager
  * Manages transport selection, fallback, and health monitoring
  */
@@ -99,6 +108,8 @@ export class TunnelTransportManager implements TunnelTransport {
   private connectInFlight: Promise<void> | null = null;
   /** Prevents stacked disconnect→connectToProvider storms. */
   private fallbackReconnectInFlight = false;
+  /** Epoch ms when native WSS self-heal was last exhausted (0 = not exhausted). */
+  private primaryExhaustedAt = 0;
   private debug = false;
   // Adaptive health checking
   private consecutiveFailures = 0;
@@ -264,7 +275,11 @@ export class TunnelTransportManager implements TunnelTransport {
         throw new Error(`Transport connected but not in connected state: ${provider}`);
       }
     } catch (error) {
-      // Rollback — transport failed to connect
+      // Rollback — transport failed to connect. Dispose the failed instance:
+      // its event forwarding is detached and its own retry/heartbeat timers are
+      // stopped, so an abandoned transport can no longer fire `disconnect`/
+      // `connect` into the manager and drive a fallback churn loop.
+      await this.disposeTransport(transport);
       this.currentTransport = null;
       this.currentProvider = previousProvider || null;
       throw error;
@@ -282,18 +297,33 @@ export class TunnelTransportManager implements TunnelTransport {
   private async cleanupCurrentTransport(): Promise<void> {
     if (!this.currentTransport) return;
 
-    try {
-      // Remove event forwarding
-      this.removeEventForwarding(this.currentTransport);
-      
-      // Disconnect
-      await this.currentTransport.disconnect();
-    } catch (error) {
-      this.log('Error cleaning up transport:', error);
-    }
+    await this.disposeTransport(this.currentTransport);
 
     this.currentTransport = null;
     this.currentProvider = null;
+  }
+
+  /**
+   * Detach event forwarding first (so `disconnect()` emits nothing into the
+   * manager), then stop the instance — clears reconnect/heartbeat timers.
+   */
+  private async disposeTransport(transport: TunnelTransport | null): Promise<void> {
+    if (!transport) return;
+
+    try {
+      // Remove event forwarding
+      this.removeEventForwarding(transport);
+
+      // Disconnect
+      await transport.disconnect();
+    } catch (error) {
+      this.log('Error cleaning up transport:', error);
+    }
+  }
+
+  /** True while the primary transport is still in its post-exhaustion cooldown. */
+  private isPrimaryOnCooldown(): boolean {
+    return Date.now() - this.primaryExhaustedAt < TUNNEL_PRIMARY_RETRY_COOLDOWN_MS;
   }
 
   private setupEventForwarding(transport: TunnelTransport): void {
@@ -324,17 +354,27 @@ export class TunnelTransportManager implements TunnelTransport {
 
         try {
           const primary = this.fallbackChain[0];
+          const current = this.currentProvider;
+
+          if (current === TunnelProvider.WEBSOCKET) {
+            // Native WSS self-heal exhausted — start the promotion cooldown.
+            this.primaryExhaustedAt = Date.now();
+          }
+
+          // Promote back to the primary only once its cooldown has elapsed;
+          // otherwise stay on the working fallback and retry it in place.
           if (
             primary === TunnelProvider.WEBSOCKET &&
-            this.currentProvider &&
-            this.currentProvider !== TunnelProvider.WEBSOCKET
+            current &&
+            current !== TunnelProvider.WEBSOCKET &&
+            !this.isPrimaryOnCooldown()
           ) {
             this.fallbackIndex = 0;
             await this.connectWithFallback(this.config.connection);
             return;
           }
           // Try to reconnect with same provider first
-          await this.connectToProvider(this.currentProvider!, this.config.connection);
+          await this.connectToProvider(current!, this.config.connection);
         } catch (error) {
           // Try next in fallback chain
           this.fallbackIndex++;
@@ -369,8 +409,10 @@ export class TunnelTransportManager implements TunnelTransport {
           // TODO: Store and restore original subscription options
         })
         .then(newSub => {
-          // Update subscription reference
-          this.subscriptions.set(id, newSub);
+          // Rekey under the live subscription id — `unsubscribe(newSub.id)` must
+          // resolve on the transport that now owns it.
+          this.subscriptions.delete(id);
+          this.subscriptions.set(newSub.id, newSub);
         })
         .catch(error => {
           this.log(`Failed to restore subscription ${id}:`, error);
@@ -474,6 +516,7 @@ export class TunnelTransportManager implements TunnelTransport {
     this.subscriptions.clear();
     this.fallbackIndex = 0;
     this.connectionAttempts = 0;
+    this.primaryExhaustedAt = 0;
     
     this.emit('disconnect', { reason: 'Manual disconnect' });
   }
@@ -505,12 +548,18 @@ export class TunnelTransportManager implements TunnelTransport {
   }
 
   async unsubscribe(subscriptionId: string): Promise<void> {
-    if (!this.currentTransport) {
-      throw new Error('Not connected');
-    }
+    const subscription = this.subscriptions.get(subscriptionId);
+    // Unknown id: already released, or owned by a transport that was replaced.
+    // Must not throw — the channel registry releases on every handler teardown.
+    if (!subscription) return;
 
-    await this.currentTransport.unsubscribe(subscriptionId);
-    this.subscriptions.delete(subscriptionId);
+    try {
+      if (this.currentTransport) {
+        await this.currentTransport.unsubscribe(subscriptionId);
+      }
+    } finally {
+      this.subscriptions.delete(subscriptionId);
+    }
   }
 
   on(event: string, handler: TunnelEventHandler): void {

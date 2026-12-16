@@ -85,14 +85,7 @@ function PublicPlayerRail({
                       'border-[color-mix(in_oklch,var(--davinci-beam)_45%,transparent)] bg-[color-mix(in_oklch,var(--davinci-beam)_10%,transparent)]',
                   )}
                 >
-                  <span className="min-w-0 truncate font-medium">
-                    {p.title}
-                    {p.isPrimary ? (
-                      <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
-                        primary
-                      </span>
-                    ) : null}
-                  </span>
+                  <span className="min-w-0 truncate font-medium">{p.title}</span>
                   <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
                     {active ? 'now' : 'play'}
                   </span>

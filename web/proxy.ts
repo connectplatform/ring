@@ -1,5 +1,4 @@
 import { NextResponse, NextRequest } from 'next/server'
-import { getToken } from 'next-auth/jwt'
 import { routing, type Locale } from '@/i18n/routing-config'
 import { ROUTES } from '@/constants/routes'
 import {
@@ -19,12 +18,17 @@ import {
   REF_VISIBLE_COOKIE_NAME,
 } from '@/features/refcodes/constants'
 import { acceptPrefersMarkdown } from '@/lib/docs/docs-agent-accept'
-import { sessionTokenCookieCandidates } from '@/lib/auth/auth-cookie-names'
+import { authUsesSecureCookies, hasAuthSessionCookie } from '@/lib/auth/auth-cookie-names'
+import { proxyAuthGate } from '@/lib/auth/proxy-session-gate'
+import { readProxySessionToken } from '@/lib/auth/read-proxy-session-token'
+import { publicOrigin } from '@/lib/proxy-intl'
 
 /**
- * next-intl + optimistic session-cookie gate for /profile and /settings,
- * plus soft needsOnboarding redirect for protected app routes.
- * Role checks and GIS live in layouts and Server Components (auth()).
+ * next-intl + optimistic session-cookie gate for (protected), admin, and confidential routes.
+ * /profile and /settings keep the `from` query. Other protected paths use `callbackUrl`.
+ * The needsOnboarding redirect stays off (PROXY_NEEDS_ONBOARDING_REDIRECT) until the
+ * cookieName+salt token read is verified on a clone.
+ * Role checks and account status stay in layouts via auth(). Do not wrap this function in auth().
  * Next.js 16: proxy.ts replaces middleware.ts.
  */
 export default async function proxy(req: NextRequest) {
@@ -81,36 +85,37 @@ export default async function proxy(req: NextRequest) {
 
     const stripped = stripLocaleFromPathname(pathname)
 
-    const sessionToken = sessionTokenCookieCandidates(
-      intlReq.nextUrl.protocol === 'https:',
+    const isLoggedIn = hasAuthSessionCookie(
+      intlReq.cookies.getAll(),
+      authUsesSecureCookies(),
     )
-      .map((name) => intlReq.cookies.get(name)?.value)
-      .find(Boolean)
-    const isLoggedIn = !!sessionToken
 
     const isLanguageSwitch = detectLanguageSwitch(intlReq, stripped)
 
-    const protectedRoutes = ['/profile', '/settings']
-
-    if (protectedRoutes.includes(stripped) && !isLoggedIn && !isLanguageSwitch) {
-      const url = new URL(ROUTES.LOGIN(locale as Locale), intlReq.nextUrl.origin)
-      url.searchParams.set('from', pathname)
+    const authGate = proxyAuthGate(stripped)
+    if (authGate && !isLoggedIn && !isLanguageSwitch) {
+      const url = new URL(ROUTES.LOGIN(locale as Locale), publicOrigin(intlReq))
+      if (stripped === '/profile' || stripped === '/settings') {
+        url.searchParams.set('from', pathname)
+      } else if (authGate === 'callbackUrl') {
+        url.searchParams.set('callbackUrl', `${stripped}${intlReq.nextUrl.search}`)
+      }
       return NextResponse.redirect(url)
     }
 
-    // Soft-gate: incomplete vitals → onboarding (login/onboarding/API stay public)
+    // Incomplete vitals → /login/onboarding. Off until readProxySessionToken is
+    // verified on a real clone: the previous getToken() call omitted cookieName
+    // and salt, so this redirect never fired against clone-prefixed cookies.
+    const PROXY_NEEDS_ONBOARDING_REDIRECT = false
     const onboardingExempt =
       stripped.startsWith('/login') ||
       stripped.startsWith('/auth') ||
       stripped.startsWith('/register') ||
       stripped === '/'
-    if (isLoggedIn && !onboardingExempt && !isLanguageSwitch) {
-      const token = await getToken({
-        req: intlReq,
-        secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
-      })
+    if (PROXY_NEEDS_ONBOARDING_REDIRECT && isLoggedIn && !onboardingExempt && !isLanguageSwitch) {
+      const token = await readProxySessionToken(intlReq)
       if (token?.needsOnboarding === true) {
-        const url = new URL(`/${locale}/login/onboarding`, intlReq.nextUrl.origin)
+        const url = new URL(`/${locale}/login/onboarding`, publicOrigin(intlReq))
         url.searchParams.set('from', pathname)
         return NextResponse.redirect(url)
       }

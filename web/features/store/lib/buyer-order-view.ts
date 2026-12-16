@@ -29,6 +29,7 @@ export type BuyerOrderLine = {
   unitPrice: number
   lineTotal: number
   currency?: string
+  image?: string
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -38,6 +39,20 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+function lineImage(item: Record<string, unknown>, product: Record<string, unknown> | null): string | undefined {
+  const direct = text(item.image) || text(item.imageUrl) || text(item.thumbnail)
+  if (direct) return direct
+  const images = product?.images
+  if (Array.isArray(images)) {
+    const first = images[0]
+    if (typeof first === 'string' && first.trim()) return first.trim()
+    const row = asRecord(first)
+    const fromRow = text(row?.url) || text(row?.src)
+    if (fromRow) return fromRow
+  }
+  return text(product?.image) || text(product?.imageUrl)
 }
 
 function num(value: unknown): number | undefined {
@@ -97,6 +112,7 @@ export function readBuyerOrderLines(order: Record<string, unknown>): BuyerOrderL
       unitPrice,
       lineTotal: num(item.lineTotal) ?? unitPrice * quantity,
       currency: text(item.currency),
+      image: lineImage(item, product),
     })
   }
   return lines

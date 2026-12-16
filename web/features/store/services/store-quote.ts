@@ -1,7 +1,7 @@
-import { db, getDatabaseService, initializeDatabase } from '@/lib/database'
+import { db, initializeDatabase } from '@/lib/database'
 import { convertToMainCurrency } from '@/lib/ring-config-core'
 import { priceCartLine } from '@/features/store/lib/cart-pricing'
-import { findStorePromoCode, type ProductPromotion } from '@/features/store/types/promotions'
+import { findStorePromoCode, isStorePromoCodeActive, type ProductPromotion } from '@/features/store/types/promotions'
 import {
   mergeStoreSettings,
   quoteFromSettings,
@@ -105,61 +105,46 @@ export async function quoteStoreOrder(input: {
     }
   }
 
-  let effectivePromoCode = input.promoCode
-  const candidatePromo = findStorePromoCode(settings.promotions.promoCodes, input.promoCode || '')
-  if (
+  const rawCode = (input.promoCode || '').trim()
+  let effectivePromoCode = rawCode || null
+  let promoRejected: 'perUserCap' | 'inactive' | null = null
+  const candidatePromo = rawCode
+    ? findStorePromoCode(settings.promotions.promoCodes, rawCode)
+    : undefined
+  if (rawCode && (!candidatePromo || !isStorePromoCodeActive(candidatePromo))) {
+    effectivePromoCode = null
+    promoRejected = 'inactive'
+  } else if (
     candidatePromo &&
+    isStorePromoCodeActive(candidatePromo) &&
     typeof candidatePromo.maxUsesPerUser === 'number' &&
     candidatePromo.maxUsesPerUser > 0 &&
-    (input.userId || input.buyerEmail)
+    input.userId
   ) {
-    const needle = candidatePromo.code.trim().toLowerCase()
-    const emailNeedle = (input.buyerEmail || '').trim().toLowerCase()
-    const dbService = getDatabaseService()
-    const ordersRes = input.userId
-      ? await dbService.query({
-          collection: 'orders',
-          filters: [{ field: 'userId', operator: '==', value: input.userId }],
-          pagination: { limit: 200 },
-        })
-      : await dbService.query({
-          collection: 'orders',
-          pagination: { limit: 200 },
-        })
-    const rows: Array<Record<string, unknown>> =
-      ordersRes.success && Array.isArray(ordersRes.data)
-        ? ordersRes.data.map((doc) =>
-            doc && typeof doc === 'object' && 'data' in doc && doc.data && typeof doc.data === 'object'
-              ? (doc.data as Record<string, unknown>)
-              : (doc as unknown as Record<string, unknown>),
-          )
-        : []
+    const ordersRes = await db().queryDocs<Record<string, unknown>>({
+      collection: 'orders',
+      filters: [
+        { field: 'userId', operator: '=', value: input.userId },
+        { field: 'promoCode', operator: '=', value: candidatePromo.code },
+      ],
+      pagination: { limit: 50 },
+    })
+    const rows = ordersRes.success && ordersRes.data ? ordersRes.data : []
     const userUses = rows.filter((row) => {
-      const code = String(row.promoCode || '').trim().toLowerCase()
-      if (code !== needle) return false
       const status = String(row.status || '').toLowerCase()
       if (status === 'cancelled' || status === 'canceled') return false
       const paymentStatus = String(
         (row.payment as { status?: string } | undefined)?.status || '',
       ).toLowerCase()
-      const counted =
+      return (
         Boolean(row.promoRedemptionCounted) ||
         paymentStatus === 'paid' ||
         ['paid', 'processing', 'shipped', 'delivered', 'completed'].includes(status)
-      if (!counted) return false
-      if (input.userId && String(row.userId || '') === input.userId) return true
-      if (emailNeedle) {
-        const rowEmail = String(
-          (row.shippingInfo as { email?: string } | undefined)?.email || '',
-        )
-          .trim()
-          .toLowerCase()
-        if (rowEmail === emailNeedle) return true
-      }
-      return false
+      )
     }).length
     if (userUses >= candidatePromo.maxUsesPerUser) {
       effectivePromoCode = null
+      promoRejected = 'perUserCap'
     }
   }
 
@@ -227,5 +212,6 @@ export async function quoteStoreOrder(input: {
   return {
     ...quote,
     vendorSettlements,
+    promoRejected,
   }
 }

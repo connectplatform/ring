@@ -1,4 +1,5 @@
 import { db } from '@/lib/database'
+import { findActiveEntityById } from '@/features/entities/services/entity-repository'
 import { withMcpGuard } from '@/app/api/mcp/v1/_lib/guard'
 import { mcpOk, mcpError } from '@/app/api/mcp/v1/_lib/respond'
 
@@ -12,9 +13,9 @@ export const GET = withMcpGuard(async (_request, _actor, context?: Ctx) => {
     return mcpOk(profile.data)
   }
 
-  const entity = await db().findDocById('entities', id)
-  if (entity.success && entity.data) {
-    return mcpOk(entity.data)
+  const entity = await findActiveEntityById(id)
+  if (entity) {
+    return mcpOk(entity)
   }
 
   return mcpError('Vendor not found', 404)

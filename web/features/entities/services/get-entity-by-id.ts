@@ -7,6 +7,7 @@ import {
   isEntityGloballyBlocked,
 } from '@/features/entities/lib/entity-visibility-filter'
 import { auth } from '@/auth'
+import { isEntityDeleted } from '@/features/entities/lib/entity-lifecycle'
 import {
   UserRolesArray,
   assertKnownUserRole,
@@ -42,6 +43,12 @@ export const getEntityById = cache(async (id: string): Promise<Entity | null> =>
     }
 
     const entity = result.data as Entity
+
+    // Soft-deleted entities read as unavailable to every viewer; the admin console
+    // loads them through the admin entity services instead of this path.
+    if (isEntityDeleted(entity)) {
+      throw new EntityAccessDeniedError('This entity is not available')
+    }
 
     if (!canViewEntity(entity, { userRole })) {
       if (!session?.user) {
@@ -94,6 +101,7 @@ export const getEntity = cache(async (entityId: string): Promise<Entity | null> 
     if (result.success && result.data) {
       const entity = result.data as Entity
       if (
+        isEntityDeleted(entity) ||
         entity.isConfidential ||
         entity.visibility === 'confidential' ||
         (entity.visibility && entity.visibility !== 'public')

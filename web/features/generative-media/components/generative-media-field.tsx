@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { GenerativeGalleryStrip } from '@/features/generative-media/components/generative-gallery-strip'
 import { GenerativeMediaEditorFsModal } from '@/features/generative-media/components/generative-media-editor-fs-modal'
@@ -36,6 +37,7 @@ export function GenerativeMediaField({
   actionUrl,
   imagesFieldName,
   maxItems = 8,
+  coverMode = false,
 }: {
   name?: string
   scope: GenerativeMediaScope
@@ -57,6 +59,8 @@ export function GenerativeMediaField({
   /** When set, also posts JSON gallery + ordered image URL list for product forms */
   imagesFieldName?: string
   maxItems?: number
+  /** Preview the 1200:630 entity cover and let a thumbnail become the first image. */
+  coverMode?: boolean
 }) {
   const t = useTranslations('modules.generativeMedia')
   const [internal, setInternal] = useState<GenerativeGalleryValue>(() =>
@@ -98,7 +102,8 @@ export function GenerativeMediaField({
             value={value}
             onChange={setValue}
             maxItems={maxItems}
-            uploadPurpose={uploadPurpose || (scope === 'product' ? 'vendor:product-media' : 'nft:media')}
+            uploadPurpose={uploadPurpose || (scope === 'product' ? 'vendor:product-media' : scope === 'entity' ? 'entity:media' : 'nft:media')}
+            coverMode={coverMode}
           />
         </TabsContent>
 
@@ -122,7 +127,10 @@ export function GenerativeMediaField({
               <img
                 src={primary.webpUrl || primary.originalUrl}
                 alt={t('primaryAlt')}
-                className="aspect-square w-full max-w-sm object-cover"
+                className={cn(
+                  'w-full max-w-sm object-cover',
+                  coverMode ? 'aspect-[1200/630]' : 'aspect-square',
+                )}
               />
               <p className="border-t px-3 py-2 text-xs text-muted-foreground">{t('primaryHint')}</p>
             </div>

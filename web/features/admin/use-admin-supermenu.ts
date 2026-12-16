@@ -56,6 +56,7 @@ export function useAdminSupermenu(
     () => ({
       contentTitle: tNav('sidebar.supermenuContent'),
       communityTitle: labelOfAdminNav(labels, 'navGroupCommunity', 'Community & Governance'),
+      directoryTitle: labelOfAdminNav(labels, 'navGroupDirectory', 'Directory'),
       trustTitle: labelOfAdminNav(labels, 'navGroupTrust', 'Trust & Matching'),
       commerceTitle: labelOfAdminNav(labels, 'navGroupCommerce', 'Commerce'),
       emailTitle: labelOfAdminNav(labels, 'navGroupEmail', 'Email & CRM'),

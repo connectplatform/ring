@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react'
 import { useRouter } from '@/i18n/routing'
 import { useTranslations, useLocale } from 'next-intl'
-import { useFormStatus } from 'react-dom'
 import { useTheme } from 'next-themes'
 import { setThemeWithTransition } from '@/lib/theme/ring-theme-transition'
 import { UserSettings } from '@/features/auth/types'
@@ -15,9 +14,10 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
-import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { davinciGlassSurface } from '@/lib/ui/davinci'
+import { useEnabledLocales } from '@/components/providers/enabled-locales-provider'
+import { SelectorToggle } from '@/components/ring-widgets/selector-toggle'
 import { useActionState } from 'react'
 import {
   Brain,
@@ -28,15 +28,8 @@ import {
   Languages,
   Lock,
   Bell,
-  User,
-  Shield,
-  CheckCircle,
-  Save,
   AlertCircle,
   X,
-  Zap,
-  Eye,
-  EyeOff,
   Banknote,
 } from 'lucide-react'
 import type { Locale } from '@/i18n/shared'
@@ -53,6 +46,14 @@ import { ROUTES } from '@/constants/routes'
 
 const FIAT_DISPLAY_OPTIONS: SupportedCurrencies[] = getSupportedCurrencies()
 
+const LOCALE_LABELS: Record<string, string> = {
+  en: 'English',
+  uk: 'Українська',
+  ru: 'Русский',
+  de: 'Deutsch',
+  es: 'Español',
+}
+
 /**
  * Response type for the updateSettings function
  */
@@ -68,39 +69,9 @@ type UpdateSettingsResponse = {
 interface SettingsContentProps {
   initialSettings: UserSettings | null
   initialError: string | null
-  searchParams: { [key: string]: string | string[] | undefined }
+  searchParams?: { [key: string]: string | string[] | undefined }
   updateSettingsAction: (prevState: UpdateSettingsResponse | null, formData: FormData) => Promise<UpdateSettingsResponse>
   locale: Locale
-  activeTab?: string
-  setActiveTab?: (tab: string) => void
-  userStats?: {
-    accountAge: string
-    lastLogin: string
-    createdAt?: string
-    profileCompleteness: number
-  }
-}
-
-/**
- * Submit Button Component using React 19 useFormStatus
- */
-function SubmitButton({ label }: { label: string }) {
-  const { pending } = useFormStatus()
-  return (
-    <Button type="submit" disabled={pending}>
-      {pending ? (
-        <>
-          <div className="w-4 h-4 animate-spin border-2 border-current border-t-transparent rounded-full mr-2" />
-          Saving...
-        </>
-      ) : (
-        <>
-          <Save className="mr-2 h-4 w-4" />
-          {label}
-        </>
-      )}
-    </Button>
-  )
 }
 
 /**
@@ -109,27 +80,19 @@ function SubmitButton({ label }: { label: string }) {
  * Contains all user settings - absorbed from both old settings-content
  * and the settings-related tabs from profile-content.
  * 
- * Tabs:
- * - Profile Settings (theme, language, profile stats)
- * - Communications (telegram, whatsapp, contact method, country, timezone)
- * - Professional (organization, position, bio, social links, skills)
- * - Privacy & Consent (data sharing, contact prefs)
- * - Notification Preferences (channels, frequency, AI matching, display)
+ * One page: appearance, privacy & consent, notifications & AI.
+ * Theme (and a short display-currency list) use SelectorToggle.
  */
 const SettingsContent: React.FC<SettingsContentProps> = ({ 
   initialSettings, 
   initialError, 
-  searchParams, 
   updateSettingsAction, 
   locale,
-  activeTab: externalActiveTab,
-  setActiveTab: externalSetActiveTab,
-  userStats,
 }) => {
   const t = useTranslations('modules.settings')
-  const tRail = useTranslations('modules.settings.rail')
   const tp = useTranslations('modules.profile')
   const localeHook = useLocale() as Locale
+  const enabledLocales = useEnabledLocales()
   const { theme, setTheme } = useTheme()
   const { data: session, status } = useSession()
   const router = useRouter()
@@ -158,28 +121,11 @@ const SettingsContent: React.FC<SettingsContentProps> = ({
   const [error, setError] = useState<string | null>(initialError)
   const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   
-  // Fully controlled by external props from SettingsWrapper
-  const activeTab = externalActiveTab ?? 'profile-settings'
-  const setActiveTab = externalSetActiveTab ?? (() => {})
-
   // Use React 19 useActionState hook for form submission
   const [state, formAction, isPending] = useActionState<UpdateSettingsResponse | null, FormData>(
     updateSettingsAction, 
     null
   )
-
-  // Settings tab menu items
-  const settingsMenuItems = [
-    { id: 'profile-settings', label: tRail('overview'), icon: Settings },
-    { id: 'privacy', label: tRail('privacy'), icon: Lock },
-    { id: 'preferences', label: tRail('notifications'), icon: Bell },
-  ]
-
-  // Form states for each section
-  const [profileSettingsForm, setProfileSettingsForm] = useState({
-    language: settings?.language || localeHook,
-    theme: theme || 'system',
-  })
 
   const [privacyForm, setPrivacyForm] = useState({
     analyticsConsent: (session?.user as any)?.privacy?.dataSharingConsent?.analytics || false,
@@ -269,12 +215,6 @@ const SettingsContent: React.FC<SettingsContentProps> = ({
     }
   }, [state, t])
 
-  const formatDate = (date: Date | string | null) => {
-    if (!date) return '—'
-    const d = typeof date === 'string' ? new Date(date) : date
-    return d.toLocaleDateString(localeHook, { year: 'numeric', month: 'long', day: 'numeric' })
-  }
-
   // Language switching
   const switchLocale = (newLocale: string) => {
     localStorage.setItem('ring-locale', newLocale)
@@ -324,111 +264,88 @@ const SettingsContent: React.FC<SettingsContentProps> = ({
         <p className="mt-1 text-sm text-muted-foreground">{t('userSettingsDescription')}</p>
       </div>
         <div className="space-y-3">
-          {/* Theme + Language */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-
-          {/* Theme */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-muted">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Monitor className="h-4 w-4" />
               <span className="text-sm">{tp('theme')}</span>
             </div>
-            <Select value={theme ?? 'system'} onValueChange={(v) => setThemeWithTransition(setTheme, v)}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">
-                  <div className="flex items-center gap-2">
-                    <Sun className="h-3 w-3" />
-                    {tp('light')}
-                  </div>
-                </SelectItem>
-                <SelectItem value="dark">
-                  <div className="flex items-center gap-2">
-                    <Moon className="h-3 w-3" />
-                    {tp('dark')}
-                  </div>
-                </SelectItem>
-                <SelectItem value="system">
-                  <div className="flex items-center gap-2">
-                    <Monitor className="h-3 w-3" />
-                    {tp('system')}
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            <SelectorToggle
+              size="sm"
+              ariaLabel={tp('theme')}
+              value={theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'system'}
+              onValueChange={(next) => setThemeWithTransition(setTheme, next)}
+              options={[
+                { value: 'light', label: tp('light'), icon: Sun },
+                { value: 'dark', label: tp('dark'), icon: Moon },
+                { value: 'system', label: tp('system'), icon: Monitor },
+              ]}
+            />
           </div>
 
-          {/* Language */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-muted">
+          {enabledLocales.length > 1 ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Languages className="h-4 w-4" />
               <span className="text-sm">{tp('language')}</span>
             </div>
-            <Select value={localeHook} onValueChange={(value) => switchLocale(value)}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">English</SelectItem>
-                <SelectItem value="uk">Українська</SelectItem>
-                <SelectItem value="ru">Русский</SelectItem>
-                <SelectItem value="de">Deutsch</SelectItem>
-                <SelectItem value="es">Español</SelectItem>
-              </SelectContent>
-            </Select>
+            {enabledLocales.length <= 3 ? (
+              <SelectorToggle
+                size="sm"
+                ariaLabel={tp('language')}
+                value={localeHook}
+                onValueChange={(next) => switchLocale(next)}
+                options={enabledLocales.map((code) => ({
+                  value: code,
+                  label: LOCALE_LABELS[code] ?? code,
+                }))}
+              />
+            ) : (
+              <Select value={localeHook} onValueChange={(value) => switchLocale(value)}>
+                <SelectTrigger className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {enabledLocales.map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {LOCALE_LABELS[code] ?? code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
+          ) : null}
 
-          {/* Display currency (fiat presentment pool) */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-muted sm:col-span-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Banknote className="h-4 w-4" />
               <span className="text-sm">{tp('displayCurrency')}</span>
             </div>
-            <Select
-              value={displayCurrency}
-              onValueChange={(v) => handleDisplayCurrencyChange(v as SupportedCurrencies)}
-            >
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FIAT_DISPLAY_OPTIONS.map((code) => (
-                  <SelectItem key={code} value={code}>
-                    {code}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          </div>
-
-          {/* Account Info Summary */}
-          <div className={cn('rounded-xl p-4', davinciGlassSurface)}>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-muted-foreground">{tp('memberSince')}</span>
-                <span>{userStats?.createdAt ? formatDate(userStats.createdAt) : formatDate((session?.user as any)?.createdAt || null)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-muted-foreground">{t('accountAge')}</span>
-                <span>{userStats?.accountAge || '—'}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-muted-foreground">{tp('lastLogin')}</span>
-                <span>{userStats?.lastLogin || '—'}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-muted-foreground">{tp('email')}</span>
-                <span className="truncate ml-2">{session?.user?.email}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-muted-foreground">{tp('role')}</span>
-                <Badge variant="secondary">{session?.user?.role}</Badge>
-              </div>
-            </div>
+            {FIAT_DISPLAY_OPTIONS.length >= 2 && FIAT_DISPLAY_OPTIONS.length <= 4 ? (
+              <SelectorToggle
+                size="sm"
+                ariaLabel={tp('displayCurrency')}
+                value={displayCurrency}
+                onValueChange={(next) => handleDisplayCurrencyChange(next)}
+                options={FIAT_DISPLAY_OPTIONS.map((code) => ({ value: code, label: code }))}
+              />
+            ) : (
+              <Select
+                value={displayCurrency}
+                onValueChange={(v) => handleDisplayCurrencyChange(v as SupportedCurrencies)}
+              >
+                <SelectTrigger className="w-32">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FIAT_DISPLAY_OPTIONS.map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
         </div>
     </section>
@@ -632,29 +549,10 @@ const SettingsContent: React.FC<SettingsContentProps> = ({
         </div>
       )}
 
-      {/* Mobile Section Title */}
-      <div className="lg:hidden mb-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            {React.createElement(
-              settingsMenuItems.find(item => item.id === activeTab)?.icon || Settings,
-              { className: "w-6 h-6" }
-            )}
-            {settingsMenuItems.find(item => item.id === activeTab)?.label}
-          </h2>
-        </div>
-        <p className="text-sm text-muted-foreground mt-1">
-          {activeTab === 'profile-settings' && t('userSettingsDescription')}
-          {activeTab === 'privacy' && tp('privacyDescription')}
-          {activeTab === 'preferences' && t('settingsDescription')}
-        </p>
-      </div>
-
-      {/* Tab Content */}
       <div className="space-y-6">
-        {activeTab === 'profile-settings' && renderProfileSettings()}
-        {activeTab === 'privacy' && renderPrivacy()}
-        {activeTab === 'preferences' && renderPreferences()}
+        {renderProfileSettings()}
+        {renderPrivacy()}
+        {renderPreferences()}
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 // 🚀 Entity Retrieval Service - Ring-native with React 19 cache()
 import { Entity } from '@/features/entities/types'
 import { mapDbRowToSerializedEntity } from '@/features/entities/lib/entity-db-mapper'
-import { db } from '@/lib/database'
+import { queryActiveEntities } from '@/features/entities/services/entity-repository'
 import { auth } from '@/auth'
 import { assertKnownUserRole } from '@/features/auth/user-role'
 import { canViewEntity } from '@/features/entities/lib/entity-visibility-filter'
@@ -50,8 +50,7 @@ export const getEntitiesBySlug = cache(async (slugs: string[]): Promise<Entity[]
     logger.info('Services: getEntitiesBySlug - Executing query with DatabaseService')
 
     // Step 3: Execute query
-    const result = await db().queryDocs<Record<string, unknown> & { id: string }>({
-      collection: 'entities',
+    const result = await queryActiveEntities<Record<string, unknown>>({
       orderBy: [{ field: 'dateAdded', direction: 'desc' }],
       pagination: { limit: 200 },
     })

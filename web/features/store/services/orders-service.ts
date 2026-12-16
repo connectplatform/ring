@@ -185,6 +185,18 @@ export const StoreOrdersService = {
    * checkout cancel, paid fulfillment, payment status poll, admin action/APIs, MCP).
    * Emits `order.status.changed` after the write; listeners are async and never block.
    */
+  /**
+   * Drop an unpaid order that never counted a promo. Does not write status,
+   * so no canceled Telegram is sent. Returns false when the promo was counted.
+   */
+  async removeUncountedUnpaidOrder(id: string): Promise<boolean> {
+    const row = await db().findDocById<Record<string, unknown>>('orders', id)
+    if (!row.success || !row.data) return true
+    if (row.data.promoRedemptionCounted) return false
+    const removed = await db().deleteDoc('orders', id)
+    return removed.success !== false
+  },
+
   async adminUpdateOrderStatus(id: string, status: 'new' | 'paid' | 'processing' | 'shipped' | 'completed' | 'canceled') {
     try {
       const prior = await db()

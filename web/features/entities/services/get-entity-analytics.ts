@@ -5,6 +5,7 @@ import { assertKnownUserRole, isPlatformAdmin } from '@/features/auth/user-role'
 import { getSerializedEntityById } from '@/features/entities/services/get-entity-by-id'
 import type { SerializedEntity, StoreMetrics, StoreVerification } from '@/features/entities/types'
 import { db } from '@/lib/database'
+import { getEntityVisitStats } from '@/features/analytics/lib/entity-page-analytics'
 import { EntityAuthError, EntityPermissionError } from '@/lib/errors'
 
 export interface EntityAnalytics {
@@ -20,6 +21,10 @@ export interface EntityAnalytics {
   storeActivated: boolean
   storeMetrics?: StoreMetrics
   storeVerification?: StoreVerification
+  /** Present for the owner and platform admins. Hidden from members. */
+  visits30d: number | null
+  visits7d: number | null
+  inquiries30d: number | null
   generatedAt: string
 }
 
@@ -68,6 +73,10 @@ export async function getEntityAnalytics(entityId: string): Promise<EntityAnalyt
     console.warn('getEntityAnalytics: opportunity count failed', error)
   }
 
+  const isOwner = entity.addedBy === session.user.id
+  const isAdmin = isPlatformAdmin(session.user.role)
+  const visitStats = isOwner || isAdmin ? await getEntityVisitStats(entityId) : null
+
   return {
     entityId,
     name: entity.name,
@@ -81,6 +90,9 @@ export async function getEntityAnalytics(entityId: string): Promise<EntityAnalyt
     storeActivated: Boolean(entity.storeActivated),
     storeMetrics: entity.storeMetrics,
     storeVerification: entity.storeVerification,
+    visits30d: visitStats?.visits30d ?? null,
+    visits7d: visitStats?.visits7d ?? null,
+    inquiries30d: visitStats?.inquiries30d ?? null,
     generatedAt: new Date().toISOString(),
   }
 }

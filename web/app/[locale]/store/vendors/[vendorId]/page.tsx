@@ -1,7 +1,9 @@
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { db } from '@/lib/database'
+import { isEntityDeleted } from '@/features/entities/lib/entity-lifecycle'
 import VendorStorefront from './vendor-storefront'
+import { isStorePromoCodeActive, type StorePromoCode, type VendorFreeShippingPromotion } from '@/features/store/types/promotions'
 import StoreWrapper from '@/components/wrappers/store-wrapper'
 import { isValidLocale, defaultLocale } from '@/i18n/shared'
 
@@ -17,8 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   // Read the vendor entity document from the database
   const entityResult = await db().readDoc('entities', vendorId)
   
-  // If entity fetch fails or no data is found, return a fallback title
-  if (!entityResult.success || !entityResult.data) {
+  // If entity fetch fails, no data is found, or the vendor is soft-deleted, return a fallback title
+  if (!entityResult.success || !entityResult.data || isEntityDeleted(entityResult.data)) {
     return {
       title: 'Vendor Not Found',
     }
@@ -49,8 +51,8 @@ export default async function VendorStorefrontPage({
   // Fetch vendor entity from the database
   const entityResult = await db().readDoc('entities', vendorId)
   
-  // If the entity query fails or is not found, trigger a 404
-  if (!entityResult.success || !entityResult.data) {
+  // If the entity query fails, is not found, or is soft-deleted, trigger a 404
+  if (!entityResult.success || !entityResult.data || isEntityDeleted(entityResult.data)) {
     notFound()
   }
 
@@ -73,14 +75,22 @@ export default async function VendorStorefrontPage({
 
   // Use the products from the query result or fall back to an empty array
   const products = productsResult.success && productsResult.data ? productsResult.data : []
+  const profile = await db().readDoc<Record<string, unknown>>('vendor_profiles', `vendor_${vendorId}`)
+  const promotions = (profile.success && profile.data?.promotions && typeof profile.data.promotions === 'object'
+    ? profile.data.promotions
+    : {}) as { freeShipping?: VendorFreeShippingPromotion; promoCodes?: StorePromoCode[] }
+  const promoCodes = (promotions.promoCodes || []).filter(
+    (code) => (!code.vendorEntityId || code.vendorEntityId === vendorId) && isStorePromoCodeActive(code),
+  )
 
-  // Render the store wrapper + storefront, passing down the relevant props
   return (
     <StoreWrapper locale={validLocale}>
       <VendorStorefront 
         locale={validLocale}
         vendorEntity={vendorEntity}
         products={products}
+        freeShipping={promotions.freeShipping}
+        promoCodes={promoCodes}
       />
     </StoreWrapper>
   )

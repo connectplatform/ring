@@ -176,6 +176,17 @@ export async function POST(request: NextRequest) {
   }
 }
 
+async function isNewsletterBotCommand(parsed: { command: string; payload: string }): Promise<boolean> {
+  const isNews =
+    parsed.command === 'news' ||
+    parsed.command === 'stop_news' ||
+    (parsed.command === 'start' && /^news(?:_[a-z0-9-]{1,64})?$/.test(parsed.payload || ''))
+  if (!isNews) return false
+  const { getNewsletterConfig } = await import('@/features/newsletter/lib/newsletter-runtime-config')
+  const c = getNewsletterConfig()
+  return c.enabled && c.telegram.enabled
+}
+
 /**
  * Public command dispatch. Returns true when the update was a public command
  * (handled, throttled or failed), so it never reaches the admin router.
@@ -184,9 +195,10 @@ export async function POST(request: NextRequest) {
 async function tryPublicBotCommand(message: TelegramUpdate['message']): Promise<boolean> {
   if (!message?.text || message.chat?.type !== 'private') return false
   const config = getTelegramMiniAppConfig()
-  if (!config.publicBotEnabled) return false
   const parsed = parsePublicBotCommand(message.text, config.botUsername)
   if (!parsed) return false
+  // Newsletter /news, /stop_news and /start news[_list] also run when only newsletter.telegram is on.
+  if (!config.publicBotEnabled && !(await isNewsletterBotCommand(parsed))) return false
   try {
     const deps = await createDefaultPublicBotDeps()
     return await handlePublicBotCommand(message, parsed, deps)

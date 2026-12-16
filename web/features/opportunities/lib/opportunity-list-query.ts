@@ -95,6 +95,25 @@ export function buildOpportunityListFilters(input: OpportunityListFilterInput): 
   return filters
 }
 
+/** Owner My Opportunities rail. No visibility gate — these are the viewer's own rows. */
+export function buildMyOpportunityRailFilters(input: {
+  query?: string
+  types?: string[]
+  categories?: string[]
+}): DbFilter[] {
+  const filters: DbFilter[] = []
+  if (input.query && input.query.trim()) {
+    filters.push({ field: 'title', operator: 'ilike', value: ilikeContains(input.query) })
+  }
+  if (input.types && input.types.length > 0) {
+    filters.push({ field: 'type', operator: 'in', value: input.types })
+  }
+  if (input.categories && input.categories.length > 0) {
+    filters.push({ field: 'category', operator: 'in', value: input.categories })
+  }
+  return filters
+}
+
 export function buildOpportunityListOrderBy(
   sortBy: OpportunityListQuery['sortBy'] = 'relevance',
   sortOrder: OpportunityListQuery['sortOrder'] = 'desc',

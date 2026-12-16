@@ -23,7 +23,7 @@ export interface EntityReportRecord {
 }
 
 export interface MatcherModerationEvent {
-  type: 'entity_reported' | 'entity_blocked' | 'entity_user_blocked'
+  type: 'entity_reported' | 'entity_blocked' | 'entity_unblocked' | 'entity_user_blocked'
   entityId: string
   actorUserId: string
   category?: EntityReportCategory

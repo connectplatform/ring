@@ -38,6 +38,10 @@ const getMembershipEntitlement = jest.fn()
 jest.mock('@/features/membership/services/membership-entitlement', () => ({
   getMembershipEntitlement: (...a: unknown[]) => getMembershipEntitlement(...a),
 }))
+const hasFeature = jest.fn(async () => false)
+jest.mock('@/features/nft-gates/gate-resolver', () => ({
+  hasFeature: (...a: unknown[]) => hasFeature(...a),
+}))
 
 import { createVendorStore } from '@/app/_actions/vendor-actions'
 
@@ -56,6 +60,8 @@ describe('createVendorStore membership gate', () => {
     createDoc.mockClear()
     updateDoc.mockClear()
     getMembershipEntitlement.mockReset()
+    hasFeature.mockReset()
+    hasFeature.mockResolvedValue(false)
     auth.mockResolvedValue({ user: { id: 'u-1', role: 'subscriber' } })
   })
 
@@ -77,5 +83,35 @@ describe('createVendorStore membership gate', () => {
     expect(createDoc).toHaveBeenCalledWith('entities', expect.objectContaining({ storeSlug: 'my-store' }), expect.anything())
     expect(updateDoc).not.toHaveBeenCalledWith('users', expect.anything(), expect.anything())
     expect(localizedRedirect).toHaveBeenCalledWith({ locale: 'en', href: '/vendor/dashboard' })
+    expect(hasFeature).not.toHaveBeenCalled()
+  })
+
+  it('treats a grace-period membership as enough to open the store', async () => {
+    getMembershipEntitlement.mockResolvedValue({ entitled: true, reason: 'grace_period' })
+    await createVendorStore(null, form())
+    expect(createDoc).toHaveBeenCalled()
+    expect(hasFeature).not.toHaveBeenCalled()
+  })
+
+  it.each(['vendor.deed', 'vendor.license.annual', 'vendor.license.quarterly'] as const)(
+    'opens the store when %s is staked',
+    async (feature) => {
+      getMembershipEntitlement.mockResolvedValue({ entitled: false, reason: 'no_subscription' })
+      hasFeature.mockImplementation(async (_userId: unknown, asked: unknown) => asked === feature)
+      await createVendorStore(null, form())
+      expect(createDoc).toHaveBeenCalled()
+    },
+  )
+
+  it('does not treat an owned but unstaked deed as a stake', async () => {
+    getMembershipEntitlement.mockResolvedValue({ entitled: false, reason: 'no_subscription' })
+    hasFeature.mockResolvedValue(false)
+    const res = await createVendorStore(null, form())
+    expect(res).toEqual({
+      error: 'vendor.startPage.membershipGate.error',
+      code: 'membership_required',
+    })
+    expect(hasFeature).toHaveBeenCalledWith('u-1', 'vendor.deed')
+    expect(createDoc).not.toHaveBeenCalled()
   })
 })

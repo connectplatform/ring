@@ -24,7 +24,7 @@ self.addEventListener('push', (event) => {
     tag: payload.tag || (payload.data?.type === 'call_invite' ? `call_invite-${payload.data.callId || Date.now()}` : `ring-${Date.now()}`),
     data: payload.data || {},
     renotify: true,
-    requireInteraction: payload.data?.type === 'call_invite',
+    requireInteraction: payload.data?.type === 'call_invite' || payload.data?.type === 'go_to_class',
   }
 
   event.waitUntil(self.registration.showNotification(title, options))

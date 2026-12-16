@@ -51,7 +51,7 @@ export default function CheckoutClient({
       ? crypto.randomUUID()
       : `ck_${Date.now()}_${Math.random().toString(36).slice(2)}`,
   )
-  const { cartItems, clearCart, appliedPromoCode, storefrontSettings } = useStore()
+  const { cartItems, clearCart, appliedPromoCode, setAppliedPromoCode, storefrontSettings } = useStore()
   const [step, setStep] = useState<'prebilling' | 'review' | 'confirmation'>('prebilling')
   const [billingData, setBillingData] = useState<BillingData | null>(null)
   const t = useTranslations('modules.store.checkout')
@@ -203,7 +203,12 @@ export default function CheckoutClient({
     handledStateRef.current = placeState
 
     if (placeState.error) {
-      alert(placeState.error)
+      if (placeState.error === 'promo_per_user_cap' || placeState.error === 'promo_inactive') {
+        setAppliedPromoCode(null)
+        alert(placeState.error === 'promo_per_user_cap' ? t('promoPerUserCap') : t('promoInactive'))
+      } else {
+        alert(placeState.error)
+      }
       return
     }
 

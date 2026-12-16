@@ -9,7 +9,7 @@ import type { SerializedEntity } from '@/features/entities/types'
 import { auth } from '@/auth'
 import { EntityAuthError, EntityQueryError, logRingError } from '@/lib/errors'
 import { logger } from '@/lib/logger'
-import { db } from '@/lib/database'
+import { queryActiveEntities } from '@/features/entities/services/entity-repository'
 import {
   mapDbDocumentToSerializedEntity,
 } from '@/features/entities/lib/entity-db-mapper'
@@ -32,8 +32,7 @@ export const getUserCreatedEntities = cache(async (
   try {
     logger.info('Services: getUserCreatedEntities', { userId, limit })
 
-    const queryResult = await db().queryDocs({
-      collection: 'entities',
+    const queryResult = await queryActiveEntities({
       filters: [{ field: 'addedBy', operator: '=', value: userId }],
       orderBy: [{ field: 'dateAdded', direction: 'desc' as const }],
       pagination: { limit },
@@ -66,8 +65,7 @@ export const getUserMemberEntities = cache(async (
   limit: number = MY_ENTITIES_FETCH_CAP,
 ): Promise<SerializedEntity[]> => {
   try {
-    const queryResult = await db().queryDocs({
-      collection: 'entities',
+    const queryResult = await queryActiveEntities({
       filters: [{ field: 'members', operator: 'array-contains', value: userId }],
       orderBy: [{ field: 'dateAdded', direction: 'desc' as const }],
       pagination: { limit },

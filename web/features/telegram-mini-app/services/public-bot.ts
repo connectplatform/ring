@@ -5,7 +5,9 @@ import 'server-only'
  * (`/api/telegram/admin-bot/webhook`). Runs BEFORE the PALADIN whitelist drop so any
  * Telegram user gets a reply; admin commands stay whitelist-only.
  *
- * Commands (private chats only): /start [payload], /orders, /stop_orders, /start_orders, /help.
+ * Commands (private chats only): /start [payload], /orders, /stop_orders, /start_orders, /help,
+ * /news and /stop_news (newsletter digest; only when newsletter.telegram is enabled).
+ * '/start news' or '/start news_<listSlug>' is the newsletter subscribe deep link.
  * `/start <payload>` accepts the same grammar as Mini App `startapp` (lib/start-param.ts).
  * Replies carry an inline `web_app` button to `${siteBaseUrl}/${locale}/tg-mini-app...`.
  * Identity: numeric Telegram `from.id` mapped through `findUserByTelegramId` (UID SSOT).
@@ -16,7 +18,7 @@ import { parseStartParam } from '../lib/start-param'
 import { escapeTelegramHtml, fillTemplate, lookupBotCopy as lookup, webAppKeyboard } from '../lib/bot-copy'
 import { TG_MINI_APP_ORDERS_BASE } from '../lib/telegram-mini-app-paths'
 
-export const PUBLIC_BOT_COMMANDS = ['start', 'orders', 'stop_orders', 'start_orders', 'help'] as const
+export const PUBLIC_BOT_COMMANDS = ['start', 'orders', 'stop_orders', 'start_orders', 'help', 'news', 'stop_news'] as const
 export type PublicBotCommand = (typeof PUBLIC_BOT_COMMANDS)[number]
 
 export type ParsedPublicBotCommand = { command: PublicBotCommand; payload: string }
@@ -45,6 +47,17 @@ export type PublicBotDeps = {
   loadMessages: (locale: Locale) => Promise<JsonRecord>
   siteBaseUrl: () => string
   siteName: () => string
+  /**
+   * Newsletter digest subscribe/unsubscribe. Returns the plain reply text, or null when the
+   * newsletter Telegram channel is off (the command then falls through as not public).
+   */
+  newsletterCommand?: (input: {
+    action: 'subscribe' | 'unsubscribe'
+    telegramId: string
+    userId?: string | null
+    locale: Locale
+    listSlug?: string
+  }) => Promise<string | null>
   currencySymbol: () => string
   now?: () => number
 }
@@ -140,6 +153,20 @@ export async function handlePublicBotCommand(
 
     switch (parsed.command) {
       case 'start': {
+        const newsDeepLink = /^news(?:_([a-z0-9-]{1,64}))?$/.exec(parsed.payload || '')
+        if (newsDeepLink && deps.newsletterCommand) {
+          const reply = await deps.newsletterCommand({
+            action: 'subscribe',
+            telegramId,
+            userId: user?.id ?? null,
+            locale,
+            listSlug: newsDeepLink[1],
+          })
+          if (reply) {
+            await send(escapeTelegramHtml(reply))
+            return true
+          }
+        }
         const target = parseStartParam(parsed.payload)
         const url = miniAppUrl(base, locale, target.href)
         await send(
@@ -183,6 +210,19 @@ export async function handlePublicBotCommand(
         }
         await deps.setOrderMessagesOptOut(user.id, telegramId, parsed.command === 'stop_orders')
         await send(escapeTelegramHtml(t(`bot.${key}.done`)))
+        return true
+      }
+      case 'news':
+      case 'stop_news': {
+        if (!deps.newsletterCommand) return false
+        const reply = await deps.newsletterCommand({
+          action: parsed.command === 'news' ? 'subscribe' : 'unsubscribe',
+          telegramId,
+          userId: user?.id ?? null,
+          locale,
+        })
+        if (!reply) return false
+        await send(escapeTelegramHtml(reply))
         return true
       }
       default:
@@ -234,5 +274,9 @@ export async function createDefaultPublicBotDeps(): Promise<PublicBotDeps> {
     siteBaseUrl: () => ringConfig.getSiteBaseUrl(),
     siteName: () => ringConfig.getPlatformIdentity().name,
     currencySymbol: () => ringConfig.getMainCurrencySymbol(),
+    newsletterCommand: async (input) => {
+      const { handleNewsletterTelegramCommand } = await import('@/features/newsletter/services/telegram-commands')
+      return handleNewsletterTelegramCommand(input)
+    },
   }
 }

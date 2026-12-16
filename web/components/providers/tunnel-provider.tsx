@@ -119,6 +119,9 @@ function TunnelProviderRuntime({
 
     registryRef.current = createChannelSubscriptionRegistry({
       subscribeTransport: ({ channel }) => manager.subscribe({ channel }),
+      // Keep the manager's restore list in sync: a released channel must not be
+      // re-subscribed on every reconnect.
+      unsubscribeTransport: (subscriptionId) => manager.unsubscribe(subscriptionId),
       debug,
       onError: (err, channel) => {
         const isSystemChannel = channel === 'system' || channel === 'presence';
@@ -155,6 +158,10 @@ function TunnelProviderRuntime({
     };
 
     const handleReconnect = ({ attempt }: { attempt: number }) => {
+      // Self-heal in progress: the socket is DOWN. Report it truthfully —
+      // `isConnected` used to stay true until the whole retry budget was spent,
+      // so the indicator showed "Live" while no socket was open.
+      setIsConnected(false);
       setConnectionState(TunnelConnectionState.RECONNECTING);
     };
 

@@ -260,10 +260,35 @@ export async function createNewsArticle(formData: NewsFormData): Promise<CreateN
 }
 
 /**
- * Update a news article.
- * Verifies authentication, permission, and checks unique slug unless unchanged.
+ * Partial-update payload for {@link updateNewsArticle}.
+ *
+ * Semantics (PATCH-style):
+ * - omitted / `undefined` → keep the value already stored in the DB;
+ * - explicitly passed value (including `false`, `[]`, `'draft'`) → validate and overwrite;
+ * - `null` on nullable media/SEO fields → clear the stored value.
+ * Full `NewsFormData` payloads (admin form action) remain valid.
  */
-export async function updateNewsArticle(articleId: string, formData: NewsFormData): Promise<UpdateNewsResult> {
+export type NewsUpdateInput = Partial<
+  Omit<NewsFormData, 'featuredImage' | 'featuredImageAsset' | 'seo'>
+> & {
+  featuredImage?: string | null
+  featuredImageAsset?: NewsFormData['featuredImageAsset'] | null
+  seo?: NewsFormData['seo'] | null
+}
+
+/** Treat a value as "provided" only when it is not undefined (null/false/[]/'' are explicit). */
+function provided<T>(value: T | undefined): value is T {
+  return value !== undefined
+}
+
+/**
+ * Update a news article (partial update).
+ * Verifies authentication, permission, and checks unique slug unless unchanged.
+ * Only fields present in `formData` are validated and written; everything else
+ * (title, content, excerpt, status, visibility, featured, category, tags, media, seo, slug)
+ * keeps its stored value.
+ */
+export async function updateNewsArticle(articleId: string, formData: NewsUpdateInput): Promise<UpdateNewsResult> {
   try {
     const session = await auth()
 
@@ -294,24 +319,33 @@ export async function updateNewsArticle(articleId: string, formData: NewsFormDat
       }
     }
 
-    // Basic content validation
-    if (!formData.title || !formData.content || !formData.excerpt) {
-      return {
-        success: false,
-        error: 'Title, content, and excerpt are required',
-      }
+    // Content validation applies only to fields the caller actually sent
+    if (provided(formData.title) && !String(formData.title).trim()) {
+      return { success: false, error: 'Title cannot be empty' }
+    }
+    if (provided(formData.content) && !String(formData.content).trim()) {
+      return { success: false, error: 'Content cannot be empty' }
+    }
+    if (provided(formData.excerpt) && !String(formData.excerpt).trim()) {
+      return { success: false, error: 'Excerpt cannot be empty' }
     }
 
-    // Check if new status/visibility is allowed for this user's role
+    // Check if new status/visibility is allowed for this user's role (noop when omitted)
     assertNewsVisibilityPatch(userRole, { visibility: formData.visibility })
 
-    // Generate the new slug (or keep the original if not changed)
-    const slug = formData.slug || formData.title
-      .toLowerCase()
-      .replace(/[^a-z0-9 -]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-')
-      .trim()
+    // Slug: explicit slug wins; otherwise keep the stored slug (a title-only PATCH must not
+    // silently change the public URL); derive from the title only if the article has no slug.
+    const storedSlug = typeof articleData.slug === 'string' ? articleData.slug : ''
+    const effectiveTitle = provided(formData.title) ? formData.title : String(articleData.title ?? '')
+    const slug =
+      formData.slug ||
+      storedSlug ||
+      effectiveTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9 -]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .trim()
 
     // If slug changed, check for collision
     if (slug !== articleData.slug) {
@@ -329,28 +363,29 @@ export async function updateNewsArticle(articleId: string, formData: NewsFormDat
       }
     }
 
-    // Generate update payload, preserve previous publish date if not transitioning draft->published
+    // Build a sparse update payload: only touched fields are written.
+    // Preserve previous publish date unless transitioning to published for the first time.
     const now = new Date()
-    const updateData = {
-      title: formData.title,
+    const updateData: Record<string, unknown> = {
       slug,
-      content: formData.content,
-      excerpt: formData.excerpt,
-      category: formData.category || 'other',
-      tags: formData.tags || [],
-      featuredImage: formData.featuredImage || null,
-      featuredImageAsset: formData.featuredImageAsset || null,
-      gallery: formData.gallery || [],
-      status: formData.status || 'draft',
-      visibility: formData.visibility || 'public',
-      featured: formData.featured || false,
       publishedAt: formData.status === 'published' && !articleData.publishedAt
         ? now
         : articleData.publishedAt,
       updatedAt: now,
-      seo: formData.seo || null,
-      ...(formData.versions ? { versions: formData.versions } : {}),
     }
+    if (provided(formData.title)) updateData.title = formData.title
+    if (provided(formData.content)) updateData.content = formData.content
+    if (provided(formData.excerpt)) updateData.excerpt = formData.excerpt
+    if (provided(formData.category)) updateData.category = formData.category
+    if (provided(formData.tags)) updateData.tags = formData.tags
+    if (provided(formData.featuredImage)) updateData.featuredImage = formData.featuredImage || null
+    if (provided(formData.featuredImageAsset)) updateData.featuredImageAsset = formData.featuredImageAsset || null
+    if (provided(formData.gallery)) updateData.gallery = formData.gallery
+    if (provided(formData.status)) updateData.status = formData.status
+    if (provided(formData.visibility)) updateData.visibility = formData.visibility
+    if (provided(formData.featured)) updateData.featured = formData.featured
+    if (provided(formData.seo)) updateData.seo = formData.seo || null
+    if (formData.versions) updateData.versions = formData.versions
 
     // Perform update in database
     const updateResult = await db().updateDoc('news', articleId, updateData)

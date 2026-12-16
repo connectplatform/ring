@@ -31,7 +31,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { ROUTES } from '@/constants/routes'
 import { useNotificationContext } from '@/features/notifications/components/notification-provider'
 import { useOptionalStore } from '@/features/store/context'
-import { useLocalStorage } from '@/hooks/use-local-storage'
+import { useFavoritesMenuCount } from '@/features/favorites/use-favorites-menu-count'
 import { getClientNativeTokenSymbol, getClientSiteName } from '@/lib/ring-config-client'
 import { hideEmpireAsideGroups, resolveEmpireAsideGroups } from '@/lib/navigation/empire-aside'
 import {
@@ -125,7 +125,7 @@ export function SidebarSyncedLayout({
 
   const { unreadCount: notificationCount } = useNotificationContext()
   const store = useOptionalStore()
-  const [favorites] = useLocalStorage<string[]>('ring_favorites', [])
+  const favoritesCount = useFavoritesMenuCount()
   const [messagesCount] = useState(0)
 
   const cartCount = store?.totalItems || 0
@@ -269,9 +269,9 @@ export function SidebarSyncedLayout({
         favorites: {
             kind: 'pair',
             key: 'favorites',
-            href: ROUTES.STORE(locale),
+            href: ROUTES.FAVORITES(locale),
             rail: <Heart className={ICON} strokeWidth={1.5} />,
-            aside: <AsideLabel title={tFav('button')} count={favorites.length} />,
+            aside: <AsideLabel title={tFav('button')} count={favoritesCount} />,
           },
       }
 
@@ -326,7 +326,7 @@ export function SidebarSyncedLayout({
   }, [
     cartCount,
     confidential,
-    favorites.length,
+    favoritesCount,
     hideEmpireExtras,
     locale,
     messagesCount,

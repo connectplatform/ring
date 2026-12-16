@@ -32,6 +32,7 @@ export const PIPELINE_IDS = [
   'cleanup-usernames',
   'cleanup-news-deleted',
   'cleanup-notifications-deleted',
+  'cleanup-entities-deleted',
   'cleanup-email-tokens',
   'train',
   'settlement-payout',
@@ -134,6 +135,19 @@ export const PIPELINE_REGISTRY: PipelineDefinition[] = [
         '@/features/notifications/services/notification-service'
       )
       const result = await purgeDeletedNotifications(30)
+      return { ...result, success: true, duration: Date.now() - startTime }
+    },
+  },
+  {
+    id: 'cleanup-entities-deleted',
+    category: 'cleanup',
+    cronPath: '/api/cron/cleanup-entities-deleted',
+    handler: async () => {
+      const startTime = Date.now()
+      const { purgeDeletedEntities } = await import(
+        '@/features/entities/services/purge-deleted-entities'
+      )
+      const result = await purgeDeletedEntities()
       return { ...result, success: true, duration: Date.now() - startTime }
     },
   },

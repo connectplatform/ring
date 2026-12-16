@@ -1,6 +1,8 @@
 /**
  * Shared phone OTP delivery surface — profile verify + passwordless login.
- * Rail order: Telegram Gateway → WhatsApp (env-gated, on TG fallback or when TG unset) → clear error (SMS stub).
+ * Rail order: Telegram Gateway (any Telegram phone) → linked-bot message
+ * (existing login/admin bot, only if communication.telegramId) → WhatsApp
+ * AUTH template → clear error (SMS stub).
  */
 import 'server-only'
 
@@ -14,6 +16,10 @@ import {
   isWhatsAppCloudConfigured,
   sendPhoneOtpViaWhatsApp,
 } from '@/features/auth/services/whatsapp-cloud-otp'
+import {
+  isTelegramBotOtpConfigured,
+  sendPhoneOtpViaLinkedBot,
+} from '@/features/auth/services/telegram-bot-otp'
 import {
   getOpenPhoneChallengeByRequestId,
   bumpPhoneChallengeAttempt,
@@ -32,7 +38,7 @@ export type SendPhoneOtpResult =
       phone: string
       requestId: string
       channel: PhoneDeliveryRail
-      /** Present for WhatsApp self-issued OTP — hash immediately; never log */
+      /** Present for self-issued OTP (WhatsApp or linked bot) — hash immediately; never log */
       rawCode?: string
     }
   | {
@@ -60,12 +66,13 @@ export function whatsAppRailAvailable(): boolean {
 }
 
 /**
- * Preferred rail only (exclusive). Runtime TG→WA fallback lives in sendPhoneOtp.
+ * Preferred rail only. Cascade (Gateway fail → linked bot → WhatsApp) lives in sendPhoneOtp.
  */
 export function selectPhoneDeliveryRail(opts?: {
   whatsappOptOut?: boolean
 }): PhoneDeliveryRail | null {
   if (isTelegramGatewayConfigured()) return 'telegram_gateway'
+  if (isTelegramBotOtpConfigured()) return 'telegram_bot'
   if (!opts?.whatsappOptOut && isWhatsAppRailConfigured()) return 'whatsapp'
   return null
 }
@@ -91,8 +98,52 @@ async function sendViaWhatsApp(
   }
 }
 
+async function sendViaLinkedBot(phone: string): Promise<SendPhoneOtpResult> {
+  const sent = await sendPhoneOtpViaLinkedBot(phone)
+  if (sent.ok === false) {
+    return {
+      ok: false,
+      error: sent.error,
+      fallbackNeeded: sent.fallbackNeeded,
+      channelAttempted: 'telegram_bot',
+    }
+  }
+  return {
+    ok: true,
+    phone,
+    requestId: sent.requestId,
+    channel: 'telegram_bot',
+    rawCode: sent.rawCode,
+  }
+}
+
 /**
- * Send OTP via preferred rail; on Telegram fallbackNeeded try WhatsApp once.
+ * After Gateway cannot deliver: one linked-bot message, then one WhatsApp template.
+ * Never sends both.
+ */
+async function sendAfterGatewayMiss(
+  phone: string,
+  optOut: boolean,
+): Promise<SendPhoneOtpResult> {
+  if (isTelegramBotOtpConfigured()) {
+    const bot = await sendViaLinkedBot(phone)
+    if (bot.ok) return bot
+  }
+  if (!optOut && isWhatsAppRailConfigured()) {
+    return sendViaWhatsApp(phone)
+  }
+  return {
+    ok: false,
+    error: optOut
+      ? 'This number cannot receive Telegram OTP. WhatsApp was opted out; SMS is not enabled yet.'
+      : 'This number cannot receive Telegram OTP. Link Telegram and start the login bot, or configure WhatsApp. SMS is not enabled yet.',
+    fallbackNeeded: true,
+    channelAttempted: 'telegram_gateway',
+  }
+}
+
+/**
+ * Send OTP: Gateway first, then linked bot, then WhatsApp. One successful send only.
  */
 export async function sendPhoneOtp(params: {
   phone: string
@@ -109,38 +160,39 @@ export async function sendPhoneOtp(params: {
     return {
       ok: false,
       error:
-        'Phone OTP is not available. Configure TELEGRAM_GATEWAY_TOKEN (or WhatsApp Cloud auth template).',
+        'Phone OTP is not available. Configure TELEGRAM_GATEWAY_TOKEN, a login bot token for linked accounts, or WhatsApp Cloud.',
       fallbackNeeded: true,
     }
   }
 
-  if (rail === 'telegram_gateway') {
+  if (isTelegramGatewayConfigured()) {
     const sent = await sendPhoneOtpViaGateway(phone)
-    if (sent.ok === false) {
-      if (
-        sent.fallbackNeeded &&
-        !optOut &&
-        isWhatsAppRailConfigured()
-      ) {
-        return sendViaWhatsApp(phone)
+    if (sent.ok) {
+      return {
+        ok: true,
+        phone,
+        requestId: sent.requestId,
+        channel: 'telegram_gateway',
       }
+    }
+    // Explicit narrowing: tsconfig is non-strict, so the `ok` discriminant does not narrow on its own.
+    const failed = sent as Extract<typeof sent, { ok: false }>
+    if (!failed.fallbackNeeded) {
       return {
         ok: false,
-        error: sent.fallbackNeeded
-          ? optOut
-            ? 'This number cannot receive Telegram OTP. WhatsApp was opted out; SMS is not enabled yet.'
-            : 'This number cannot receive Telegram OTP. WhatsApp/SMS fallback is not available.'
-          : sent.error,
-        fallbackNeeded: sent.fallbackNeeded,
+        error: failed.error,
+        fallbackNeeded: false,
         channelAttempted: 'telegram_gateway',
       }
     }
-    return {
-      ok: true,
-      phone,
-      requestId: sent.requestId,
-      channel: 'telegram_gateway',
-    }
+    return sendAfterGatewayMiss(phone, optOut)
+  }
+
+  if (isTelegramBotOtpConfigured()) {
+    const bot = await sendViaLinkedBot(phone)
+    if (bot.ok) return bot
+    if (!optOut && isWhatsAppRailConfigured()) return sendViaWhatsApp(phone)
+    return bot
   }
 
   if (rail === 'whatsapp') {
@@ -168,9 +220,9 @@ export async function verifyPhoneOtpCode(params: {
 
   const channel = params.channel ?? 'telegram_gateway'
 
-  if (channel === 'whatsapp') {
+  if (channel === 'whatsapp' || channel === 'telegram_bot') {
     const row = await getOpenPhoneChallengeByRequestId(params.requestId)
-    if (!row?.code_hash || row.channel !== 'whatsapp') {
+    if (!row?.code_hash || row.channel !== channel) {
       return { ok: false, error: 'Invalid or expired code', status: 'expired' }
     }
     if (row.attempt_count >= MAX_VERIFY_ATTEMPTS) {

@@ -695,6 +695,44 @@ export interface EmailCrmChannelConfig {
   secretEnvPrefix?: string
 }
 
+/**
+ * Newsletter subscriptions (email + Telegram) and the weekly /news digest.
+ * Default off. Off: public, admin and cron routes short-circuit (cron 204), the widget renders
+ * nothing and no newsletter_* table is touched, so clones without migration 061 never break.
+ */
+export interface NewsletterConfig {
+  enabled?: boolean
+  /** emailCrm.channels[].id used for bulk sends (for example 'ring-platform' = info@ring-platform.org). */
+  senderChannelId?: string
+  /** Channel ids that may never send bulk mail (for example ['support']). Enforced by the bulk sender. */
+  excludedChannelIds?: string[]
+  /** List the public widget subscribes to by default (default 'weekly-news'). */
+  defaultListSlug?: string
+  weeklyDigest?: {
+    enabled?: boolean
+    /** Documentation of the clone CronJob schedule (UTC). Default '0 8 * * 1' (Monday 08:00 UTC). */
+    cronUtc?: string
+    /** Max articles per digest (default 8). */
+    maxArticles?: number
+    /** true: the digest is approved and queued automatically. false: draft for admin approval. */
+    autoSend?: boolean
+    /** Window of publications in days (default 7). */
+    lookbackDays?: number
+    /** List slug the digest goes to (default 'weekly-news'). */
+    listSlug?: string
+  }
+  /** Telegram delivery + /news, /stop_news bot commands (bot token via getNotificationBotToken). */
+  telegram?: {
+    enabled?: boolean
+  }
+  throttle?: {
+    /** Per sender channel (default 5). */
+    emailsPerSecond?: number
+    /** Max deliveries per dispatcher tick (default 200). */
+    batchSize?: number
+  }
+}
+
 export interface RingConfig {
   clone: {
     name: string                     // Unique identifier (slug)
@@ -736,6 +774,8 @@ export interface RingConfig {
       maxChannelsPerMember?: number
     }
   }
+  /** Newsletter subscriptions + weekly /news digest (default off). See NewsletterConfig. */
+  newsletter?: NewsletterConfig
   /**
    * Public /calculator feature shell (Tier B tool page).
    * SSOT is top-level — do not nest under features.
@@ -824,6 +864,12 @@ export interface RingConfig {
     }
     news?: {
       enabled?: boolean
+      /**
+       * Auto-generate AI translations when a story is approved for the main page
+       * (approveMainPagePublication). Default false: translations are owned by Rosetta.
+       * Precedence: explicit call/API param > env NEWS_AUTO_TRANSLATE > this flag > false.
+       */
+      autoTranslate?: boolean
     }
     admin?: {
       enabled?: boolean

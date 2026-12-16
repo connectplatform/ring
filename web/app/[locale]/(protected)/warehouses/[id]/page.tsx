@@ -37,7 +37,7 @@ export default async function MyWarehousePage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
-      <WarehouseStockPanel report={report} locale={locale} />
+      <WarehouseStockPanel report={report} locale={locale} canAdjust={role !== 'worker'} />
       {role === 'worker' ? null : (
         <WarehouseRepresentatives
           warehouseId={id}

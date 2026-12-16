@@ -10,6 +10,11 @@ import type { Locale } from '@/i18n/shared'
 
 interface TelegramSignInButtonProps {
   disabled?: boolean
+  /**
+   * Server already knows whether the Telegram OIDC provider is registered.
+   * When set, the button is in the first HTML and the providers fetch is skipped.
+   */
+  oidcConfigured?: boolean
   /** Omitted = profile via buildOAuthCallbackUrl / safe post-auth redirect. */
   redirectUrl?: string
   className?: string
@@ -33,6 +38,7 @@ interface TelegramSignInButtonProps {
  */
 export default function TelegramSignInButton({
   disabled = false,
+  oidcConfigured,
   redirectUrl: redirectUrlProp,
   className = '',
   variant = 'outline',
@@ -43,9 +49,15 @@ export default function TelegramSignInButton({
   const tAuth = useTranslations('modules.auth')
   const locale = useLocale() as Locale
   const [isLoading, setIsLoading] = useState(false)
-  const [oidcReady, setOidcReady] = useState<boolean | null>(null)
+  const [oidcReady, setOidcReady] = useState<boolean | null>(
+    typeof oidcConfigured === 'boolean' ? oidcConfigured : null,
+  )
 
   useEffect(() => {
+    if (typeof oidcConfigured === 'boolean') {
+      setOidcReady(oidcConfigured)
+      return
+    }
     let cancelled = false
     void (async () => {
       try {
@@ -59,7 +71,7 @@ export default function TelegramSignInButton({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [oidcConfigured])
 
   const handleClick = () => {
     if (disabled || isLoading || !oidcReady) return

@@ -9,6 +9,25 @@ import {
 
 export type ListTypeFilter = 'all' | 'unread' | NotificationType
 
+/** Multi-select inbox filter. `types` empty means every type. */
+export type InboxListFilter =
+  | ListTypeFilter
+  | { unreadOnly?: boolean; types?: NotificationType[] }
+
+function resolveInboxFilter(filter: InboxListFilter): {
+  unreadOnly: boolean
+  types: NotificationType[] | null
+} {
+  if (filter === 'all') return { unreadOnly: false, types: null }
+  if (filter === 'unread') return { unreadOnly: true, types: null }
+  if (typeof filter === 'string') return { unreadOnly: false, types: [filter] }
+  const types = (filter.types ?? []).filter(Boolean)
+  return {
+    unreadOnly: Boolean(filter.unreadOnly),
+    types: types.length > 0 ? types : null,
+  }
+}
+
 /**
  * Apply one inbox tunnel payload to the rows already on screen.
  * The payload is the row. Callers must not refetch the list for this event.
@@ -16,13 +35,14 @@ export type ListTypeFilter = 'all' | 'unread' | NotificationType
 export function applyInboxToFeed(
   items: Notification[],
   payload: Record<string, unknown>,
-  typeFilter: ListTypeFilter,
+  typeFilter: InboxListFilter,
 ): Notification[] {
+  const resolved = resolveInboxFilter(typeFilter)
   const action = String(payload.action ?? payload.type ?? 'notification')
 
   if (action === 'read' && payload.notificationId) {
     const id = String(payload.notificationId)
-    if (typeFilter === 'unread') return items.filter((item) => item.id !== id)
+    if (resolved.unreadOnly) return items.filter((item) => item.id !== id)
     return items.map((item) =>
       item.id === id
         ? { ...item, status: NotificationStatus.READ, readAt: item.readAt ?? new Date() }
@@ -31,7 +51,7 @@ export function applyInboxToFeed(
   }
 
   if (action === 'read_all') {
-    if (typeFilter === 'unread') return []
+    if (resolved.unreadOnly) return []
     const readAt = new Date()
     return items.map((item) => ({
       ...item,
@@ -55,12 +75,12 @@ export function applyInboxToFeed(
     const mapped = mapIncomingRow(incoming as Partial<Notification> & { id: string; title: string })
 
     // Respect the active type filter, same as new arrivals.
-    if (typeFilter !== 'all' && typeFilter !== 'unread' && mapped.type !== typeFilter) {
+    if (resolved.types && !resolved.types.includes(mapped.type)) {
       return items
     }
 
     // A restored READ row must not surface inside the "unread" list.
-    if (typeFilter === 'unread' && (mapped.readAt || mapped.status === NotificationStatus.READ)) {
+    if (resolved.unreadOnly && (mapped.readAt || mapped.status === NotificationStatus.READ)) {
       return items
     }
 
@@ -76,7 +96,7 @@ export function applyInboxToFeed(
   if (!incoming?.id || !incoming.title) return items
 
   const incomingType = (incoming.type as NotificationType) ?? NotificationType.SYSTEM_UPDATE
-  if (typeFilter !== 'all' && typeFilter !== 'unread' && incomingType !== typeFilter) {
+  if (resolved.types && !resolved.types.includes(incomingType)) {
     return items
   }
 
@@ -84,7 +104,7 @@ export function applyInboxToFeed(
 
   // Skip rows the current filter would hide anyway: an already-read
   // notification must not surface inside the "unread" list.
-  if (typeFilter === 'unread' && (mapped.readAt || mapped.status === NotificationStatus.READ)) {
+  if (resolved.unreadOnly && (mapped.readAt || mapped.status === NotificationStatus.READ)) {
     return items
   }
 

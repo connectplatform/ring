@@ -42,6 +42,17 @@ export interface DatabaseFilter {
   field: string;
   operator: DatabaseFilterOperator | string;
   value: any;
+  /**
+   * Negation semantics for documents that do not store the field at all.
+   *
+   * PostgreSQL `data->>'field' != $1` evaluates to NULL when the key is missing, so the row
+   * is silently dropped. With `missingMatches: true` a `!=` / `<>` filter also matches rows
+   * where the field is absent — the same semantics Firestore `!=` already has.
+   *
+   * Example: `{ field: 'status', operator: '!=', value: 'deleted', missingMatches: true }`
+   * selects every document that is not explicitly marked deleted.
+   */
+  missingMatches?: boolean;
 }
 
 /**

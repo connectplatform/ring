@@ -231,6 +231,18 @@ export class PostgreSQLAdapter implements IDatabaseService {
     public_pool_contributions: new Set([
       'id', 'created_at', 'updated_at'
     ]),
+    newsletter_lists: new Set([
+      'id', 'created_at', 'updated_at'
+    ]),
+    newsletter_subscribers: new Set([
+      'id', 'created_at', 'updated_at'
+    ]),
+    newsletter_campaigns: new Set([
+      'id', 'created_at', 'updated_at'
+    ]),
+    newsletter_deliveries: new Set([
+      'id', 'created_at', 'updated_at'
+    ]),
   };
 
   constructor(config: DatabaseBackendConfig) {
@@ -1349,6 +1361,20 @@ export class PostgreSQLAdapter implements IDatabaseService {
       const paramIndex = params.length + 1;
       const { field, operator, value } = filter;
       const fieldRef = this.getFieldReference(collection, field);
+
+      // Null-safe negation: rows without the key must match when the caller asks for it.
+      if (filter.missingMatches && value !== null) {
+        if (operator === '!=' || operator === '<>') {
+          conditions.push(`(${fieldRef} IS NULL OR ${fieldRef} != $${paramIndex})`);
+          params.push(value);
+          continue;
+        }
+        if (operator === 'not-in') {
+          conditions.push(`(${fieldRef} IS NULL OR NOT (${fieldRef} = ANY($${paramIndex})))`);
+          params.push(value);
+          continue;
+        }
+      }
 
       // Convert Firebase and SQL operators to SQL (IDatabaseService supports both forms)
       switch (operator) {

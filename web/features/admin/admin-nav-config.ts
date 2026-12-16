@@ -14,6 +14,7 @@ import {
 export type AdminPageContext =
   | 'dashboard'
   | 'users'
+  | 'entities'
   | 'rewards'
   | 'news'
   | 'wiki'
@@ -36,6 +37,7 @@ export type AdminPageContext =
   | 'crm-task-escrows'
   | 'crm-orders'
   | 'crm-settings'
+  | 'crm-subscriptions'
   | 'processes'
   | 'subscriptions'
   | 'web3'
@@ -59,6 +61,7 @@ export type AdminNavIconKey =
   | 'ListTodo'
   | 'Zap'
   | 'Tags'
+  | 'Building2'
   | 'Plus'
   | 'Package'
   | 'ShoppingBag'
@@ -67,6 +70,12 @@ export type AdminNavIconKey =
 export type AdminNavLabelKey =
   | 'dashboard'
   | 'users'
+  | 'entities'
+  | 'navGroupDirectory'
+  | 'entitiesTabOverview'
+  | 'entitiesTabEntities'
+  | 'entitiesTabVerification'
+  | 'entitiesTabAnalytics'
   | 'rewards'
   | 'news'
   | 'wiki'
@@ -171,6 +180,7 @@ export type AdminRailSectionId =
   | 'matcher'
   | 'web3'
   | 'users'
+  | 'entities'
   | 'moderation'
 
 export function canAccessAdminNavItem(role: UserRolesArray | null | undefined, minRole: AdminMinRole): boolean {
@@ -266,6 +276,20 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: 'TrendingUp',
         href: ROUTES.ADMIN_ANALYTICS,
         pageContext: 'analytics',
+        minRole: 'admin',
+      },
+    ],
+  },
+  {
+    id: 'directory',
+    titleKey: 'navGroupDirectory',
+    items: [
+      {
+        id: 'entities',
+        labelKey: 'entities',
+        icon: 'Building2',
+        href: ROUTES.ADMIN_ENTITIES,
+        pageContext: 'entities',
         minRole: 'admin',
       },
     ],
@@ -405,6 +429,7 @@ export function resolveRailSection(pageContext: AdminPageContext): AdminRailSect
     case 'crm-task-escrows':
     case 'crm-orders':
     case 'crm-settings':
+    case 'crm-subscriptions':
       return 'email'
     case 'dao':
       return 'dao'
@@ -416,6 +441,8 @@ export function resolveRailSection(pageContext: AdminPageContext): AdminRailSect
       return 'users'
     case 'moderation':
       return 'moderation'
+    case 'entities':
+      return 'entities'
     default:
       return null
   }
@@ -768,6 +795,45 @@ export function getRailSubmenu(
         },
       ]
     }
+    case 'entities': {
+      const base = ROUTES.ADMIN_ENTITIES(locale)
+      const isHubPath = (p: string) =>
+        p.includes('/admin/entities') && !p.includes('/admin/entities/new') && !/\/admin\/entities\/[^/?]+/.test(p)
+      return [
+        {
+          id: 'overview',
+          labelKey: 'entitiesTabOverview',
+          href: () => base,
+          icon: 'Building2',
+          isActive: (p) =>
+            isHubPath(p) &&
+            !p.includes('tab=entities') &&
+            !p.includes('tab=verification') &&
+            !p.includes('tab=analytics'),
+        },
+        {
+          id: 'entities-table',
+          labelKey: 'entitiesTabEntities',
+          href: () => `${base}?tab=entities`,
+          icon: 'Building2',
+          isActive: (p) => isHubPath(p) && p.includes('tab=entities'),
+        },
+        {
+          id: 'verification',
+          labelKey: 'entitiesTabVerification',
+          href: () => `${base}?tab=verification`,
+          icon: 'Shield',
+          isActive: (p) => isHubPath(p) && p.includes('tab=verification'),
+        },
+        {
+          id: 'analytics',
+          labelKey: 'entitiesTabAnalytics',
+          href: () => `${base}?tab=analytics`,
+          icon: 'BarChart3',
+          isActive: (p) => isHubPath(p) && p.includes('tab=analytics'),
+        },
+      ]
+    }
     case 'moderation': {
       const base = ROUTES.ADMIN_MODERATION(locale)
       return [
@@ -827,7 +893,7 @@ export function getRelatedHubs(
       return pick(['users', 'news', 'security', 'store', 'crm-inbox'])
     case 'users':
       // Include current module so Related modules shows active context.
-      return pick(['users', 'rewards', 'security', 'moderation', 'analytics'])
+      return pick(['users', 'entities', 'rewards', 'security', 'moderation', 'analytics'])
     case 'rewards':
       return pick(['users', 'refcodes', 'subscriptions', 'analytics'])
     case 'news':
@@ -837,7 +903,9 @@ export function getRelatedHubs(
     case 'dao':
       return pick(['users', 'store', 'web3'])
     case 'moderation':
-      return pick(['news', 'security', 'matcher'])
+      return pick(['news', 'security', 'matcher', 'entities'])
+    case 'entities':
+      return pick(['users', 'moderation', 'analytics', 'store'])
     case 'analytics':
       return pick(['matcher', 'performance', 'crm-inbox'])
     case 'security':
@@ -900,6 +968,8 @@ export function getSectionTitleKey(sectionId: AdminRailSectionId): AdminNavLabel
       return 'web3'
     case 'users':
       return 'userManagement'
+    case 'entities':
+      return 'entities'
     case 'moderation':
       return 'moderation'
     default:

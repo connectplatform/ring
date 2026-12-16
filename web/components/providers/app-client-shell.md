@@ -259,7 +259,7 @@ Records:
 
 ## CallSessionProvider
 
-File: `features/chat/providers/call-session-provider.tsx`  
+File: `features/calls/providers/call-session-provider.tsx`  
 Props: `children` only.
 
 Holds the active call across soft navigation so `useWebRtcCall` keeps one `RTCPeerConnection` instead of hanging up on every route change.

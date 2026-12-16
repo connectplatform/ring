@@ -218,7 +218,17 @@ function OrderCard({ order, statusLabel, onUpdateStatus, isUpdating }: OrderCard
   const currentStatus = order.status || 'new'
   const shipments = order.shipments || []
   const needsSettlement = order.shippingMethod === 'nova-post' && !order.shippingSettlementId && !shipments.some((row) => row.number)
-  const parcelDraft = (warehouseId: string) => parcels[warehouseId] || { weight: '', length: '', width: '', height: '' }
+  const parcelDraft = (warehouseId: string) => {
+    const typed = parcels[warehouseId]
+    if (typed) return typed
+    const suggested = shipments.find((row) => row.warehouseId === warehouseId)?.suggested
+    return {
+      weight: suggested?.weight != null ? String(suggested.weight) : '',
+      length: suggested?.length != null ? String(suggested.length) : '',
+      width: suggested?.width != null ? String(suggested.width) : '',
+      height: suggested?.height != null ? String(suggested.height) : '',
+    }
+  }
 
   const handleUpdateClick = () => {
     if (selectedStatus !== order.status) {

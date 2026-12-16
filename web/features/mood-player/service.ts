@@ -9,6 +9,7 @@ import {
   type MoodPlaylist,
   type PlaylistSong,
 } from './schemas'
+import { playlistListedOnProfile } from './listing'
 
 const COLLECTION = 'mood_playlists'
 
@@ -106,10 +107,16 @@ export async function listPublicPlaylistsForOwner(ownerId: string): Promise<Mood
     .filter((p): p is MoodPlaylist => !!p)
 }
 
+/** Public playlists the owner chose to show on their profile (and player). */
+export async function listProfilePlaylistsForOwner(ownerId: string): Promise<MoodPlaylist[]> {
+  const rows = await listPublicPlaylistsForOwner(ownerId)
+  return rows.filter(playlistListedOnProfile)
+}
+
 export async function getPublicPrimaryPlaylistForOwner(
   ownerId: string
 ): Promise<MoodPlaylist | null> {
-  const rows = await listPublicPlaylistsForOwner(ownerId)
+  const rows = await listProfilePlaylistsForOwner(ownerId)
   if (!rows.length) return null
   return rows.find((p) => p.isPrimary) || rows[0] || null
 }
@@ -191,21 +198,24 @@ export async function createMoodPlaylist(input: {
   description?: string
   visibility?: MoodPlaylist['visibility']
   songs?: PlaylistSong[]
+  showOnPage?: boolean
   isPrimary?: boolean
 }): Promise<MoodPlaylist> {
   await initializeDatabase()
   const id = randomUUID()
   const stamp = nowIso()
+  const visibility = input.visibility || 'private'
+  const showOnPage = visibility === 'public' && Boolean(input.showOnPage)
   const doc: MoodPlaylist = {
     id,
     ownerId: input.ownerId,
     username: input.username?.replace(/^@/, '').trim().toLowerCase(),
     title: input.title.trim(),
     description: input.description?.trim(),
-    visibility: input.visibility || 'private',
+    visibility,
     songs: input.songs || [],
-    isPrimary:
-      Boolean(input.isPrimary) && (input.visibility || 'private') === 'public',
+    showOnPage,
+    isPrimary: showOnPage && Boolean(input.isPrimary),
     createdAt: stamp,
     updatedAt: stamp,
   }
@@ -215,7 +225,7 @@ export async function createMoodPlaylist(input: {
     throw r.error || new Error('Failed to create mood playlist')
   }
   // Primary only applies to public playlists — private "primary" must not demote public ones
-  if (parsed.isPrimary && parsed.visibility === 'public') {
+  if (parsed.isPrimary && parsed.showOnPage && parsed.visibility === 'public') {
     await clearOtherPrimaryPlaylists(input.ownerId, id)
   }
   return parsed
@@ -244,8 +254,11 @@ export async function updateMoodPlaylist(
     ownerId: existing.ownerId,
     updatedAt: nowIso(),
   }
-  // Non-public playlists cannot remain primary
+  // Listing and the player default only apply to public playlists.
   if (next.visibility !== 'public') {
+    next.showOnPage = false
+    next.isPrimary = false
+  } else if (next.showOnPage === false) {
     next.isPrimary = false
   }
   const parsed = moodPlaylistSchema.parse(next)
@@ -253,7 +266,7 @@ export async function updateMoodPlaylist(
   if (!r.success) {
     throw r.error || new Error('Failed to update mood playlist')
   }
-  if (parsed.isPrimary && parsed.visibility === 'public') {
+  if (parsed.isPrimary && parsed.showOnPage && parsed.visibility === 'public') {
     await clearOtherPrimaryPlaylists(ownerId, id)
   }
   return parsed
@@ -274,12 +287,28 @@ export async function deleteMoodPlaylist(id: string, ownerId: string): Promise<v
   }
 }
 
-/**
- * TODO(vision): Import a track from an external URL into ring-filebase via file().
- * Stub only — do not fetch remote audio in production until security review.
- */
-export async function importTrackFromUrlStub(_url: string): Promise<never> {
-  throw new Error(
-    'URL import is not implemented yet. Upload via file() / ring-filebase, or generate via Suno.'
-  )
+export async function importTrackFromUrl(input: {
+  url: string
+  playlistId: string
+  trackKey: string
+  userId: string
+  role?: string
+}): Promise<{ url: string; fileId?: string }> {
+  const { fetchPublicAudio } = await import('./lib/import-track-url')
+  const { executeUnifiedUpload } = await import('@/lib/uploads/server/upload-core')
+  const audio = await fetchPublicAudio(input.url)
+  const file = new File([Uint8Array.from(audio.bytes)], audio.filename, { type: audio.contentType })
+  const uploaded = await executeUnifiedUpload({
+    file,
+    actor: { userId: input.userId, role: input.role },
+    meta: {
+      purpose: 'mood:track',
+      scope: { productId: input.playlistId, fileCategory: input.trackKey },
+    },
+  })
+  if (!uploaded.success) {
+    throw new Error('error' in uploaded ? uploaded.error : 'Upload failed')
+  }
+  if (!uploaded.url) throw new Error('Upload returned no URL')
+  return { url: uploaded.url, fileId: uploaded.fileId }
 }

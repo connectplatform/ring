@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
+import { useCallback, useEffect, useMemo, useState, useTransition, type ComponentProps } from 'react'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { Check, Coins, Crown, KeyRound, Loader2 } from 'lucide-react'
 import { Link } from '@/i18n/routing'
@@ -44,6 +45,14 @@ type PlanOption = 'monthly' | 'yearly' | 'eternal' | 'nft_month' | 'nft_year'
 interface MemberUpgradeGateProps {
   returnTo?: string
   className?: string
+  title?: string
+  subtitle?: string
+  /** Already-translated benefit lines. Defaults to the entity benefit copy. */
+  benefits?: readonly string[]
+  continueHref?: ComponentProps<typeof Link>['href']
+  continueLabel?: string
+  /** Re-fetch this page after an in-page unlock instead of navigating away. */
+  refreshOnSuccess?: boolean
 }
 
 const paypalEnabled = process.env.NEXT_PUBLIC_PAYMENT_STORE_ALLOW_PAYPAL === 'true'
@@ -55,10 +64,25 @@ const paypalEnabled = process.env.NEXT_PUBLIC_PAYMENT_STORE_ALLOW_PAYPAL === 'tr
 export function MemberUpgradeGate({
   returnTo = '/entities/add',
   className,
+  title,
+  subtitle,
+  benefits,
+  continueHref = '/entities',
+  continueLabel,
+  refreshOnSuccess = false,
 }: MemberUpgradeGateProps) {
   const t = useTranslations('modules.membership')
   const tEntities = useTranslations('modules.entities')
   const locale = useLocale() as Locale
+  const router = useRouter()
+  const benefitLines = benefits ?? BENEFIT_KEYS.map((key) => t(`modal.benefits.${key}`))
+  const finishUnlock = useCallback(() => {
+    if (refreshOnSuccess) {
+      router.refresh()
+      return
+    }
+    window.location.href = returnTo
+  }, [refreshOnSuccess, returnTo, router])
   const nativeSymbol = getClientNativeTokenSymbol()
   const creditBalanceUnit = getClientCreditUnitLabel()
 
@@ -204,7 +228,7 @@ export function MemberUpgradeGate({
               setError(purchased.error || 'NFT purchase failed')
               return
             }
-            window.location.href = returnTo
+            finishUnlock()
             return
           }
           if (ringBalance < requiredRing) {
@@ -228,7 +252,7 @@ export function MemberUpgradeGate({
             setError(data.error || data.message || 'Token payment failed')
             return
           }
-          window.location.href = returnTo
+          finishUnlock()
           return
         }
 
@@ -245,7 +269,7 @@ export function MemberUpgradeGate({
             setError(purchased.error || 'NFT purchase failed')
             return
           }
-          window.location.href = returnTo
+          finishUnlock()
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Checkout failed')
@@ -262,6 +286,7 @@ export function MemberUpgradeGate({
     nftInsufficient,
     nativeSymbol,
     t,
+    finishUnlock,
   ])
 
   const tabCount =
@@ -282,20 +307,20 @@ export function MemberUpgradeGate({
 
           <div className="space-y-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {t('gate.title')}
+              {title ?? t('gate.title')}
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              {t('gate.subtitle')}
+              {subtitle ?? t('gate.subtitle')}
             </p>
           </div>
 
           <ul className="space-y-3 text-left">
-            {BENEFIT_KEYS.map((key) => (
-              <li key={key} className="flex items-start gap-3">
+            {benefitLines.map((line) => (
+              <li key={line} className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[color-mix(in_oklch,var(--davinci-beam)_40%,transparent)] bg-[color-mix(in_oklch,var(--davinci-beam)_12%,transparent)]">
                   <Check className="h-3.5 w-3.5 text-[var(--davinci-beam)]" aria-hidden />
                 </span>
-                <span className="text-sm text-foreground">{t(`modal.benefits.${key}`)}</span>
+                <span className="text-sm text-foreground">{line}</span>
               </li>
             ))}
           </ul>
@@ -475,10 +500,10 @@ export function MemberUpgradeGate({
             </Button>
 
             <Link
-              href="/entities"
+              href={continueHref}
               className="inline-flex w-full items-center justify-center py-2 text-sm font-medium text-foreground underline-offset-4 hover:underline"
             >
-              {t('gate.continue_free')}
+              {continueLabel ?? t('gate.continue_free')}
             </Link>
           </div>
 

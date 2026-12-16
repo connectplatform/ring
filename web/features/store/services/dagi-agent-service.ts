@@ -25,6 +25,7 @@ import {
   resolveDagiVendorEntityId,
 } from '@/features/store/services/dagi-erp-tools'
 import { db } from '@/lib/database'
+import { findActiveEntityById } from '@/features/entities/services/entity-repository'
 
 function buildDagiSystemPrompt(vendorEntityId: string, vendorName: string): string {
   return `You are DAGI, the vendor ERP assistant for ONE bound store on Ring Platform.
@@ -80,9 +81,8 @@ export class DagiAgentService {
     const scopeError = await assertDagiScopePublic(sessionUserId, vendorEntityId)
     if (scopeError) return null
 
-    const entity = await db().findDocById<{ name?: string }>('entities', vendorEntityId)
-    const vendorName =
-      (entity.success && entity.data?.name ? String(entity.data.name) : '') || vendorEntityId
+    const entity = await findActiveEntityById<{ name?: string }>(vendorEntityId)
+    const vendorName = (entity?.name ? String(entity.name) : '') || vendorEntityId
     return { vendorEntityId, vendorName }
   }
 

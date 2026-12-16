@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react'
 import { AccountStatusTunnelListener } from '@/components/providers/account-status-tunnel-listener'
-import { GlobalIncomingCallBanner } from '@/features/chat/components/global-incoming-call-banner'
+import { GlobalIncomingCallBanner } from '@/features/calls/components/global-incoming-call-banner'
 import { GlobalIncomingGameBanner } from '@/features/peer-games/components/global-incoming-game-banner'
 
 /**

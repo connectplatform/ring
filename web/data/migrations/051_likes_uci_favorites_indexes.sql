@@ -5,13 +5,9 @@
 -- Transactional (no CONCURRENTLY) — same style as 033.
 -- ============================================================================
 
--- Likes: keep one row per (userId, targetType, targetId)
-DELETE FROM likes a
-USING likes b
-WHERE a.ctid < b.ctid
-  AND COALESCE(a.data->>'userId', '') = COALESCE(b.data->>'userId', '')
-  AND COALESCE(a.data->>'targetType', '') = COALESCE(b.data->>'targetType', '')
-  AND COALESCE(a.data->>'targetId', '') = COALESCE(b.data->>'targetId', '');
+-- Dedupe is not in this upgrade: the release runner rejects DELETE FROM.
+-- Run scripts/dedupe-opportunity-likes.mjs before the first apply when
+-- idx_likes_user_target does not exist yet.
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_likes_user_target
   ON likes ((data->>'userId'), (data->>'targetType'), (data->>'targetId'));

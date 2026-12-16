@@ -119,7 +119,7 @@ export async function runProductCommerceTool(input: {
 
   try {
     if (tool === 'cart_add') {
-      const qty = Math.max(1, Math.floor(Number(args.quantity ?? 1) || 1))
+      const requested = Math.floor(Number(args.quantity ?? 1) || 1)
       const productId = String(input.productId || '').trim()
       if (!productId) {
         return { ok: false, tool, error: 'productId required' }
@@ -128,6 +128,17 @@ export async function runProductCommerceTool(input: {
       const product = await adapter.getProductById(productId)
       if (!product) {
         return { ok: false, tool, error: 'Product not found' }
+      }
+      if (!product.inStock && !product.allowPreorder) {
+        return { ok: false, tool, error: 'Product is out of stock' }
+      }
+      const stockCap =
+        typeof product.stock === 'number' && !product.allowPreorder
+          ? Math.max(0, Math.floor(product.stock))
+          : 99
+      const qty = Math.min(99, stockCap, Math.max(1, requested))
+      if (!Number.isFinite(qty) || qty < 1) {
+        return { ok: false, tool, error: 'Product is out of stock' }
       }
       const cart = await addToServerCart(sessionUserId, productId, qty)
       return {

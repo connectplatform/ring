@@ -6,19 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { PlaylistVisibilityFields } from '@/features/mood-player/components/playlist-visibility-fields'
+import { playlistListedOnProfile } from '@/features/mood-player/listing'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { MoodPlaylist, MoodVariant, PlaylistSong } from '@/features/mood-player/schemas'
 import {
   generateMoodTrackAction,
+  importMoodTrackFromUrlAction,
   saveMoodPlaylistAction,
   type MoodPlayerActionState,
 } from '@/app/_actions/mood-player'
@@ -46,6 +41,61 @@ async function uploadMoodFile(
   return { url: json.url as string, fileId: json.fileId as string | undefined }
 }
 
+function ImportTrackControl({
+  playlistId,
+  trackKey,
+  onImported,
+}: {
+  playlistId: string
+  trackKey: string
+  onImported: (stored: { url: string; fileId?: string }) => void
+}) {
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Input
+        className="max-w-xs"
+        value={url}
+        placeholder="https://… audio"
+        onChange={(e) => setUrl(e.target.value)}
+        aria-label="Audio URL to import"
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={busy || !url.trim()}
+        onClick={() => {
+          setBusy(true)
+          setError(null)
+          const body = new FormData()
+          body.set('url', url.trim())
+          body.set('playlistId', playlistId)
+          body.set('trackKey', trackKey)
+          void importMoodTrackFromUrlAction(null, body)
+            .then((result) => {
+              if (!result.success || !result.url) {
+                setError(result.error || 'URL import failed')
+                return
+              }
+              onImported({ url: result.url, fileId: result.fileId })
+              setUrl('')
+            })
+            .catch((e) => setError(e instanceof Error ? e.message : 'URL import failed'))
+            .finally(() => setBusy(false))
+        }}
+      >
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+        Import URL
+      </Button>
+      {error ? <span className="text-xs text-destructive">{error}</span> : null}
+    </div>
+  )
+}
+
 type PlaylistEditorProps = {
   playlist: MoodPlaylist
   onSaved?: () => void
@@ -55,7 +105,10 @@ export function PlaylistEditor({ playlist, onSaved }: PlaylistEditorProps) {
   const [title, setTitle] = useState(playlist.title)
   const [description, setDescription] = useState(playlist.description || '')
   const [visibility, setVisibility] = useState(playlist.visibility)
-  const [isPrimary, setIsPrimary] = useState(Boolean(playlist.isPrimary))
+  const [showOnPage, setShowOnPage] = useState(() => playlistListedOnProfile(playlist))
+  const [isPrimary, setIsPrimary] = useState(
+    () => Boolean(playlist.isPrimary) && playlistListedOnProfile(playlist),
+  )
   const [songs, setSongs] = useState<PlaylistSong[]>(playlist.songs || [])
   const [openMoods, setOpenMoods] = useState<Record<string, boolean>>({})
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -110,7 +163,8 @@ export function PlaylistEditor({ playlist, onSaved }: PlaylistEditorProps) {
     setTitle(playlist.title)
     setDescription(playlist.description || '')
     setVisibility(playlist.visibility)
-    setIsPrimary(Boolean(playlist.isPrimary))
+    setShowOnPage(playlistListedOnProfile(playlist))
+    setIsPrimary(Boolean(playlist.isPrimary) && playlistListedOnProfile(playlist))
     setSongs(playlist.songs || [])
   }, [playlist.id, playlist.updatedAt])
 
@@ -285,28 +339,31 @@ export function PlaylistEditor({ playlist, onSaved }: PlaylistEditorProps) {
       <form action={saveAction} className="space-y-4">
         <input type="hidden" name="playlistId" value={playlist.id} />
         <input type="hidden" name="songsJson" value={JSON.stringify(songs)} />
-        <input type="hidden" name="isPrimary" value={isPrimary && visibility === 'public' ? 'true' : 'false'} />
+        <input
+          type="hidden"
+          name="isPrimary"
+          value={visibility === 'public' && showOnPage && isPrimary ? 'true' : 'false'}
+        />
+        <input
+          type="hidden"
+          name="showOnPage"
+          value={visibility === 'public' && showOnPage ? 'true' : 'false'}
+        />
+        <input type="hidden" name="visibility" value={visibility} />
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="title">Title</Label>
-            <Input id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} required />
-          </div>
-          <div className="space-y-2">
-            <Label>Visibility</Label>
-            <Select value={visibility} onValueChange={(v) => setVisibility(v as MoodPlaylist['visibility'])}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="private">Private</SelectItem>
-                <SelectItem value="unlisted">Unlisted</SelectItem>
-                <SelectItem value="public">Public</SelectItem>
-              </SelectContent>
-            </Select>
-            <input type="hidden" name="visibility" value={visibility} />
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="title">Title</Label>
+          <Input id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </div>
+        <PlaylistVisibilityFields
+          visibility={visibility}
+          onVisibilityChange={setVisibility}
+          showOnPage={showOnPage}
+          onShowOnPageChange={(next) => {
+            setShowOnPage(next)
+            setIsPrimary(next)
+          }}
+        />
 
         <div className="space-y-2">
           <Label htmlFor="description">Description</Label>
@@ -317,19 +374,6 @@ export function PlaylistEditor({ playlist, onSaved }: PlaylistEditorProps) {
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
           />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Switch
-            checked={isPrimary && visibility === 'public'}
-            onCheckedChange={setIsPrimary}
-            id="isPrimary"
-            disabled={visibility !== 'public'}
-          />
-          <Label htmlFor="isPrimary" className={visibility !== 'public' ? 'text-muted-foreground' : undefined}>
-            Primary public playlist for /[username]/player
-            {visibility !== 'public' ? ' (requires Public visibility)' : ''}
-          </Label>
         </div>
 
         <div className="space-y-3">
@@ -441,15 +485,17 @@ export function PlaylistEditor({ playlist, onSaved }: PlaylistEditorProps) {
                       {genPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                       Generate
                     </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled
-                      title="TODO: import track from URL into ring-filebase"
-                    >
-                      Import URL (soon)
-                    </Button>
+                    <ImportTrackControl
+                      playlistId={playlist.id}
+                      trackKey={song.id}
+                      onImported={(stored) =>
+                        updateSong(song.id, {
+                          fileUrl: stored.url,
+                          fileId: stored.fileId,
+                          meta: { ...song.meta, source: 'url' },
+                        })
+                      }
+                    />
                     <Button type="button" variant="ghost" size="icon" onClick={() => removeSong(song.id)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
@@ -519,6 +565,17 @@ export function PlaylistEditor({ playlist, onSaved }: PlaylistEditorProps) {
                             >
                               <Sparkles className="h-3.5 w-3.5" /> Generate
                             </Button>
+                            <ImportTrackControl
+                              playlistId={playlist.id}
+                              trackKey={`${song.id}-${mood.id}`}
+                              onImported={(stored) =>
+                                updateMood(song.id, mood.id, {
+                                  fileUrl: stored.url,
+                                  fileId: stored.fileId,
+                                  meta: { ...(mood.meta || {}), source: 'url' },
+                                })
+                              }
+                            />
                             <Button
                               type="button"
                               variant="ghost"

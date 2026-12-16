@@ -155,6 +155,50 @@ export async function chooseFulfillmentWarehouse(input: {
   })
 }
 
+export async function stockRefusalMessage(items: Array<{
+  productId: string
+  quantity: number
+  isPreorder?: boolean
+  digitalProduct?: boolean
+  instantDelivery?: boolean
+}>): Promise<string | null> {
+  const { shouldSkipPhysicalStock } = await import('@/features/store/constants/stock')
+  for (const item of items) {
+    if (!item.productId || item.quantity < 1) continue
+    if (
+      shouldSkipPhysicalStock({
+        isPreorder: item.isPreorder,
+        product: {
+          digitalProduct: item.digitalProduct,
+          instantDelivery: item.instantDelivery,
+        },
+      })
+    ) {
+      continue
+    }
+    const levels = await levelsForProduct(item.productId)
+    if (levels.length === 0) {
+      const product = await db().findDocById<{ stock?: number }>('store_products', item.productId)
+      const stock = Number(product.success && product.data ? product.data.stock ?? 0 : 0)
+      if (stock >= item.quantity) continue
+      return formatFulfillmentShortfall({
+        requested: item.quantity,
+        rows: [{ name: DEFAULT_WAREHOUSE_NAME, code: 'main', available: stock }],
+      }).message
+    }
+    const choice = await chooseFulfillmentWarehouse({
+      productId: item.productId,
+      quantity: item.quantity,
+    })
+    if (choice) continue
+    return (await explainFulfillmentShortfall({
+      productId: item.productId,
+      quantity: item.quantity,
+    })).message
+  }
+  return null
+}
+
 export async function explainFulfillmentShortfall(input: {
   productId: string
   quantity: number

@@ -23,11 +23,13 @@ export function WarehouseStockPanel({
   report,
   locale,
   allowSwitcher = false,
+  canAdjust = true,
   watch = null,
 }: {
   report: WarehouseStockReport
   locale: Locale
   allowSwitcher?: boolean
+  canAdjust?: boolean
   watch?: {
     drifted: number
     sampleIds: string[]
@@ -296,6 +298,7 @@ export function WarehouseStockPanel({
         </Card>
       </div>
 
+      {canAdjust ? (
       <Card>
         <CardHeader>
           <CardTitle>{t('adjustStock')}</CardTitle>
@@ -360,6 +363,7 @@ export function WarehouseStockPanel({
           <p className="text-sm text-muted-foreground">{t('unknownCost')}</p>
         </CardContent>
       </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

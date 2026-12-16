@@ -48,6 +48,7 @@ export const AUDIENCE_CURATED_DOCS = {
       'vault-and-privacy',
     ],
     'getting-started': [
+      'order',
       'prerequisites',
       'installation',
       'first-success',
@@ -94,6 +95,8 @@ export const AUDIENCE_CURATED_DOCS = {
       // Connect.Software voice consultant
       'trade-packs',
       'emergency-triage',
+      'phone-number',
+      'consultant-settings',
       // Reach members
       'notifications',
       'push-notifications-fcm',
@@ -146,6 +149,12 @@ export const AUDIENCE_CURATED_DOCS = {
       'playbook',
     ],
     web3: ['token-launch-jurisdictions'],
+    'use-cases': [
+      'index',
+      'missed-call-recovery',
+      'after-hours-triage',
+      'overflow-reception',
+    ],
     wallet: ['security-tips'],
     integrations: [
       'ethereum-wallets',
@@ -155,6 +164,7 @@ export const AUDIENCE_CURATED_DOCS = {
       'calendar',
       'native-apps',
       'managed-crm',
+      'call-summaries',
     ],
     niches: [
       'index',
@@ -221,6 +231,7 @@ export const AUDIENCE_CURATED_DOCS = {
       'vault-and-privacy',
     ],
     'getting-started': [
+      'order',
       'prerequisites',
       'installation',
       'migrations',
@@ -280,6 +291,8 @@ export const AUDIENCE_CURATED_DOCS = {
       // Connect.Software voice consultant
       'trade-packs',
       'emergency-triage',
+      'phone-number',
+      'consultant-settings',
       'tunnel-protocol',
       'messaging',
       'tasks',
@@ -368,8 +381,23 @@ export const AUDIENCE_CURATED_DOCS = {
       'nodus-wiki',
       'playbook',
     ],
-    integrations: ['ethereum-wallets', 'ring-filebase', 'ring-cdn'],
+    integrations: [
+      'ethereum-wallets',
+      'ring-filebase',
+      'ring-cdn',
+      // Connect.Software voice consultant
+      'calendar',
+      'native-apps',
+      'managed-crm',
+      'call-summaries',
+    ],
     web3: ['token-launch-jurisdictions'],
+    'use-cases': [
+      'index',
+      'missed-call-recovery',
+      'after-hours-triage',
+      'overflow-reception',
+    ],
     wallet: ['security-tips'],
     examples: [
       'quick-start',

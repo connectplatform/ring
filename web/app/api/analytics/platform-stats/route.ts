@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, connection } from 'next/server'
 import { auth } from '@/auth'
 import { isPlatformAdmin } from '@/features/auth/user-role'
 import { db } from '@/lib/database'
+import { countActiveEntities } from '@/features/entities/services/entity-repository'
 
 export async function GET(request: NextRequest) {
   // Ensure a database connection is established before proceeding.
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   // TODO: If db().countDocs is I/O bound, consider using React's use() hook with server actions/hooks in Next.js 14+ for more integrated data fetching.
   const [users, entities, opportunities] = await Promise.all([
     db().countDocs('users'),
-    db().countDocs('entities'),
+    countActiveEntities(),
     db().countDocs('opportunities'),
   ])
 

@@ -3,6 +3,7 @@
  */
 
 import { readOrderShipments, redactCarrierError, warehouseIdsForShipment } from '@/features/store/services/fulfillment-ledger'
+import { ZERO_WAREHOUSE_ID } from '@/features/store/constants/stock'
 
 export const ADMIN_LIST_PAGE_SIZE = 50
 
@@ -41,6 +42,7 @@ export interface AdminWarehouseShipmentDto {
   intentAt?: string
   intentDetail?: string
   parcel?: { weight: number; length: number; width: number; height: number }
+  suggested?: { weight?: number; length?: number; width?: number; height?: number }
   needsParcel: boolean
 }
 

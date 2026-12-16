@@ -179,11 +179,21 @@ export async function POST(
                 encodeSse({
                   type: 'tool_status',
                   tools: toolTurn.toolsUsed,
-                  message: 'Updating cart…',
+                  message: toolTurn.redirectTo
+                    ? 'Opening checkout…'
+                    : toolTurn.cartUpdated
+                      ? 'Updating cart…'
+                      : 'Checking your cart…',
                 }),
               )
             }
-            fullContent = toolTurn.text || context.fallbackReply
+            fullContent =
+              toolTurn.text ||
+              (toolTurn.cartUpdated
+                ? 'Added to your cart.'
+                : toolTurn.redirectTo
+                  ? 'Opening checkout so you can enter shipping and pay. No order is placed until you submit that page.'
+                  : context.fallbackReply)
             // Emit as one token burst for existing client parsers
             if (fullContent) {
               controller.enqueue(encodeSse({ type: 'token', content: fullContent }))

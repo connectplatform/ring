@@ -19,7 +19,7 @@ type RouteContext = { params: Promise<{ id: string }> }
 
 const bodySchema = z.object({
   callId: z.string().min(8).max(128),
-  event: z.enum(['ended', 'rejected', 'failed', 'missed']),
+  event: z.enum(['ended', 'rejected', 'failed', 'missed', 'answered']),
   media: z.enum(['audio', 'video']).optional(),
   peerUserName: z.string().max(120).optional(),
 })
@@ -58,6 +58,40 @@ export async function POST(request: NextRequest, context: RouteContext) {
         success: true,
         data: { deduped: true, message: null },
       })
+    }
+
+    if (parsed.event === 'answered') {
+      try {
+        await publishToUserTunnel(userId, 'calls:incoming', {
+          callId: parsed.callId,
+          conversationId,
+          fromUserId: userId,
+          media: parsed.media || 'audio',
+          reason: 'answered-elsewhere',
+        })
+      } catch {
+        /* non-fatal */
+      }
+      return NextResponse.json({ success: true, data: { deduped: false, message: null } })
+    }
+
+    if (parsed.event === 'ended') {
+      try {
+        await publishToChannel(`conversation:${conversationId}`, 'call:hangup', {
+          callId: parsed.callId,
+          fromUserId: userId,
+          media: parsed.media || 'audio',
+          reason: 'ended',
+        })
+      } catch {
+        /* non-fatal */
+      }
+      try {
+        const { clearCallLive } = await import('@/lib/redis/call-live')
+        await clearCallLive(parsed.callId)
+      } catch {
+        /* non-fatal */
+      }
     }
 
     if (parsed.event === 'rejected') {

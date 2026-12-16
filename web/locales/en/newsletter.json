@@ -1,0 +1,39 @@
+{
+  "widget": {
+    "title": "Get the weekly news",
+    "description": "A short Monday email with everything we published last week. Unsubscribe in one click.",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@example.com",
+    "submit": "Subscribe",
+    "success": "Thanks. You are subscribed.",
+    "error": "Something went wrong. Please try again.",
+    "telegram": "Prefer Telegram? Get it from our bot"
+  },
+  "unsubscribe": {
+    "pageTitle": "Unsubscribe",
+    "confirmPrompt": "Stop receiving these emails?",
+    "confirmButton": "Unsubscribe",
+    "done": "You are unsubscribed. You will not get these emails anymore.",
+    "invalid": "This unsubscribe link is invalid or expired."
+  },
+  "digest": {
+    "subject": "{siteName}: news of the week ({date})",
+    "heading": "This week on {siteName}",
+    "intro": "Here is what we published in the last {days} days.",
+    "readMore": "Read",
+    "footer": "You get this email because you subscribed to {siteName} news.",
+    "unsubscribe": "Unsubscribe",
+    "telegramHeading": "This week on {siteName}"
+  },
+  "bot": {
+    "news": {
+      "subscribed": "You are subscribed to the weekly news digest. Send /stop_news to stop.",
+      "already": "You are already subscribed. Send /stop_news to stop.",
+      "error": "Could not subscribe right now. Please try later."
+    },
+    "stopNews": {
+      "done": "You will not get the weekly news anymore. Send /news to subscribe again.",
+      "notSubscribed": "You are not subscribed. Send /news to subscribe."
+    }
+  }
+}

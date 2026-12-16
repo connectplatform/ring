@@ -28,6 +28,12 @@ export type TunnelTransportSubscribe = (options: {
 
 export interface ChannelSubscriptionRegistryOptions {
   subscribeTransport: TunnelTransportSubscribe
+  /**
+   * Releases the transport-side subscription record by id (TunnelTransportManager.unsubscribe).
+   * Without it the manager keeps every released channel in its restore list, so
+   * each reconnect re-subscribes channels nobody listens to anymore.
+   */
+  unsubscribeTransport?: (subscriptionId: string) => Promise<void> | void
   debug?: boolean
   onError?: (error: Error, channel: string) => void
 }
@@ -47,6 +53,23 @@ export function createChannelSubscriptionRegistry(
 
   const hasActiveOrPendingSubscription = (channel: string) =>
     channelSubscriptions.has(channel) || pendingSubscribes.has(channel)
+
+  /** Release one channel subscription: manager record first, then the transport. */
+  const releaseSubscription = (subscription: TunnelSubscription | undefined) => {
+    if (!subscription) {
+      return
+    }
+
+    if (options.unsubscribeTransport && typeof subscription.id === 'string') {
+      // Manager first — it performs the transport unsubscribe and deletes its record.
+      // Never let a release failure break handler teardown.
+      void Promise.resolve(options.unsubscribeTransport(subscription.id)).catch(() => {})
+    }
+
+    if (typeof subscription.unsubscribe === 'function') {
+      subscription.unsubscribe()
+    }
+  }
 
   const subscribe = (channel: string, handler: (message: TunnelMessage) => void): (() => void) => {
     const handlerKey = Symbol('handler')
@@ -71,7 +94,7 @@ export function createChannelSubscriptionRegistry(
           if (channelHandlers && channelHandlers.size > 0) {
             channelSubscriptions.set(channel, subscription)
           } else {
-            subscription.unsubscribe()
+            releaseSubscription(subscription)
           }
         })
         .catch((err) => {
@@ -95,9 +118,7 @@ export function createChannelSubscriptionRegistry(
         handlers.delete(channel)
 
         const subscription = channelSubscriptions.get(channel)
-        if (subscription && typeof subscription.unsubscribe === 'function') {
-          subscription.unsubscribe()
-        }
+        releaseSubscription(subscription)
         channelSubscriptions.delete(channel)
       }
     }
@@ -113,9 +134,7 @@ export function createChannelSubscriptionRegistry(
 
   const clearAll = () => {
     for (const subscription of channelSubscriptions.values()) {
-      if (subscription && typeof subscription.unsubscribe === 'function') {
-        subscription.unsubscribe()
-      }
+      releaseSubscription(subscription)
     }
     handlers.clear()
     channelSubscriptions.clear()

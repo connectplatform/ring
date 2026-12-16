@@ -13,6 +13,8 @@ interface UnifiedLoginInlineProps {
   variant?: 'default' | 'hero' | 'sheet'
   locale?: Locale
   initialAuthError?: string
+  /** Server-known Telegram OIDC flag. Omitted mounts keep the client providers fetch. */
+  telegramOidcConfigured?: boolean
   /** Close hosting modal before OAuth / wallet redirect. */
   onAuthAction?: () => void
 }
@@ -49,6 +51,7 @@ const UnifiedLoginInline: React.FC<UnifiedLoginInlineProps> = ({
   variant = 'default',
   locale,
   initialAuthError,
+  telegramOidcConfigured,
   onAuthAction,
 }) => {
   const tAuth = useTranslations('modules.auth')
@@ -75,6 +78,7 @@ const UnifiedLoginInline: React.FC<UnifiedLoginInlineProps> = ({
         }}
       />
       <TelegramSignInButton
+        oidcConfigured={telegramOidcConfigured}
         redirectUrl={from}
         className={sheet ? 'w-full whitespace-nowrap' : 'w-full'}
         variant="outline"

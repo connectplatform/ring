@@ -70,6 +70,10 @@ while IFS= read -r -d '' f; do
 done < <(find "$DATA_ROOT/migrations" -maxdepth 1 -name '*.sql' -print0 | sort -z)
 
 echo "==> Migrations ok=$OK fail=$FAIL"
+if [[ "$FAIL" -gt 0 ]]; then
+  echo "FATAL: $FAIL migrations failed; schema.sql was not replaced"
+  exit 1
+fi
 TABLES="$(psql_flat -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'spatial_ref_sys'")"
 echo "==> Tables: $TABLES"
 

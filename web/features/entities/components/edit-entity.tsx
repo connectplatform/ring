@@ -26,6 +26,7 @@ import Link from 'next/link'
 import { ROUTES } from '@/constants/routes'
 import { entityTypeConfigs } from '@/components/entities/entity-type-icons'
 import { resolveEntityType } from '@/lib/entities/legacy-entity-type-map'
+import { EntityMediaFields } from '@/features/entities/components/entity-media-fields'
 
 function SubmitButton() {
   const t = useTranslations('modules.entities')
@@ -63,7 +64,14 @@ export default function EditEntityForm({
   const sortedEntityTypes = [...entityTypeConfigs].sort((a, b) =>
     t(`types.${a.id}`).localeCompare(t(`types.${b.id}`))
   )
-  const resolvedType = resolveEntityType(entity.type)
+  const storedType = entity.type || ''
+  const typeInCatalog = sortedEntityTypes.some((config) => config.id === storedType)
+  const resolvedType = resolveEntityType(storedType)
+  const isLegacyType = !typeInCatalog && resolvedType !== 'other'
+  const selectType = typeInCatalog || isLegacyType ? resolvedType : storedType
+  const vendorRecord = entity as SerializedEntity & { storeLogo?: string; description?: string }
+  const initialLogo = typeof entity.logo === 'string' ? entity.logo : vendorRecord.storeLogo || ''
+  const initialShortDescription = entity.shortDescription || vendorRecord.description || ''
 
   return (
     <Card>
@@ -94,11 +102,14 @@ export default function EditEntityForm({
 
             <div>
               <Label htmlFor="type">{t('type')} *</Label>
-              <Select name="type" defaultValue={resolvedType} required>
+              <Select name="type" defaultValue={selectType} required>
                 <SelectTrigger>
                   <SelectValue placeholder={t('selectType')} />
                 </SelectTrigger>
                 <SelectContent className="max-h-[min(24rem,70vh)]">
+                  {!typeInCatalog && !isLegacyType && storedType ? (
+                    <SelectItem value={storedType}>{storedType}</SelectItem>
+                  ) : null}
                   {sortedEntityTypes.map((config) => (
                     <SelectItem key={config.id} value={config.id}>
                       {t(`types.${config.id}`)}
@@ -116,7 +127,7 @@ export default function EditEntityForm({
                 required
                 rows={3}
                 className="mt-1"
-                defaultValue={entity.shortDescription}
+                defaultValue={initialShortDescription}
               />
             </div>
 
@@ -136,7 +147,7 @@ export default function EditEntityForm({
               <Input
                 id="location"
                 name="location"
-                required
+                required={Boolean(entity.location?.trim())}
                 className="mt-1"
                 defaultValue={entity.location}
               />
@@ -174,6 +185,13 @@ export default function EditEntityForm({
                 defaultValue={entity.contactEmail ?? ''}
               />
             </div>
+
+            <EntityMediaFields
+              locale={locale}
+              entityId={entity.id}
+              initialLogo={initialLogo}
+              initialGallery={entity.gallery}
+            />
 
             <div>
               <Label>{t('tags')}</Label>

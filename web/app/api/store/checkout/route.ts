@@ -89,6 +89,20 @@ export async function POST(req: NextRequest) {
       ),
     )
 
+    const { stockRefusalMessage } = await import('@/features/store/services/warehouse-fulfillment')
+    const refusal = await stockRefusalMessage(
+      items.map((item: any) => ({
+        productId: String(item.product?.id ?? item.productId ?? ''),
+        quantity: Number(item.quantity) || 1,
+        isPreorder: Boolean(item.isPreorder),
+        digitalProduct: Boolean(item.product?.digitalProduct),
+        instantDelivery: Boolean(item.product?.instantDelivery),
+      })),
+    )
+    if (refusal) {
+      return NextResponse.json({ error: refusal }, { status: 409 })
+    }
+
     const { orderId } = await StoreOrdersService.createOrder(
       session.user.id,
       orderPayload as never,
@@ -119,8 +133,11 @@ export async function POST(req: NextRequest) {
         })
       }
     } catch (reservationError) {
-      // Insufficient configured stock — cancel the just-created order and reject.
-      await StoreOrdersService.adminUpdateOrderStatus(orderId, 'canceled')
+      await releaseReservationsForOrder(orderId)
+      const promoCounted = Boolean(isOfflineCheckout && quoted.appliedCode && quoted.discount > 0)
+      if (!promoCounted) {
+        await StoreOrdersService.removeUncountedUnpaidOrder(orderId)
+      }
       const message = reservationError instanceof Error ? reservationError.message : 'Insufficient stock'
       return NextResponse.json({ error: message }, { status: 409 })
     }

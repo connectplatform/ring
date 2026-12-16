@@ -19,9 +19,38 @@ import {
   isMyOpportunitiesInteractionView,
   matchesMyOpportunitiesView,
 } from '@/features/opportunities/lib/lifecycle-status'
+import {
+  applyOpportunityDateCursor,
+  buildMyOpportunityRailFilters,
+} from '@/features/opportunities/lib/opportunity-list-query'
 import { mapDbDocumentToSerializedOpportunity } from '@/features/opportunities/lib/opportunity-db-mapper'
 import { attachOpportunityFeedFields } from '@/features/opportunities/services/attach-opportunity-feed-fields'
 
+export type MyOpportunityRail = {
+  query?: string
+  types?: string[]
+  categories?: string[]
+}
+
+async function listSavedOpportunityIds(userId: string): Promise<string[]> {
+  const uciResult = await db().queryDocs<Record<string, unknown>>({
+    collection: 'user_content_interactions',
+    filters: [
+      { field: 'userId', operator: '==', value: userId },
+      { field: 'targetType', operator: '==', value: 'opportunity' },
+      { field: 'action', operator: '==', value: 'save' },
+    ],
+    orderBy: [{ field: 'createdAt', direction: 'desc' as const }],
+    pagination: { limit: MY_OPPORTUNITIES_FETCH_CAP },
+  })
+  return [
+    ...new Set(
+      (uciResult.success && uciResult.data ? uciResult.data : [])
+        .map(rowTargetId)
+        .filter(Boolean),
+    ),
+  ]
+}
 const MY_OPPORTUNITIES_FETCH_CAP = 200
 const MY_OPPORTUNITIES_PAGE_SIZE = 50
 
@@ -87,6 +116,7 @@ export const getUserCreatedOpportunities = cache(async (
   limit: number = MY_OPPORTUNITIES_FETCH_CAP,
   startAfter?: string,
   view: MyOpportunitiesView = 'all',
+  rail?: MyOpportunityRail,
 ): Promise<{ opportunities: SerializedOpportunity[]; lastVisible: string | null }> => {
   try {
     logger.info('Services: getUserCreatedOpportunities', { userId, limit, startAfter, view })
@@ -94,6 +124,7 @@ export const getUserCreatedOpportunities = cache(async (
     const filters: Array<{ field: string; operator: string; value: unknown }> = [
       { field: 'createdBy', operator: '=', value: userId },
       ...statusFiltersForView(view),
+      ...buildMyOpportunityRailFilters(rail ?? {}),
     ]
     await applyCreatedDateCursor(filters, startAfter)
 
@@ -132,28 +163,10 @@ export const getUserSavedOpportunities = cache(async (
   userId: string,
   limit: number = MY_OPPORTUNITIES_PAGE_SIZE,
   startAfter?: string,
+  rail?: MyOpportunityRail,
 ): Promise<{ opportunities: SerializedOpportunity[]; lastVisible: string | null }> => {
   try {
-    const uciFilters: Array<{ field: string; operator: string; value: unknown }> = [
-      { field: 'userId', operator: '==', value: userId },
-      { field: 'targetType', operator: '==', value: 'opportunity' },
-      { field: 'action', operator: '==', value: 'save' },
-    ]
-
-    const uciResult = await db().queryDocs<Record<string, unknown>>({
-      collection: 'user_content_interactions',
-      filters: uciFilters,
-      orderBy: [{ field: 'createdAt', direction: 'desc' as const }],
-      pagination: { limit: MY_OPPORTUNITIES_FETCH_CAP },
-    })
-
-    const savedIds = [
-      ...new Set(
-        (uciResult.success && uciResult.data ? uciResult.data : [])
-          .map(rowTargetId)
-          .filter(Boolean),
-      ),
-    ]
+    const savedIds = await listSavedOpportunityIds(userId)
     if (savedIds.length === 0) {
       return { opportunities: [], lastVisible: null }
     }
@@ -166,7 +179,10 @@ export const getUserSavedOpportunities = cache(async (
 
     const queryResult = await db().queryDocs({
       collection: 'opportunities',
-      filters: [{ field: 'id', operator: 'in', value: pageIds }],
+      filters: [
+        { field: 'id', operator: 'in', value: pageIds },
+        ...buildMyOpportunityRailFilters(rail ?? {}),
+      ],
     })
 
     const byId = new Map<string, SerializedOpportunity>()
@@ -201,10 +217,12 @@ export const getUserAppliedOpportunities = cache(async (
   userId: string,
   limit: number = MY_OPPORTUNITIES_PAGE_SIZE,
   startAfter?: string,
+  rail?: MyOpportunityRail,
 ): Promise<{ opportunities: SerializedOpportunity[]; lastVisible: string | null }> => {
   try {
     const filters: Array<{ field: string; operator: string; value: unknown }> = [
       { field: 'applicants', operator: 'jsonb-contains', value: [userId] },
+      ...buildMyOpportunityRailFilters(rail ?? {}),
     ]
     await applyCreatedDateCursor(filters, startAfter)
 
@@ -242,12 +260,11 @@ export const getUserAppliedOpportunities = cache(async (
 const getMyOpportunitySubmenuCounts = cache(async (userId: string): Promise<OpportunitySubmenuCounts> => {
   const postedFilter = { field: 'createdBy', operator: '=', value: userId }
   const expiredFilter = { field: 'expirationDate', operator: '<=', value: new Date() }
-  const savedFilters = [
-    { field: 'userId', operator: '==', value: userId },
-    { field: 'targetType', operator: '==', value: 'opportunity' },
-    { field: 'action', operator: '==', value: 'save' },
-  ]
   const appliedFilters = [{ field: 'applicants', operator: 'jsonb-contains', value: [userId] }]
+  const savedIds = await listSavedOpportunityIds(userId)
+  const savedFilters = savedIds.length > 0
+    ? [{ field: 'id', operator: 'in', value: savedIds }]
+    : null
 
   const [
     postedCountResult,
@@ -259,7 +276,9 @@ const getMyOpportunitySubmenuCounts = cache(async (userId: string): Promise<Oppo
   ] = await Promise.all([
     db().countDocs('opportunities', [postedFilter]),
     db().countDocs('opportunities', [postedFilter, expiredFilter]),
-    db().countDocs('user_content_interactions', savedFilters),
+    savedFilters
+      ? db().countDocs('opportunities', savedFilters)
+      : Promise.resolve({ success: true, data: 0 }),
     db().countDocs('opportunities', appliedFilters),
     getUserCreatedOpportunities(userId, MY_OPPORTUNITIES_FETCH_CAP, undefined, 'all'),
     getUserCreatedOpportunities(userId, MY_OPPORTUNITIES_FETCH_CAP, undefined, 'archived'),
@@ -294,6 +313,7 @@ export const getMyOpportunities = cache(async (
   view: MyOpportunitiesView = 'all',
   limit: number = MY_OPPORTUNITIES_PAGE_SIZE,
   startAfter?: string,
+  rail?: MyOpportunityRail,
 ): Promise<{
   opportunities: SerializedOpportunity[]
   lastVisible: string | null
@@ -314,10 +334,10 @@ export const getMyOpportunities = cache(async (
   try {
     const pagePromise =
       view === 'saved'
-        ? getUserSavedOpportunities(userId, limit, startAfter)
+        ? getUserSavedOpportunities(userId, limit, startAfter, rail)
         : view === 'applied'
-          ? getUserAppliedOpportunities(userId, limit, startAfter)
-          : getUserCreatedOpportunities(userId, limit, startAfter, view)
+          ? getUserAppliedOpportunities(userId, limit, startAfter, rail)
+          : getUserCreatedOpportunities(userId, limit, startAfter, view, rail)
 
     const [page, counts] = await Promise.all([
       pagePromise,

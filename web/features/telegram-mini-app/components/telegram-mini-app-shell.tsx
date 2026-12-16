@@ -1,17 +1,19 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { signIn } from 'next-auth/react'
+import { signIn, useSession } from 'next-auth/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { withLocale } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
 import type { TelegramMiniAppTabConfig } from '@/lib/ring-config-types'
+import { cn } from '@/lib/utils'
 import TelegramMiniAppTabNav, { TG_MINI_APP_TAB_NAV_HEIGHT } from './telegram-mini-app-tab-nav'
 import { getTelegramWebApp, TELEGRAM_WEB_APP_SCRIPT_SRC } from '../lib/telegram-web-app'
 import { isTgMiniAppRootPath } from '../lib/telegram-mini-app-paths'
 import { parseStartParam, readStartParamFromLocation } from '../lib/start-param'
 import { getTelegramMiniAppConfig } from '../lib/telegram-mini-app-config'
+import { shouldSkipTelegramMiniAppSignIn } from '../lib/telegram-session-guard'
 
 /** Bounded wait for `Telegram.WebApp.initData` after the async script loads. */
 const INIT_DATA_WAIT_MS = 2000
@@ -26,6 +28,15 @@ export type TelegramMiniAppShellProps = {
   badges?: Record<string, number>
   /** Optional brand header (L3 passes logo or title). */
   header?: ReactNode
+  /**
+   * Clone-owned bottom nav (L3 feature-local component). When set it replaces the
+   * config-driven tab nav. The clone keeps its own nav, the kit keeps auth boot.
+   */
+  bottomNav?: ReactNode
+  /** CSS height for `bottomNav` (sets `--mobile-bottom-nav-h`). Defaults to the kit nav height. */
+  bottomNavHeight?: string
+  /** Rendered while the session resolves (for example an instant greeting skeleton). */
+  loadingFallback?: ReactNode
   /** Route `startapp` payloads on first open at the root. Default true. */
   routeStartParam?: boolean
   className?: string
@@ -46,13 +57,21 @@ async function waitForInitData(): Promise<string> {
  * loads telegram-web-app.js, exchanges `initData` through the existing
  * `telegram-miniapp` CredentialsProvider (server verifies the WebAppData HMAC),
  * refreshes the router, routes the `startapp` payload once, and renders the
- * config-driven tab nav. Theme and safe-area painting stay in the L1 chrome sync.
+ * config-driven tab nav (or a clone `bottomNav`). Theme and safe-area painting stay
+ * in the L1 chrome sync.
+ *
+ * Session guard: signIn is skipped only when the current session already belongs to the
+ * same Telegram user. Any other session (none, another account, a browser login without
+ * telegramId) is replaced by the verified Telegram user.
  */
 export default function TelegramMiniAppShell({
   children,
   tabs,
   badges,
   header,
+  bottomNav,
+  bottomNavHeight,
+  loadingFallback,
   routeStartParam = true,
   className,
 }: TelegramMiniAppShellProps) {
@@ -60,23 +79,28 @@ export default function TelegramMiniAppShell({
   const router = useRouter()
   const pathname = usePathname() || ''
   const locale = useLocale() as Locale
+  const { data: session, status: sessionStatus } = useSession()
   const [bootError, setBootError] = useState<'authFailed' | null>(null)
   const [ready, setReady] = useState(false)
   const didAuth = useRef(false)
   const resolvedTabs = tabs ?? getTelegramMiniAppConfig().tabs
-  const hasNav = resolvedTabs.length > 0
+  const hasCustomNav = bottomNav != null
+  const hasNav = hasCustomNav || resolvedTabs.length > 0
+  const navHeight = hasCustomNav && bottomNavHeight ? bottomNavHeight : TG_MINI_APP_TAB_NAV_HEIGHT
+  const sessionTelegramId = (session?.user as { telegramId?: string } | undefined)?.telegramId
 
   useEffect(() => {
     const root = document.documentElement
     root.setAttribute('data-tg-mini-app-kit', '')
-    if (hasNav) root.style.setProperty('--mobile-bottom-nav-h', TG_MINI_APP_TAB_NAV_HEIGHT)
+    if (hasNav) root.style.setProperty('--mobile-bottom-nav-h', navHeight)
     return () => {
       root.removeAttribute('data-tg-mini-app-kit')
       root.style.removeProperty('--mobile-bottom-nav-h')
     }
-  }, [hasNav])
+  }, [hasNav, navHeight])
 
   useEffect(() => {
+    if (sessionStatus === 'loading') return
     let cancelled = false
     async function boot() {
       if (didAuth.current) {
@@ -87,14 +111,17 @@ export default function TelegramMiniAppShell({
         const initData = await waitForInitData()
         if (cancelled) return
         if (initData) {
-          const res = await signIn('telegram-miniapp', { initData, redirect: false })
-          if (cancelled) return
-          if (res?.error) {
-            setBootError('authFailed')
-            return
+          const initUserId = getTelegramWebApp()?.initDataUnsafe?.user?.id
+          if (!shouldSkipTelegramMiniAppSignIn(sessionTelegramId, initUserId)) {
+            const res = await signIn('telegram-miniapp', { initData, redirect: false })
+            if (cancelled) return
+            if (res?.error) {
+              setBootError('authFailed')
+              return
+            }
+            router.refresh()
           }
           didAuth.current = true
-          router.refresh()
         }
       } catch {
         if (!cancelled) setBootError('authFailed')
@@ -106,7 +133,7 @@ export default function TelegramMiniAppShell({
     return () => {
       cancelled = true
     }
-  }, [router])
+  }, [router, sessionStatus, sessionTelegramId])
 
   useEffect(() => {
     if (!ready || !routeStartParam || !isTgMiniAppRootPath(pathname)) return
@@ -134,7 +161,7 @@ export default function TelegramMiniAppShell({
   }, [ready, routeStartParam, pathname, locale, router])
 
   return (
-    <div className={`min-h-screen bg-background text-foreground ${className ?? ''}`}>
+    <div className={cn('min-h-screen bg-background text-foreground', className)}>
       <script src={TELEGRAM_WEB_APP_SCRIPT_SRC} async />
       {header}
       <div className={hasNav ? 'pb-[var(--mobile-bottom-nav-h,4.25rem)]' : undefined}>
@@ -146,12 +173,14 @@ export default function TelegramMiniAppShell({
         ) : ready ? (
           children
         ) : (
-          <div className="mx-auto max-w-md px-4 py-16 text-center text-muted-foreground" aria-live="polite">
-            {t('opening')}
-          </div>
+          loadingFallback ?? (
+            <div className="mx-auto max-w-md px-4 py-16 text-center text-muted-foreground" aria-live="polite">
+              {t('opening')}
+            </div>
+          )
         )}
       </div>
-      {hasNav ? <TelegramMiniAppTabNav tabs={resolvedTabs} badges={badges} /> : null}
+      {hasCustomNav ? bottomNav : hasNav ? <TelegramMiniAppTabNav tabs={resolvedTabs} badges={badges} /> : null}
     </div>
   )
 }

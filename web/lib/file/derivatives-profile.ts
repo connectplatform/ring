@@ -44,7 +44,8 @@ export function resolveDerivativesProfileForPurpose(
     return 'none'
   }
 
-  if (p.startsWith('news') || p.includes('news-')) return 'news'
+  // Entity covers use the news ladder so RingBase can emit the 1200×630 `og` derivative.
+  if (p.startsWith('news') || p.includes('news-') || p === 'entity:media') return 'news'
   if (p === 'vendor:product-media' || p.includes('product') || p.includes('store')) {
     if (ct.startsWith('video/')) return 'none'
     return 'product'

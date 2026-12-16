@@ -5,6 +5,85 @@ export type ShipmentSnapshot = {
   status?: string
 }
 
+export const ORDER_MILESTONES = ['new', 'paid', 'processing', 'shipped', 'delivered'] as const
+
+export type OrderMilestone = (typeof ORDER_MILESTONES)[number]
+
+/** Index of the current milestone. Completed counts as delivered. Canceled is -1. */
+export function orderMilestoneIndex(status: string | undefined): number {
+  if (status === 'canceled' || status === 'cancelled') return -1
+  if (status === 'completed' || status === 'delivered') return ORDER_MILESTONES.length - 1
+  const index = ORDER_MILESTONES.indexOf(status as OrderMilestone)
+  return index >= 0 ? index : 0
+}
+
+export type StatusLogIcon = 'receipt' | 'card' | 'package' | 'truck' | 'pin' | 'check' | 'x' | 'clock'
+
+export type StatusLogEntry = {
+  id: string
+  at?: string
+  icon: StatusLogIcon
+  kind: 'placed' | 'payment' | 'status' | 'tracking'
+  detail?: string
+}
+
+export function buildOrderStatusLog(input: {
+  createdAt?: string
+  status?: string
+  payment?: { status?: string; paidAt?: string; method?: string }
+  shipments?: Array<{ number?: string; status?: string; history?: Array<{ status?: string; date?: string }> }>
+}): StatusLogEntry[] {
+  const entries: StatusLogEntry[] = []
+  if (input.createdAt) {
+    entries.push({ id: 'placed', at: input.createdAt, icon: 'receipt', kind: 'placed' })
+  }
+  if (input.payment?.method || input.payment?.status) {
+    const paid = input.payment.status === 'paid' || input.payment.status === 'refunded'
+    entries.push({
+      id: 'payment',
+      at: input.payment.paidAt,
+      icon: input.payment.status === 'failed' ? 'x' : paid ? 'check' : 'clock',
+      kind: 'payment',
+      detail: [input.payment.method, input.payment.status].filter(Boolean).join(' · '),
+    })
+  }
+  const status = input.status
+  if (status && status !== 'new') {
+    const icon: StatusLogIcon =
+      status === 'canceled' || status === 'cancelled'
+        ? 'x'
+        : status === 'shipped'
+          ? 'truck'
+          : status === 'delivered' || status === 'completed'
+            ? 'pin'
+            : status === 'paid'
+              ? 'check'
+              : 'package'
+    entries.push({ id: `status-${status}`, icon, kind: 'status', detail: status })
+  }
+  for (const shipment of input.shipments || []) {
+    const history = shipment.history || []
+    if (history.length === 0 && (shipment.number || shipment.status)) {
+      entries.push({
+        id: `ship-${shipment.number || shipment.status}`,
+        icon: 'truck',
+        kind: 'tracking',
+        detail: [shipment.number, shipment.status].filter(Boolean).join(' · '),
+      })
+    }
+    history.forEach((entry, index) => {
+      entries.push({
+        id: `track-${shipment.number || 'ship'}-${index}`,
+        at: entry.date,
+        icon: 'pin',
+        kind: 'tracking',
+        detail: [entry.status, shipment.number].filter(Boolean).join(' · '),
+      })
+    })
+  }
+  return entries
+}
+
 export type OpportunityOffer = {
   id: string
   title: string

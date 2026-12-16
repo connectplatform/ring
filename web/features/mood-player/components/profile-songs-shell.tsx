@@ -29,6 +29,7 @@ import { MoodPlayer } from '@/features/mood-player/components/mood-player'
 import { NewPlaylistForm } from '@/features/mood-player/components/new-playlist-form'
 import { deleteMoodPlaylistAction } from '@/app/_actions/mood-player'
 import { songHasPlayableAudio } from '@/features/mood-player/lib/resolve-active-track'
+import { playlistListedOnProfile } from '@/features/mood-player/listing'
 
 export type ProfileSongsShellProps = {
   playlists: MoodPlaylist[]
@@ -198,9 +199,9 @@ export function ProfileSongsShell({
                       {n} playable · {p.songs?.length || 0} songs · {p.visibility}
                     </p>
                   </div>
-                  {p.isPrimary ? (
+                  {playlistListedOnProfile(p) ? (
                     <Badge variant="outline" className="shrink-0 text-[10px]">
-                      primary
+                      on page
                     </Badge>
                   ) : null}
                 </button>
@@ -237,7 +238,7 @@ export function ProfileSongsShell({
                 <>
                   <h2 className="text-lg font-semibold">{selected.title}</h2>
                   <Badge variant="secondary">{selected.visibility}</Badge>
-                  {selected.isPrimary ? <Badge variant="outline">primary</Badge> : null}
+                  {playlistListedOnProfile(selected) ? <Badge variant="outline">on page</Badge> : null}
                   <div className="ml-auto flex flex-wrap gap-2">
                     {publicSongsHref ? (
                       <Button asChild variant="outline" size="sm">

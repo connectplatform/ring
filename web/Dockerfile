@@ -93,6 +93,46 @@ LABEL maintainer="Ring Platform Team <insight@ring-platform.org>"
 LABEL version="1.70.0"
 LABEL description="Ring Platform - Professional Networking with Web3 Integration"
 
+# Install system dependencies required for native npm modules (align with ring-connect-software / ring-zemna-ai)
+RUN apk add --no-cache \
+    libc6-compat \
+    python3 \
+    make \
+    g++ \
+    git
+
+# Create app directory
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY --from=deps /app/node_modules ./node_modules
+
+# Copy source code (.dockerignore excludes host node_modules)
+COPY . .
+# Layer1 commits ring-config.json; fallback to template only if somehow absent
+RUN if [ ! -f ring-config.json ]; then \
+      if [ -f ring-config.template.json ]; then cp ring-config.template.json ring-config.json; \
+      else echo "FATAL: missing ring-config.json in image context" >&2; exit 1; \
+      fi; \
+    fi
+# Guard: never bake a DX symlink into the image
+RUN if [ -L ring-config.json ]; then echo "FATAL: ring-config.json must not be a symlink" >&2; exit 1; fi
+
+# Copy environment template and create build-time env
+COPY env.local.template env.local.template
+
+# -----------------------------------------------------------------------------
+# Clone-specific build arguments and environment (one block, kept together).
+#
+# Order matters for disk space. Every clone bakes this Dockerfile on the same
+# BuildKit builder with its own values. An ARG/ENV placed above a step changes
+# that step's cache key per clone, so the step gets stored once per clone instead
+# of once for the fleet. Keep this whole block BELOW the shared steps (apk add,
+# COPY package*.json, COPY --from=deps node_modules) and ABOVE `npm run build`.
+# NEXT_PUBLIC_* is inlined into the client bundle by `next build`, so it must be
+# ENV in this stage before the build runs. Nothing above this block may read
+# these variables.
+# -----------------------------------------------------------------------------
 # Build arguments
 ARG NODE_ENV=production
 ARG NEXT_TELEMETRY_DISABLED=1
@@ -321,6 +361,13 @@ ENV LLM_PROVIDER=${LLM_PROVIDER}
 ENV POLYGON_RPC_URL=${POLYGON_RPC_URL}
 # ENV WALLET_ENCRYPTION_KEY=${WALLET_ENCRYPTION_KEY}  # Runtime injection via K8s secrets
 
+# Locale routing is inlined by Next at build. Clone CI passes the composed
+# ring-config pair; a bare Layer1 build keeps English as the unprefixed locale.
+ARG NEXT_PUBLIC_DEFAULT_LOCALE=en
+ARG NEXT_PUBLIC_SUPPORTED_LOCALES=en,uk,ru,es,de
+ENV NEXT_PUBLIC_DEFAULT_LOCALE=${NEXT_PUBLIC_DEFAULT_LOCALE}
+ENV NEXT_PUBLIC_SUPPORTED_LOCALES=${NEXT_PUBLIC_SUPPORTED_LOCALES}
+
 # Tunnel deploy target (NEXT_PUBLIC_* must be set at build for client bundle)
 ARG RING_DEPLOY_TARGET=k8s
 ARG NEXT_PUBLIC_RING_DEPLOY_TARGET=k8s
@@ -330,34 +377,6 @@ ENV RING_DEPLOY_TARGET=${RING_DEPLOY_TARGET}
 ENV NEXT_PUBLIC_RING_DEPLOY_TARGET=${NEXT_PUBLIC_RING_DEPLOY_TARGET}
 ENV NEXT_PUBLIC_TUNNEL_WEBSOCKET_ENABLED=${NEXT_PUBLIC_TUNNEL_WEBSOCKET_ENABLED}
 ENV NEXT_PUBLIC_RING_OVERLAY_VERSION=${NEXT_PUBLIC_RING_OVERLAY_VERSION}
-
-# Install system dependencies required for native npm modules (align with ring-connect-software / ring-zemna-ai)
-RUN apk add --no-cache \
-    libc6-compat \
-    python3 \
-    make \
-    g++ \
-    git
-
-# Create app directory
-WORKDIR /app
-
-COPY package.json package-lock.json ./
-COPY --from=deps /app/node_modules ./node_modules
-
-# Copy source code (.dockerignore excludes host node_modules)
-COPY . .
-# Layer1 commits ring-config.json; fallback to template only if somehow absent
-RUN if [ ! -f ring-config.json ]; then \
-      if [ -f ring-config.template.json ]; then cp ring-config.template.json ring-config.json; \
-      else echo "FATAL: missing ring-config.json in image context" >&2; exit 1; \
-      fi; \
-    fi
-# Guard: never bake a DX symlink into the image
-RUN if [ -L ring-config.json ]; then echo "FATAL: ring-config.json must not be a symlink" >&2; exit 1; fi
-
-# Copy environment template and create build-time env
-COPY env.local.template env.local.template
 
 # Build-time: skip Next.js in-build TypeScript (CI runs `npm run type-check` separately).
 ENV SKIP_TYPE_CHECK=1

@@ -8,7 +8,8 @@ import type { SerializedEntity } from '@/features/entities/types'
 import type { Locale } from '@/i18n/shared'
 import { ROUTES } from '@/constants/routes'
 import Link from 'next/link'
-import { Plus, Building2, Search, Pencil, Trash2, Store } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, Store } from 'lucide-react'
+import { EntityDirectoryCard } from '@/features/entities/components/entity-directory-card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
@@ -205,54 +206,32 @@ export default function MyEntitiesWrapper({
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-6">
               {filteredEntities.map((entity) => (
-                <Card key={entity.id}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Building2 className="w-5 h-5 shrink-0 text-muted-foreground" />
-                        <CardTitle className="text-lg truncate">
-                          <Link
-                            href={ROUTES.ENTITY(entity.id, locale)}
-                            className="hover:underline"
-                          >
-                            {entity.name}
-                          </Link>
-                        </CardTitle>
-                      </div>
-                      {entity.storeActivated && (
-                        <Badge variant="outline">{t('storeActive', { defaultValue: 'Store' })}</Badge>
-                      )}
-                    </div>
-                    <CardDescription className="line-clamp-2">
-                      {entity.shortDescription}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-wrap gap-2">
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={ROUTES.ENTITY(entity.id, locale)}>
-                        {t('viewEntity', { defaultValue: 'View' })}
-                      </Link>
-                    </Button>
-                    {session?.user?.id === entity.addedBy && (
+                <div key={entity.id} className="space-y-3">
+                  <EntityDirectoryCard entity={entity} />
+                  <div className="flex flex-wrap items-center gap-2 px-1">
+                    {entity.storeActivated ? (
+                      <Badge variant="outline">{t('storeActive', { defaultValue: 'Store' })}</Badge>
+                    ) : null}
+                    {session?.user?.id === entity.addedBy ? (
                       <>
                         <Button asChild size="sm" variant="secondary">
                           <Link href={ROUTES.ENTITY_EDIT(entity.id, locale)}>
-                            <Pencil className="w-3 h-3 mr-1" />
+                            <Pencil className="mr-1 h-3 w-3" />
                             {t('editEntity', { defaultValue: 'Edit' })}
                           </Link>
                         </Button>
                         <Button asChild size="sm" variant="destructive">
                           <Link href={ROUTES.ENTITY_DELETE(entity.id, locale)}>
-                            <Trash2 className="w-3 h-3 mr-1" />
+                            <Trash2 className="mr-1 h-3 w-3" />
                             {t('deleteEntity', { defaultValue: 'Delete' })}
                           </Link>
                         </Button>
                       </>
-                    )}
-                  </CardContent>
-                </Card>
+                    ) : null}
+                  </div>
+                </div>
               ))}
             </div>
           )}

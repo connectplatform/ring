@@ -101,9 +101,10 @@ export function OpportunityTypeSelectorClient({
       return
     }
     if (layout === 'embedded') {
-      router.push(ROUTES.OPPORTUNITIES(locale) as '/opportunities')
+      // next-intl router.push rejects the Link href union (AppHref). This tile is a static pathname.
+      router.push('/opportunities')
     }
-  }, [onClose, layout, router, locale])
+  }, [onClose, layout, router])
 
   // Escape + eventBus for overlay / mobile-sheet
   useEffect(() => {

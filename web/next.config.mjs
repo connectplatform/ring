@@ -311,7 +311,9 @@ const nextConfig = {
     '@firebase/firestore',
     'next-auth',
     '@auth/core',
-    '@auth/firebase-adapter'
+    '@auth/firebase-adapter',
+    '@livekit/components-react',
+    'livekit-client',
   ],
   // Note: serverRuntimeConfig removed in Next.js 16 - use process.env instead
   // Custom server (server.ts): omit standalone unless explicitly requested (e.g. legacy CI).
@@ -326,6 +328,7 @@ const nextConfig = {
     'nodemailer',
     '@react-email/render',
     '@react-email/components',
+    'livekit-server-sdk',
   ],
   outputFileTracingIncludes: {
     '**/*': [

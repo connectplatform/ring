@@ -6,7 +6,11 @@
  */
 
 import { cache } from 'react'
-import { db } from '@/lib/database'
+import {
+  countActiveEntities,
+  findActiveEntityById,
+  queryActiveEntities,
+} from '@/features/entities/services/entity-repository'
 import { SerializedEntity } from '@/features/entities/types'
 import {
   mapDbDocumentToSerializedEntity,
@@ -18,8 +22,7 @@ import {
  */
 export const getVendorEntity = cache(async (userId: string): Promise<SerializedEntity | null> => {
   try {
-    const result = await db().queryDocs({
-      collection: 'entities',
+    const result = await queryActiveEntities({
       filters: [
         { field: 'addedBy', operator: '=', value: userId },
         { field: 'storeActivated', operator: '=', value: true },
@@ -45,7 +48,7 @@ export const getVendorEntity = cache(async (userId: string): Promise<SerializedE
  */
 export const hasVendorEntity = cache(async (userId: string): Promise<boolean> => {
   try {
-    const countResult = await db().countDocs('entities', [
+    const countResult = await countActiveEntities([
       { field: 'addedBy', operator: '=', value: userId },
       { field: 'storeActivated', operator: '=', value: true },
     ])
@@ -63,8 +66,7 @@ export const hasVendorEntity = cache(async (userId: string): Promise<boolean> =>
  */
 export const getVendorEntities = cache(async (userId: string): Promise<SerializedEntity[]> => {
   try {
-    const result = await db().queryDocs({
-      collection: 'entities',
+    const result = await queryActiveEntities({
       filters: [
         { field: 'addedBy', operator: '=', value: userId },
         { field: 'storeActivated', operator: '=', value: true },
@@ -89,17 +91,17 @@ export const getVendorEntities = cache(async (userId: string): Promise<Serialize
  */
 export const getVendorEntityById = cache(async (entityId: string): Promise<SerializedEntity | null> => {
   try {
-    const result = await db().findDocById('entities', entityId)
+    const result = await findActiveEntityById(entityId)
 
-    if (!result.success || !result.data) {
+    if (!result) {
       return null
     }
 
-    if (!result.data.storeActivated) {
+    if (!result.storeActivated) {
       return null
     }
 
-    return mapDbDocumentToSerializedEntity(result.data)
+    return mapDbDocumentToSerializedEntity(result)
   } catch (error) {
     console.error('Error fetching vendor entity by ID:', error)
     return null
@@ -115,8 +117,7 @@ export const getVendorEntitiesByStatus = cache(async (
   limit: number = 50,
 ): Promise<SerializedEntity[]> => {
   try {
-    const result = await db().queryDocs({
-      collection: 'entities',
+    const result = await queryActiveEntities({
       filters: [
         { field: 'storeActivated', operator: '=', value: true },
         { field: 'storeStatus', operator: '=', value: storeStatus },
@@ -150,16 +151,16 @@ export interface VendorEntityStats {
 export const getVendorEntityStats = cache(async (): Promise<VendorEntityStats> => {
   try {
     const [total, active, pending, suspended] = await Promise.all([
-      db().countDocs('entities', [{ field: 'storeActivated', operator: '=', value: true }]),
-      db().countDocs('entities', [
+      countActiveEntities([{ field: 'storeActivated', operator: '=', value: true }]),
+      countActiveEntities([
         { field: 'storeActivated', operator: '=', value: true },
         { field: 'storeStatus', operator: '=', value: 'open' },
       ]),
-      db().countDocs('entities', [
+      countActiveEntities([
         { field: 'storeActivated', operator: '=', value: true },
         { field: 'storeStatus', operator: '=', value: 'pending' },
       ]),
-      db().countDocs('entities', [
+      countActiveEntities([
         { field: 'storeActivated', operator: '=', value: true },
         { field: 'storeStatus', operator: '=', value: 'suspended' },
       ]),

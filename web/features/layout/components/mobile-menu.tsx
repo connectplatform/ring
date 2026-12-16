@@ -403,7 +403,6 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
             <Switch
               checked={theme === 'dark'}
               onCheckedChange={toggleTheme}
-              className="data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-blue-500 data-[state=checked]:to-purple-600"
             />
           </div>
 

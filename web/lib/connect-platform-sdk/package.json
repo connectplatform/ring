@@ -22,7 +22,7 @@
     "typescript"
   ],
   "author": "Ring Platform Team",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "dependencies": {
     "axios": "^1.13.5",
     "bert-js": "^0.1.0",

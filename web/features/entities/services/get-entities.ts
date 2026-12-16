@@ -25,6 +25,8 @@ import { computePaginationCursor } from '@/lib/pagination/cursor-pagination'
 import { filterEntitiesForDiscovery, buildEntityVisibilityFilters, canViewEntity } from '@/features/entities/lib/entity-visibility-filter'
 import { entityMatchesVerificationFilter } from '@/features/entities/lib/entity-verification-resolver'
 import { getUserBlockedEntityIds } from '@/features/entities/services/entity-moderation'
+import { notDeletedEntityFilter } from '@/features/entities/lib/entity-lifecycle'
+import { queryActiveEntities } from '@/features/entities/services/entity-repository'
 import { cache } from 'react'
 
 /**
@@ -186,7 +188,9 @@ export const getEntitiesForRole = cache(async (
       const dbFilters = whereConditions.map((condition: any) => ({
         field: condition.field,
         operator: condition.operator === '==' ? '=' : condition.operator,
-        value: condition.value
+        value: condition.value,
+        // Keep null-safe negation for the soft-delete filter (missing key = not deleted).
+        ...(condition.missingMatches ? { missingMatches: true } : {}),
       }))
 
       // Actually perform query against the datastore.
@@ -427,8 +431,9 @@ export const getConfidentialEntities = cache(async (
 
     const { limit, sort, filter, page } = params
 
-    // Build filters - always require isConfidential=true; optionally add status.
-    const dbFilters: Array<{ field: string; operator: string; value: unknown }> = [
+    // Build filters - always require isConfidential=true; exclude soft-deleted; optionally add status.
+    const dbFilters: Array<{ field: string; operator: string; value: unknown; missingMatches?: boolean }> = [
+      notDeletedEntityFilter(),
       { field: 'isConfidential', operator: '=', value: true },
     ]
 
@@ -550,8 +555,7 @@ export const getEntitiesByIds = cache(async (
     let documents: SerializedEntity[] = []
     try {
       // Simple 'IN' query for listed ids (efficient in RDBMS if indices are configured).
-      const result = await db().queryDocs({
-        collection: 'entities',
+      const result = await queryActiveEntities({
         filters: [{ field: 'id', operator: 'in', value: entityIds }],
       })
 

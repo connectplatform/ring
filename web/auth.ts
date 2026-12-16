@@ -73,6 +73,7 @@ import {
   authCallbackUrlCookieName,
   authCsrfTokenCookieName,
   authSessionTokenCookieName,
+  authUsesSecureCookies,
 } from "@/lib/auth/auth-cookie-names"
 
 // Auth.js v5 + Next.js 16: handlers live at app/api/auth/[...nextauth]/route.ts;
@@ -145,13 +146,7 @@ const nextAuthApp = NextAuth({
   // `npm run start` sets NODE_ENV=production but local AUTH_URL is often http://localhost —
   // Firefox will not send `__Secure-` / Secure cookies over HTTP → /api/* 401 + client NetworkError.
   ...(() => {
-    const authUrl = process.env.AUTH_URL || process.env.NEXTAUTH_URL || ''
-    const useSecureCookies =
-      process.env.AUTH_USE_SECURE_COOKIES === 'true'
-        ? true
-        : process.env.AUTH_USE_SECURE_COOKIES === 'false'
-          ? false
-          : process.env.NODE_ENV === 'production' && authUrl.startsWith('https://')
+    const useSecureCookies = authUsesSecureCookies()
     return {
       useSecureCookies,
       cookies: {
@@ -246,7 +241,7 @@ const nextAuthApp = NextAuth({
           if (verified.ok === false) {
             // WhatsApp verify already bumps attempt_count (self-issued hash path).
             // Telegram Gateway tracks attempts remotely — bump locally for TG only.
-            if (challenge.channel !== 'whatsapp') {
+            if (challenge.channel !== 'whatsapp' && challenge.channel !== 'telegram_bot') {
               await bumpPhoneChallengeAttempt(challenge.id)
             }
             await expirePhoneChallengeIfMaxAttempts(challenge.id)

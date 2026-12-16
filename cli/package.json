@@ -21,7 +21,7 @@
     "deployment"
   ],
   "author": "Ring Platform Team",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "dependencies": {
     "commander": "^12.0.0"
   },

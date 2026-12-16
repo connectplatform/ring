@@ -16,7 +16,7 @@ import { logger } from '@/lib/logger'
 import { revalidatePath } from 'next/cache'
 
 export type PhoneVerificationState = {
-  provider: 'telegram_gateway' | 'whatsapp' | 'sms_fallback'
+  provider: 'telegram_gateway' | 'telegram_bot' | 'whatsapp' | 'sms_fallback'
   requestId: string
   status: 'pending' | 'sent' | 'verified' | 'failed' | 'expired'
   attempts: number
@@ -60,11 +60,12 @@ export async function startPhoneOtp(rawPhone: string) {
     }
   }
 
-  // WA self-issued codes need phone_login_tokens.code_hash for verifyPhoneOtpCode
-  if (sent.channel === 'whatsapp') {
+  const needsHash = sent.channel === 'whatsapp' || sent.channel === 'telegram_bot'
+  if (needsHash) {
     if (!sent.rawCode?.trim()) {
-      logger.error('PhoneOTP: WhatsApp send missing rawCode — refusing challenge', {
+      logger.error('PhoneOTP: self-issued send missing rawCode — refusing challenge', {
         userId: session.user.id,
+        channel: sent.channel,
       })
       return {
         success: false as const,
@@ -74,7 +75,7 @@ export async function startPhoneOtp(rawPhone: string) {
     await insertPhoneLoginToken({
       phone: sent.phone,
       requestId: sent.requestId,
-      channel: 'whatsapp',
+      channel: sent.channel,
       userId: session.user.id,
       expiresIn: '3 minutes',
       rawCode: sent.rawCode,
@@ -82,7 +83,12 @@ export async function startPhoneOtp(rawPhone: string) {
   }
 
   const verification: PhoneVerificationState = {
-    provider: sent.channel === 'whatsapp' ? 'whatsapp' : 'telegram_gateway',
+    provider:
+      sent.channel === 'whatsapp'
+        ? 'whatsapp'
+        : sent.channel === 'telegram_bot'
+          ? 'telegram_bot'
+          : 'telegram_gateway',
     requestId: sent.requestId,
     status: 'sent',
     attempts: 0,
@@ -146,9 +152,11 @@ export async function confirmPhoneOtp(code: string) {
   const channel =
     verification.provider === 'whatsapp'
       ? 'whatsapp'
-      : verification.provider === 'sms_fallback'
-        ? 'sms_stub'
-        : 'telegram_gateway'
+      : verification.provider === 'telegram_bot'
+        ? 'telegram_bot'
+        : verification.provider === 'sms_fallback'
+          ? 'sms_stub'
+          : 'telegram_gateway'
 
   const checked = await verifyPhoneOtpCode({
     requestId: verification.requestId,
@@ -169,7 +177,7 @@ export async function confirmPhoneOtp(code: string) {
     return { success: false as const, error: checked.error }
   }
 
-  if (channel === 'whatsapp') {
+  if (channel === 'whatsapp' || channel === 'telegram_bot') {
     const row = await getOpenPhoneChallengeByRequestId(verification.requestId)
     if (row?.id) await markPhoneChallengeUsed(row.id)
   }

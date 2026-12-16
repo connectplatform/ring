@@ -8,12 +8,19 @@ import {
   parseUserRolesArray,
   resolveSessionUserRole,
 } from '@/features/auth/user-role'
+import { isEntityDeleted, notDeletedEntityFilter } from '@/features/entities/lib/entity-lifecycle'
 
 // Define visible states for an entity.
 export type EntityVisibility = SerializedEntity['visibility']
 
 // Generic database filter type.
-export type DbFilter = { field: string; operator: string; value: unknown }
+export type DbFilter = {
+  field: string
+  operator: string
+  value: unknown
+  /** Negation matches rows that do not store the field (see DatabaseFilter). */
+  missingMatches?: boolean
+}
 
 // Context object to capture necessary data for entity visibility evaluation.
 export interface EntityVisibilityContext {
@@ -29,6 +36,8 @@ export interface EntityViewRow {
   isConfidential?: boolean
   addedBy?: string
   moderationStatus?: EntityModerationStatus
+  /** Lifecycle marker — `'deleted'` rows are never visible outside the admin console. */
+  status?: string
 }
 
 // Maps user roles to which visibilities are accessible to them.
@@ -98,13 +107,15 @@ export function getAllowedEntityVisibilityValues(
 
 /**
  * DB-layer where() filters for entities a user can see.
+ * - Excludes soft-deleted entities (always, every role).
  * - Adds visibility clause.
  * - If user can't see confidential, adds clause to ensure isConfidential false.
  */
 export function buildEntityVisibilityFilters(
   role: string | null | undefined,
+  options: { includeDeleted?: boolean } = {},
 ): DbFilter[] {
-  const filters: DbFilter[] = []
+  const filters: DbFilter[] = options.includeDeleted ? [] : [notDeletedEntityFilter()]
   const allowed = getAllowedEntityVisibilityValues(role)
   const parsed = parseUserRolesArray(role) ?? UserRolesArray.visitor
 
@@ -130,6 +141,12 @@ export function canViewEntity(
   entity: EntityViewRow,
   ctx: Pick<EntityVisibilityContext, 'userRole'>,
 ): boolean {
+  // Soft-deleted entities are never viewable — admins included (the admin console
+  // reads them through the admin repository, not through this visibility path).
+  if (isEntityDeleted(entity)) {
+    return false
+  }
+
   // Ensure the userRole supplied is a valid/known value.
   const userRole = assertKnownUserRole(ctx.userRole)
 
@@ -165,6 +182,11 @@ export function isEntityVisibleInDiscovery(
   ctx: EntityVisibilityContext,
 ): boolean {
   const userRole = assertKnownUserRole(ctx.userRole)
+
+  // Soft-deleted entities never appear in discovery for anyone.
+  if (isEntityDeleted(entity)) {
+    return false
+  }
 
   // Admins can always see everything.
   if (isPlatformAdmin(userRole)) {

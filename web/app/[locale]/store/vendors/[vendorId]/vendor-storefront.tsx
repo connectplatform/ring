@@ -32,16 +32,23 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar' // TODO: vendor avatar
 import { cn } from '@/lib/utils'
+import { useStore } from '@/features/store/context'
+import { isStorePromoCodeActive, type StorePromoCode, type VendorFreeShippingPromotion } from '@/features/store/types/promotions'
 
 interface VendorStorefrontProps {
   locale: string
   vendorEntity: any // TODO: Type vendorEntity properly
   products: any[]   // TODO: Type products properly
+  freeShipping?: VendorFreeShippingPromotion
+  promoCodes?: StorePromoCode[]
 }
 
-export default function VendorStorefront({ locale, vendorEntity, products }: VendorStorefrontProps) {
+export default function VendorStorefront({ locale, vendorEntity, products, freeShipping, promoCodes = [] }: VendorStorefrontProps) {
   const t = useTranslations('vendor.storefront')
   const tConfig = useTranslations('config')
+  const { setAppliedPromoCode } = useStore()
+  const activeCodes = promoCodes.filter((code) => isStorePromoCodeActive(code))
+  const showBanner = freeShipping?.mode === 'always' || freeShipping?.mode === 'conditional' || activeCodes.length > 0
 
   // Non-blocking tab transitions (React 19)
   const [isPending, startTransition] = useTransition()
@@ -150,6 +157,27 @@ export default function VendorStorefront({ locale, vendorEntity, products }: Ven
         </div>
       </div>
 
+      {showBanner ? (
+        <div className="border-b bg-muted/40">
+          <div className="container mx-auto flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+            {freeShipping?.mode === 'always' ? <span className="font-medium">{t('promo.alwaysFree')}</span> : null}
+            {freeShipping?.mode === 'conditional' ? (
+              <span className="font-medium">{t('promo.freeOver', { amount: freeShipping.minOrderAmount ?? 0 })}</span>
+            ) : null}
+            {activeCodes.map((code) => (
+              <button
+                key={code.id || code.code}
+                type="button"
+                className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold"
+                onClick={() => setAppliedPromoCode(code.code)}
+              >
+                {code.code} · {t('promo.apply')}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {/* === Main Tabs Content === */}
       <div className="container mx-auto px-0 py-0">
         {/* TODO: Consider using React 19 <Tab> components with async streaming for heavy content */}
@@ -173,7 +201,7 @@ export default function VendorStorefront({ locale, vendorEntity, products }: Ven
               <Card>
                 <CardContent className="flex flex-col items-center justify-center py-16">
                   <Store className="w-16 h-16 text-muted-foreground mb-4" />
-                  <p className="text-lg text-muted-foreground">No products available yet</p>
+                  <p className="text-lg text-muted-foreground">{t('emptyProducts')}</p>
                 </CardContent>
               </Card>
             ) : (
@@ -197,7 +225,7 @@ export default function VendorStorefront({ locale, vendorEntity, products }: Ven
                           {product.price.toFixed(2)} {product.currency}
                         </p>
                         {/* TODO: Add handler for add-to-cart with optimistic update/state */}
-                        <Button size="sm">Add to Cart</Button>
+                        <Button size="sm">{t('addToCart')}</Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -218,7 +246,7 @@ export default function VendorStorefront({ locale, vendorEntity, products }: Ven
                 {/* Categories list (if any) */}
                 {categories.length > 0 && (
                   <div>
-                    <h3 className="font-semibold text-lg mb-3">Categories</h3>
+                    <h3 className="font-semibold text-lg mb-3">{t('about.categories')}</h3>
                     <div className="flex flex-wrap gap-2">
                       {categories.map((cat: string) => (
                         <Badge key={cat} variant="secondary">{cat}</Badge>
@@ -236,7 +264,7 @@ export default function VendorStorefront({ locale, vendorEntity, products }: Ven
               <CardContent className="pt-6">
                 {/* TODO: Implement fetching and streaming of reviews (React 19 Suspense boundary) */}
                 <p className="text-center text-muted-foreground py-8">
-                  No reviews yet. Be the first to review this vendor!
+                  {t('reviewsEmpty')}
                 </p>
               </CardContent>
             </Card>

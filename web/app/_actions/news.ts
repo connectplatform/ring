@@ -241,7 +241,11 @@ export async function saveArticle(
     // Save or update the article tip content (+ versions on edit)
     let result = mode === 'create' 
       ? await createNewsArticle(articleData)
-      : await updateNewsArticle(articleId, articleData)
+      // Admin form is authoritative for media: an empty asset means "cleared" (null), not "omitted"
+      : await updateNewsArticle(articleId, {
+          ...articleData,
+          featuredImageAsset: articleData.featuredImageAsset ?? null,
+        })
 
     if (!result.success) {
       return {

@@ -12,7 +12,7 @@ import {
   getMoodPlaylistById,
   listMoodPlaylistsByOwner,
   updateMoodPlaylist,
-  importTrackFromUrlStub,
+  importTrackFromUrl,
 } from '@/features/mood-player/service'
 import type { MoodPlaylist, PlaylistSong } from '@/features/mood-player/schemas'
 import { LEGACY_ROUTES } from '@/constants/routes'
@@ -54,6 +54,7 @@ export async function createMoodPlaylistAction(
     if (!title) return { error: 'Title is required' }
     const description = String(formData.get('description') || '').trim() || undefined
     const visibility = (String(formData.get('visibility') || 'private') as MoodPlaylist['visibility'])
+    const showOnPage = formData.get('showOnPage') === 'true'
     const playlist = await createMoodPlaylist({
       ownerId: userId,
       username,
@@ -61,9 +62,14 @@ export async function createMoodPlaylistAction(
       description,
       visibility,
       songs: [],
-      isPrimary: formData.get('isPrimary') === 'true',
+      showOnPage,
+      isPrimary: showOnPage && formData.get('isPrimary') === 'true',
     })
     revalidatePath(LEGACY_ROUTES.PROFILE_SONGS)
+    if (username) {
+      revalidatePath(LEGACY_ROUTES.PUBLIC_PROFILE(username))
+      revalidatePath(LEGACY_ROUTES.PUBLIC_PROFILE_PLAYER(username))
+    }
     return { success: true, playlistId: playlist.id }
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Create failed' }
@@ -82,7 +88,8 @@ export async function saveMoodPlaylistAction(
     const title = String(formData.get('title') || '').trim()
     const description = String(formData.get('description') || '').trim()
     const visibility = String(formData.get('visibility') || 'private') as MoodPlaylist['visibility']
-    const isPrimary = formData.get('isPrimary') === 'true'
+    const showOnPage = formData.get('showOnPage') === 'true'
+    const isPrimary = showOnPage && formData.get('isPrimary') === 'true'
     const songsRaw = String(formData.get('songsJson') || '[]')
     let songs: PlaylistSong[] = []
     try {
@@ -95,6 +102,7 @@ export async function saveMoodPlaylistAction(
       title: title || undefined,
       description,
       visibility,
+      showOnPage,
       isPrimary,
       // Only set when present — avoid clearing username with undefined
       ...(username ? { username } : {}),
@@ -102,6 +110,7 @@ export async function saveMoodPlaylistAction(
     })
     revalidatePath(LEGACY_ROUTES.PROFILE_SONGS)
     if (username) {
+      revalidatePath(LEGACY_ROUTES.PUBLIC_PROFILE(username))
       revalidatePath(LEGACY_ROUTES.PUBLIC_PROFILE_PLAYER(username))
     }
     return { success: true, playlistId }
@@ -181,16 +190,27 @@ export async function generateMoodTrackAction(
   }
 }
 
-/** Stub — URL import not production-ready. */
 export async function importMoodTrackFromUrlAction(
   _prev: MoodPlayerActionState | null,
   formData: FormData
 ): Promise<MoodPlayerActionState> {
   const url = String(formData.get('url') || '').trim()
+  const playlistId = String(formData.get('playlistId') || '').trim()
+  const trackKey = String(formData.get('trackKey') || '').trim()
   if (!url) return { error: 'URL is required' }
+  if (!playlistId || !trackKey) return { error: 'playlistId and trackKey are required' }
   try {
-    await importTrackFromUrlStub(url)
-    return { success: true }
+    const session = await auth()
+    const userId = session?.user?.id
+    if (!userId) return { error: 'Unauthorized' }
+    const stored = await importTrackFromUrl({
+      url,
+      playlistId,
+      trackKey,
+      userId,
+      role: (session.user as { role?: string }).role,
+    })
+    return { success: true, url: stored.url, fileId: stored.fileId, playlistId, songId: trackKey }
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'URL import unavailable' }
   }

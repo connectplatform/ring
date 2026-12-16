@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import React from 'react'
 
 import { Order } from '@/features/store/types'
-import StoreWrapper from '@/components/wrappers/store-wrapper'
+import RingRightRailLayout from '@/components/layout/ring-right-rail-layout'
+import { DavinciCenterPane } from '@/components/layout/davinci-center-pane'
 import { isValidLocale, defaultLocale, type Locale } from '@/i18n/shared'
 import { routing } from '@/i18n/routing'
 import { setRequestLocale } from 'next-intl/server'
@@ -69,8 +70,9 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
 
   // Order exists: display order details inside store context wrapper
   return (
-    <StoreWrapper locale={validLocale}>
-      <div>
+    <RingRightRailLayout flushCenterPane showRightRail={false}>
+      <DavinciCenterPane>
+      <div className="px-4 py-8 sm:px-5 lg:px-6">
         <h1 className="text-2xl font-semibold mb-4">Order #{order.id}</h1>
         <div className="space-y-2">
           <div className="text-sm">Status: {order.status}</div>
@@ -113,16 +115,18 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
           ) : null}
           <div className="text-sm font-medium mt-4">Items</div>
           <div className="space-y-1">
-            {/* Map through order items and render them */}
-            {order.items?.map((item, idx) => (
-              <div key={idx} className="flex items-center justify-between text-sm">
-                <div>{item.name} × {item.quantity}</div>
-                <div>{item.price} {item.currency}</div>
-              </div>
-            ))}
+            {Array.isArray(order.items)
+              ? order.items.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-sm">
+                    <div>{item.name} × {item.quantity}</div>
+                    <div>{item.price} {item.currency}</div>
+                  </div>
+                ))
+              : null}
           </div>
         </div>
       </div>
-    </StoreWrapper>
+      </DavinciCenterPane>
+    </RingRightRailLayout>
   )
 }

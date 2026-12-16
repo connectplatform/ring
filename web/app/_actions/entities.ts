@@ -14,8 +14,21 @@ import {
   assertKnownUserRole,
 } from '@/features/auth/user-role'
 import { canCreateEntity } from '@/features/entities/lib/entity-permissions'
-import { updateEntity as updateEntityService } from '@/features/entities/services/update-entity'
 import { executeUnifiedUpload } from '@/lib/uploads/server/upload-core'
+import {
+  parseEntityGalleryField,
+  parseEntityLogoField,
+  submittedEntityLocation,
+  submittedEntityType,
+} from '@/features/entities/lib/entity-directory-presentation'
+import { validateEntityFields } from '@/features/entities/lib/entity-form-validation'
+
+function isNextRedirect(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const digest = 'digest' in error ? String((error as { digest?: unknown }).digest || '') : ''
+  const message = error instanceof Error ? error.message : ''
+  return digest.includes('NEXT_REDIRECT') || message.includes('NEXT_REDIRECT')
+}
 
 export interface EntityFormState {
   success?: boolean
@@ -62,18 +75,10 @@ export async function createEntity(
   const website = formData.get('website') as string
   const contactEmail = formData.get('contactEmail') as string
   const isConfidential = formData.get('isConfidential') === 'true'
-  const logoFile = formData.get('logo') as File
-  // Avatar-style logo uploader posts the resolved media URL (hidden input).
-  const logoUrlField = (formData.get('entityLogoUrl') as string | null)?.trim()
-  const logoUrl =
-    logoUrlField && /^https?:\/\//i.test(logoUrlField) ? logoUrlField : ''
-  // GenerativeMediaField entity photos (comma URLs) → entity.gallery entries.
-  const photosRaw = (formData.get('entityImages') as string | null)?.trim() || ''
-  const photoUrls = photosRaw
-    .split(',')
-    .map((u) => u.trim())
-    .filter((u) => /^https?:\/\//i.test(u))
-  const entityGallery = photoUrls.map((url) => ({ description: '', url }))
+  const logoFile = formData.get('logo')
+  let logoUrl = parseEntityLogoField(formData.get('entityLogoUrl')) || ''
+  const entityGallery =
+    parseEntityGalleryField(formData.get('entityImages'), formData.get('entityImagesGallery')) || []
   const tagsString = formData.get('tags') as string
 
   // --- Server-side validation of input data ---
@@ -111,7 +116,26 @@ export async function createEntity(
     }
   }
 
+  let nextPath = ''
   try {
+    // Upload a legacy file field before the row exists so a failed upload can be retried
+    // without leaving a duplicate entity behind.
+    if (!logoUrl && logoFile instanceof File && logoFile.size > 0) {
+      const uploadResult = await executeUnifiedUpload({
+        file: logoFile,
+        meta: {
+          purpose: 'entity:logo',
+          fileName: logoFile.name,
+        },
+      })
+      if (uploadResult.success === false) {
+        return {
+          error: uploadResult.error || 'Failed to upload logo. Please try again.',
+        }
+      }
+      logoUrl = uploadResult.url
+    }
+
     // Parse tag list into array, trimming whitespace and removing empty entries.
     const tags = tagsString
       ? tagsString.split(',').map(tag => tag.trim()).filter(Boolean)
@@ -131,8 +155,8 @@ export async function createEntity(
       location: entityLocation.trim(),
       website: website?.trim() || '',
       contactEmail: contactEmail?.trim() || '',
-      // Widget path: logo URL already uploaded via /api/uploads (Avatar uploader);
-      // legacy file path: logo handled after record creation below.
+      // Logo and gallery URLs are uploaded before this write. A failed upload returns
+      // above, before createEntityService, so retrying does not insert a second row.
       logo: logoUrl,
       ...(entityGallery.length > 0 ? { gallery: entityGallery } : {}),
       tags: tags || [],
@@ -155,48 +179,23 @@ export async function createEntity(
     // Call the service to create the entity.
     const newEntity = await createEntityService(entityData)
 
-    // If a logo file was uploaded, handle the upload and attach logo URL.
-    if (logoFile && logoFile.size > 0) {
-      const uploadResult = await executeUnifiedUpload({
-        file: logoFile,
-        meta: {
-          purpose: 'entity:logo',
-          scope: {
-            entityId: newEntity.id,
-          },
-          fileName: logoFile.name,
-        },
-      })
-
-      if (uploadResult.success === false) {
-        // On upload error, inform user.
-        return {
-          error: uploadResult.error || 'Failed to upload logo. Please try again.',
-        }
-      }
-
-      // Attach uploaded logo URL onto entity via update service.
-      await updateEntityService(newEntity.id, {
-        logo: uploadResult.url,
-      })
-    }
-
     // Logging for monitoring or audit.
     console.log('Entity created successfully:', {
       id: newEntity.id,
       name: newEntity.name,
     })
 
-    // On success, redirect user to main entities list.
-    // TODO: With React 19's startTransition/useOptimistic, we could potentially optimistically update client UI.
-    redirect(ROUTES.ENTITIES(locale))
+    nextPath = ROUTES.ENTITIES(locale)
   } catch (error) {
+    if (isNextRedirect(error)) throw error
     // On error, log and return generic error message for security.
     console.error('Error creating entity:', error)
     return {
       error: 'An unexpected error occurred. Please try again.',
     }
   }
+
+  redirect(nextPath)
 }
 
 // Updates selected entity with editable fields and after permission check.
@@ -226,6 +225,7 @@ export async function updateEntity(
     return { error: 'Entity ID is required' }
   }
 
+  let nextUpdatePath = ''
   try {
     // Import dynamic services to avoid unnecessary module load on other server actions
     const { updateEntity: updateEntityService } = await import(
@@ -261,26 +261,16 @@ export async function updateEntity(
     const tagsString = formData.get('tags') as string
 
     // --- Server-side validation as in creation ---
-    const fieldErrors: Record<string, string> = {}
-
-    if (!name?.trim()) {
-      fieldErrors.name = 'Name is required'
-    }
-    if (!type) {
-      fieldErrors.type = 'Type is required'
-    }
-    if (!shortDescription?.trim()) {
-      fieldErrors.shortDescription = 'Short description is required'
-    }
-    if (!entityLocation?.trim()) {
-      fieldErrors.location = 'Location is required'
-    }
-    if (website && !/^https?:\/\/.+/.test(website)) {
-      fieldErrors.website = 'Website must be a valid URL'
-    }
-    if (contactEmail && !/\S+@\S+\.\S+/.test(contactEmail)) {
-      fieldErrors.contactEmail = 'Please enter a valid email address'
-    }
+    const locationUpdate = submittedEntityLocation(entity.location || '', entityLocation || '')
+    // Shared with the admin console (features/entities/lib/entity-form-validation.ts).
+    const fieldErrors = validateEntityFields({
+      name,
+      type,
+      shortDescription,
+      website,
+      contactEmail,
+      locationMissing: locationUpdate.missing,
+    })
 
     if (Object.keys(fieldErrors).length > 0) {
       return { fieldErrors }
@@ -291,13 +281,20 @@ export async function updateEntity(
       ? tagsString.split(',').map(tag => tag.trim()).filter(Boolean)
       : []
 
+    const logo = parseEntityLogoField(formData.get('entityLogoUrl'))
+    const gallery = parseEntityGalleryField(
+      formData.get('entityImages'),
+      formData.get('entityImagesGallery'),
+      entity.gallery,
+    )
+
     // --- Prepare the update payload for fields which can be edited ---
     const updateData = {
       name: name.trim(),
-      type: type as any,
+      type: submittedEntityType(String(entity.type || ''), type || '') as any,
       shortDescription: shortDescription.trim(),
       fullDescription: fullDescription?.trim() || '',
-      location: entityLocation.trim(),
+      location: locationUpdate.value,
       ...(String(formData.get('parentEntityId') || '').trim()
         ? { parentEntityId: String(formData.get('parentEntityId')).trim() }
         : {}),
@@ -306,25 +303,31 @@ export async function updateEntity(
       tags: tags || [],
       isConfidential,
       visibility: isConfidential ? 'confidential' as const : 'public' as const,
+      ...(logo !== undefined ? { logo } : {}),
+      ...(gallery !== undefined ? { gallery } : {}),
     }
 
     // --- Perform update in DB/service layer. ---
     await updateEntityService(entityId, updateData)
+    if (logo !== undefined) {
+      const { deleteReplacedFileUrl } = await import('@/lib/file/delete-replaced-file')
+      await deleteReplacedFileUrl(entity.logo, logo)
+    }
 
     // Logging for devops/monitoring
     console.log('Entity updated successfully:', { id: entityId, name: updateData.name })
 
-    // Redirect to entity update status page
-    redirect(
-      ROUTES.ENTITY_STATUS('update', 'success', locale) + `?id=${entityId}`
-    )
+    nextUpdatePath = ROUTES.ENTITY_STATUS('update', 'success', locale) + `?id=${entityId}`
   } catch (error) {
+    if (isNextRedirect(error)) throw error
     // Error handling for unexpected errors, forwarding error message if available.
     console.error('Error updating entity:', error)
     return {
       error: error instanceof Error ? error.message : 'Failed to update entity',
     }
   }
+
+  redirect(nextUpdatePath)
 }
 
 // Handles soft or hard deletion of an entity, permission checked.

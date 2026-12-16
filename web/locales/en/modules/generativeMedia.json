@@ -10,6 +10,7 @@
   "enabledSwipe": "Swipe",
   "primaryAlt": "Primary media",
   "primaryHint": "Primary media — used as thumbnail / main image.",
+  "useAsCover": "Use as cover",
   "maxItems": "Maximum {count} media items",
   "uploadFailed": "Upload failed",
   "title": "Generate media",

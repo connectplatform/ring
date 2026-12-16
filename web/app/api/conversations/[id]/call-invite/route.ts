@@ -19,6 +19,7 @@ const bodySchema = z.object({
   media: z.enum(['audio', 'video']),
   peerUserId: z.string().min(1),
   fromUserName: z.string().max(120).optional(),
+  transport: z.enum(['livekit', 'peer']).optional(),
 })
 
 const conversationService = new ConversationService()
@@ -69,6 +70,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       fromUserName: parsed.fromUserName || session.user.name || 'User',
       media: parsed.media,
       peerUserId: parsed.peerUserId,
+      transport: parsed.transport ?? 'peer',
     }
 
     const inviteKey = `call:invite:${conversationId}:${parsed.callId}`
@@ -126,6 +128,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
                 conversationId,
                 fromUserId,
                 media: parsed.media,
+                transport: parsed.transport ?? 'peer',
               },
             },
             channels: [NotificationChannel.PUSH, NotificationChannel.IN_APP],

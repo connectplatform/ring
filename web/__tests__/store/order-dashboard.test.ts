@@ -1,4 +1,10 @@
-import { readBuyerShipment, readOpportunityOffer, readPromotionConditions } from '@/features/store/lib/order-dashboard'
+import {
+  buildOrderStatusLog,
+  orderMilestoneIndex,
+  readBuyerShipment,
+  readOpportunityOffer,
+  readPromotionConditions,
+} from '@/features/store/lib/order-dashboard'
 
 describe('readBuyerShipment', () => {
   it('reads the first warehouse waybill', () => {
@@ -16,6 +22,25 @@ describe('readBuyerShipment', () => {
       number: '59000000000011',
       status: 'Received',
     })
+  })
+})
+
+describe('order status log', () => {
+  it('marks packing as the current milestone and keeps canceled off the track', () => {
+    expect(orderMilestoneIndex('processing')).toBe(2)
+    expect(orderMilestoneIndex('completed')).toBe(4)
+    expect(orderMilestoneIndex('canceled')).toBe(-1)
+  })
+
+  it('includes payment and Nova Post tracking rows', () => {
+    const entries = buildOrderStatusLog({
+      createdAt: '2026-12-07T11:14:00.000Z',
+      status: 'processing',
+      payment: { method: 'card', status: 'pending' },
+      shipments: [{ number: '2040001', history: [{ status: 'In the city', date: '2026-12-08T09:00:00.000Z' }] }],
+    })
+    expect(entries.map((entry) => entry.kind)).toEqual(['placed', 'payment', 'status', 'tracking'])
+    expect(entries[3]?.detail).toContain('2040001')
   })
 })
 

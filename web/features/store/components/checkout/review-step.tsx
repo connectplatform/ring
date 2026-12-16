@@ -2,7 +2,7 @@
 import React from 'react'
 import { useTranslations } from 'next-intl'
 import { useStore } from '@/features/store/context'
-import { DEFAULT_STORE_SETTINGS, quoteFromSettings } from '@/features/store/types/store-settings'
+import { DEFAULT_STORE_SETTINGS, listVendorShippingFees, quoteFromSettings } from '@/features/store/types/store-settings'
 import { priceCartLine, cartLineVendorId } from '@/features/store/lib/cart-pricing'
 import {
   MAIN_CURRENCY,
@@ -121,6 +121,26 @@ export function ReviewStep({
             <span>{t('shipping')}</span>
             <span>{quote.shipping <= 0 ? t('free') : formatMainToActive(quote.shipping)}</span>
           </div>
+          {listVendorShippingFees({
+            lines: cartItems.map((item) => {
+              const raw = item.finalPrice || parseFloat(String(item.product.price)) || 0
+              const from = resolveStorePriceCurrency((item.product.currency || mainCurrency) as StorePaymentMethods)
+              return {
+                unitPrice: convertPrice(raw, from, mainCurrency),
+                quantity: item.quantity,
+                promotions: item.product.promotions,
+                vendorEntityId: cartLineVendorId(item.product),
+                vendorName: item.product.vendorName,
+              }
+            }),
+            settings,
+            method: shippingMethod,
+          }).map((row) => (
+            <div key={row.vendorEntityId} className="flex items-center justify-between pl-3 text-xs text-muted-foreground">
+              <span>{t('shippingByVendor', { vendor: row.vendorName })}</span>
+              <span>{row.fee <= 0 ? t('vendorShippingFree') : formatMainToActive(row.fee)}</span>
+            </div>
+          ))}
           <div className="flex items-center justify-between pt-2">
             <span className="font-semibold text-lg">{t('total')}</span>
             <span className="font-bold text-xl text-primary">

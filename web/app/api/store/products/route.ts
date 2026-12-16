@@ -83,7 +83,19 @@ export async function GET(request: Request) {
 
   try {
     const url = new URL(request.url)
-    
+
+    const idsParam = (url.searchParams.get('ids') || '').trim()
+    if (idsParam) {
+      const wanted = [...new Set(idsParam.split(',').map((id) => id.trim()).filter(Boolean))].slice(0, 40)
+      const catalog = await getCachedProductCatalog()
+      const byId = new Map(catalog.map((product) => [product.id, product]))
+      const items = wanted.flatMap((id) => {
+        const product = byId.get(id)
+        return product ? [{ id: product.id, name: product.name }] : []
+      })
+      return NextResponse.json({ items })
+    }
+
     // Parse query parameters - NEW FORMAT (supports filters!)
     const search = (url.searchParams.get('search') || '').toLowerCase()
     const categoriesParam = url.searchParams.get('categories') || ''
@@ -96,7 +108,9 @@ export async function GET(request: Request) {
     const currency = (url.searchParams.get('currency') || '').toUpperCase()
     const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '24', 10) || 24, 1), 100)
     const afterId = url.searchParams.get('afterId') || ''
+    const entityId = (url.searchParams.get('entityId') || '').trim()
     const { NICHE_FILTER_PARAMS, applyNicheFilters } = await import('@/features/store/niche/niche-filters')
+    const { resolveVendorEntityId } = await import('@/features/store/lib/product-document')
     const niche: Record<string, string> = {}
     for (const key of NICHE_FILTER_PARAMS) {
       const value = url.searchParams.get(key)?.trim()
@@ -122,6 +136,12 @@ export async function GET(request: Request) {
 
     // Apply filters
     let filteredProducts = allProducts
+
+    if (entityId) {
+      filteredProducts = filteredProducts.filter(
+        (product) => resolveVendorEntityId(product as unknown as Record<string, unknown>) === entityId,
+      )
+    }
 
     // Filter by search
     if (search) {

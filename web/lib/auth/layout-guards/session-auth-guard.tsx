@@ -1,6 +1,7 @@
 import { auth } from '@/auth'
 import { resolveSessionAccountStatus } from '@/lib/auth/resolve-session-account-status'
 import { localizedRedirect } from '@/lib/i18n-server-redirect'
+import { isPublicReadProtectedGroupPath } from '@/lib/auth/proxy-session-gate'
 import { stripLocaleFromPathname } from '@/lib/proxy-intl'
 import { ROUTES } from '@/constants/routes'
 import { headers } from 'next/headers'
@@ -11,27 +12,6 @@ import type { Locale } from '@/i18n/shared'
 interface SessionAuthGuardProps {
   locale: Locale
   children: React.ReactNode
-}
-
-function isPublicReadProtectedGroupPath(strippedPathname: string): boolean {
-  if (strippedPathname === '/entities' || strippedPathname === '/opportunities') {
-    return true
-  }
-  if (
-    /^\/entities\/[^/]+$/.test(strippedPathname) &&
-    strippedPathname !== '/entities/add' &&
-    strippedPathname !== '/entities/my'
-  ) {
-    return true
-  }
-  if (
-    /^\/opportunities\/[^/]+$/.test(strippedPathname) &&
-    strippedPathname !== '/opportunities/add' &&
-    strippedPathname !== '/opportunities/my'
-  ) {
-    return true
-  }
-  return false
 }
 
 /** Browser path plus query, so login can return to `/entities/add` or `/opportunities/add?type=…`. */

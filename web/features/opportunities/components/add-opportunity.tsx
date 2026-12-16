@@ -38,8 +38,12 @@ import {
   ChevronUp,
   Info,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Globe,
+  BadgeCheck,
+  Lock,
 } from 'lucide-react'
+import { SelectorToggle } from '@/components/ring-widgets/selector-toggle'
 import { hasConfidentialAccess, hasMemberPrivileges, resolveSessionUserRole } from '@/features/auth/user-role'
 import { canSetAnonymousPoster } from '@/features/opportunities/lib/opportunity-identity'
 import { getAllowedVisibilityValues } from '@/features/opportunities/lib/opportunity-visibility-filter'
@@ -782,34 +786,46 @@ function AddOpportunityFormContent({ opportunityType, initialOpportunity }: AddO
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-4 space-y-6">
-                        <div>
-                          <Label htmlFor="visibility" className="flex items-center space-x-2">
-                            <span>{t('visibilityLabel', { defaultValue: 'Visibility' })}</span>
+                        <div className="space-y-2">
+                          <Label id="visibility-label">
+                            {t('visibilityLabel', { defaultValue: 'Visibility' })}
                           </Label>
-                          <Select
+                          <SelectorToggle
+                            size="sm"
+                            equalWidth
+                            className="w-full"
+                            ariaLabel={t('visibilityLabel', { defaultValue: 'Visibility' })}
                             value={visibility}
-                            onValueChange={(value) => {
-                              const next = value as OpportunityVisibility
+                            onValueChange={(next) => {
                               setVisibility(next)
                               if (!canSetAnonymousPoster(userRole, next)) {
                                 setAnonymousPoster(false)
                               }
                             }}
-                          >
-                            <SelectTrigger id="visibility" className="mt-2 h-12">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {visibilityOptions.map((option) => (
-                                <SelectItem key={option} value={option}>
-                                  {option === 'public' && t('visibilityPublic', { defaultValue: 'Public' })}
-                                  {option === 'subscriber' && t('visibilitySubscriber', { defaultValue: 'Subscribers' })}
-                                  {option === 'member' && t('visibilityMember', { defaultValue: 'Members' })}
-                                  {option === 'confidential' && t('visibilityConfidential', { defaultValue: 'Confidential listing' })}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            options={visibilityOptions.map((option) => ({
+                              value: option,
+                              label:
+                                option === 'public'
+                                  ? t('visibilityPublic', { defaultValue: 'Public' })
+                                  : option === 'subscriber'
+                                    ? t('visibilitySubscriber', { defaultValue: 'Subscribers' })
+                                    : option === 'member'
+                                      ? t('visibilityMember', { defaultValue: 'Members' })
+                                      : option === 'confidential'
+                                        ? t('confidential', { defaultValue: 'Confidential' })
+                                        : option,
+                              icon:
+                                option === 'public'
+                                  ? Globe
+                                  : option === 'subscriber'
+                                    ? BadgeCheck
+                                    : option === 'member'
+                                      ? Users
+                                      : option === 'confidential'
+                                        ? Lock
+                                        : undefined,
+                            }))}
+                          />
                         </div>
 
                         {canPostAnonymous ? (

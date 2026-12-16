@@ -23,6 +23,7 @@ export type CrmPageContext = Extract<
   | 'crm-tasks'
   | 'crm-task-escrows'
   | 'crm-settings'
+  | 'crm-subscriptions'
 >
 
 const CRM_TABS: Array<{
@@ -39,6 +40,7 @@ const CRM_TABS: Array<{
   { id: 'crm-tasks', href: ROUTES.ADMIN_CRM_TASKS, labelKey: 'emailTasks' },
   { id: 'crm-task-escrows', href: ROUTES.ADMIN_CRM_TASK_ESCROWS, labelKey: 'crmTaskEscrows', adminOnly: true },
   { id: 'crm-analytics', href: ROUTES.ADMIN_CRM_ANALYTICS, labelKey: 'emailAnalytics', adminOnly: true },
+  { id: 'crm-subscriptions', href: ROUTES.ADMIN_CRM_SUBSCRIPTIONS, labelKey: 'crmSubscriptions', adminOnly: true },
   { id: 'crm-settings', href: ROUTES.ADMIN_CRM_SETTINGS, labelKey: 'aiCrm.settings' },
 ]
 

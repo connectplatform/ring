@@ -1005,8 +1005,10 @@ cmd_sync_urls() {
 cmd_setup_db() {
     print_step 1 1 "Create clone database + apply data/schema.sql"
 
-    if [[ ! -f "$SCRIPT_DIR/scripts/setup-clone-db.sh" ]]; then
-        print_error "Missing scripts/setup-clone-db.sh"
+    RING_REPO="$(cd "$SCRIPT_DIR/.." && pwd)"
+    SETUP_DB="$RING_REPO/scripts/setup-clone-db.sh"
+    if [[ ! -f "$SETUP_DB" ]]; then
+        print_error "Missing $SETUP_DB"
         exit 1
     fi
     if [[ ! -f "$SCRIPT_DIR/data/schema.sql" ]]; then
@@ -1032,7 +1034,7 @@ cmd_setup_db() {
         args+=(--create-role)
     fi
 
-    bash "$SCRIPT_DIR/scripts/setup-clone-db.sh" "${args[@]}"
+    bash "$SETUP_DB" "${args[@]}"
 
     # Upsert DATABASE_URL into .env.local when local defaults apply
     if [[ -f "$SCRIPT_DIR/.env.local" ]]; then

@@ -127,7 +127,13 @@
       "telegram": {
         "orders": {
           "enabled": false,
-          "statuses": ["paid", "processing", "shipped", "completed", "canceled"]
+          "statuses": [
+            "paid",
+            "processing",
+            "shipped",
+            "completed",
+            "canceled"
+          ]
         }
       }
     },
@@ -298,6 +304,29 @@
         "secretEnvPrefix": "CRM_CHANNEL_PRIMARY"
       }
     ]
+  },
+  "newsletter": {
+    "enabled": false,
+    "_comment": "Email + Telegram subscriptions and weekly /news digest. Needs migration 061. senderChannelId = emailCrm.channels[].id; excludedChannelIds can never send bulk mail.",
+    "senderChannelId": "primary",
+    "excludedChannelIds": [
+      "support"
+    ],
+    "defaultListSlug": "weekly-news",
+    "weeklyDigest": {
+      "enabled": false,
+      "cronUtc": "0 8 * * 1",
+      "maxArticles": 8,
+      "autoSend": false,
+      "lookbackDays": 7
+    },
+    "telegram": {
+      "enabled": false
+    },
+    "throttle": {
+      "emailsPerSecond": 5,
+      "batchSize": 200
+    }
   },
   "localization": {
     "defaultLocale": "en",

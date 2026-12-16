@@ -390,6 +390,15 @@
     "poweredBy": "Powered by",
     "metadataTitle": "{name} - Ring Platform",
     "metadataDescription": "Shop from {name} on Ring Platform",
+    "promo": {
+      "alwaysFree": "Shipping is always free from this store",
+      "freeOver": "Free shipping over {amount}",
+      "apply": "Apply to cart",
+      "applied": "Applied"
+    },
+    "emptyProducts": "No products available yet",
+    "addToCart": "Add to Cart",
+    "reviewsEmpty": "No reviews yet. Be the first to review this vendor!",
     "tabs": {
       "products": "Products",
       "about": "About",
@@ -398,6 +407,7 @@
     },
     "about": {
       "story": "Our Story",
+      "categories": "Categories",
       "location": "Location",
       "shipping": "Shipping Policies",
       "returns": "Return Policy",
@@ -420,7 +430,14 @@
     "status": "Status",
     "total": "Order total",
     "netAmount": "Your net",
-    "date": "Date"
+    "date": "Date",
+    "shipping": "Shipping",
+    "items": "Items",
+    "shippingFee": "Your shipping",
+    "pickup": "Store pickup",
+    "novaPost": "Nova Post",
+    "expand": "Details",
+    "collapse": "Hide"
   },
   "earnings": {
     "title": "Earnings & Payouts",
@@ -547,7 +564,17 @@
       "title": "Membership required to open a store",
       "body": "Opening a vendor store is a Ring membership feature. Activate your membership to set up your store, sell products and use the AI CRM.",
       "cta": "Activate membership",
-      "error": "An active Ring membership is required to open a vendor store."
+      "error": "An active Ring membership, or a staked store deed or store licence, is required to open a vendor store.",
+      "benefits": {
+        "store": "Open your store on this Ring",
+        "products": "List products and take orders",
+        "crm": "Use the member AI CRM"
+      },
+      "continue": "Not now",
+      "stakeTitle": "Stake a vendor key you already hold",
+      "stakeBody": "A staked store deed or store licence opens the store without a separate membership.",
+      "stakeAction": "Stake and open the form",
+      "stakeError": "Could not stake this key."
     }
   }
 }

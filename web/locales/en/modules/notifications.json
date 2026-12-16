@@ -166,6 +166,7 @@
     "game_request": "Game challenges in chat",
     "game_updated": "Updates when a game is accepted or finished",
     "call_invite": "Incoming call alerts when you are offline",
+    "go_to_class": "Go to class when a lesson opens and you are not already there",
     "kyc_required": "KYC verification required",
     "kyc_approved": "KYC verification approved",
     "kyc_rejected": "KYC verification rejected",

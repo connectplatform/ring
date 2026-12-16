@@ -31,6 +31,7 @@ export function GenerativeGalleryStrip({
   onChange,
   maxItems = 8,
   uploadPurpose = 'nft:media',
+  coverMode = false,
 }: {
   scope: GenerativeMediaScope
   pageSlug: string
@@ -40,6 +41,8 @@ export function GenerativeGalleryStrip({
   onChange: (next: GenerativeGalleryValue) => void
   maxItems?: number
   uploadPurpose?: string
+  /** Entity directory cover: 1200:630 crop preview, and choosing a photo makes it first. */
+  coverMode?: boolean
 }) {
   const t = useTranslations('modules.generativeMedia')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -77,8 +80,11 @@ export function GenerativeGalleryStrip({
       formData.append('file', file)
       formData.append('purpose', uploadPurpose)
       formData.append('mediaIndex', fieldId)
-      formData.append('fileCategory', replaceTargetId.current || String(Date.now()))
-      if (entityId) formData.append('productId', entityId)
+      formData.append('fileCategory', `${replaceTargetId.current || 'add'}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+      if (entityId) {
+        if (uploadPurpose === 'entity:media') formData.append('entityId', entityId)
+        else formData.append('productId', entityId)
+      }
 
       const response = await fetch('/api/uploads', { method: 'POST', body: formData })
       const payload = (await response.json()) as {
@@ -116,7 +122,11 @@ export function GenerativeGalleryStrip({
       const nextItem: GalleryItem = {
         id: replaceTargetId.current || `up_${Date.now()}`,
         originalUrl: payload.url,
-        webpUrl: posted.webpUrl || payload.derivatives?.original_webp || payload.derivatives?.thumb,
+        webpUrl: coverMode
+          ? payload.derivatives?.og ||
+            payload.derivatives?.hero?.webp ||
+            payload.url
+          : posted.webpUrl || payload.derivatives?.original_webp || payload.derivatives?.thumb,
         derivatives: posted.derivatives || payload.derivatives,
         fileId: payload.fileId || posted.fileId,
         contentType: payload.contentType || file.type,
@@ -129,9 +139,11 @@ export function GenerativeGalleryStrip({
 
       if (replaceTargetId.current) {
         const prev = items.find((i) => i.id === replaceTargetId.current)
-        if (prev?.originalUrl) {
+        if (discardable(prev)) {
           await deleteGenMediaFileAction({ url: prev.originalUrl }).catch(() => null)
-          if (prev.webpUrl) await deleteGenMediaFileAction({ url: prev.webpUrl }).catch(() => null)
+          if (prev.webpUrl && prev.webpUrl !== prev.originalUrl) {
+            await deleteGenMediaFileAction({ url: prev.webpUrl }).catch(() => null)
+          }
         }
         setItems(
           items.map((i) =>
@@ -151,11 +163,29 @@ export function GenerativeGalleryStrip({
     })
   }
 
+  function discardable(item: GalleryItem | undefined): item is GalleryItem {
+    if (!item?.originalUrl) return false
+    // Published entity photos stay in storage until a successful save replaces the record.
+    if (coverMode && item.id.startsWith('stored_')) return false
+    return true
+  }
+
+  function previewSrc(item: GalleryItem): string {
+    if (coverMode) {
+      return item.derivatives?.og || item.derivatives?.hero?.webp || item.originalUrl
+    }
+    return item.webpUrl || item.originalUrl
+  }
+
   function handleDelete(item: GalleryItem) {
     setError(null)
     startTransition(async () => {
-      await deleteGenMediaFileAction({ url: item.originalUrl })
-      if (item.webpUrl) await deleteGenMediaFileAction({ url: item.webpUrl }).catch(() => null)
+      if (discardable(item)) {
+        await deleteGenMediaFileAction({ url: item.originalUrl })
+        if (item.webpUrl && item.webpUrl !== item.originalUrl) {
+          await deleteGenMediaFileAction({ url: item.webpUrl }).catch(() => null)
+        }
+      }
       const nextItems = items.filter((i) => i.id !== item.id)
       if (item.isPrimary && nextItems[0]) nextItems[0] = { ...nextItems[0], isPrimary: true }
       setItems(nextItems)
@@ -193,9 +223,12 @@ export function GenerativeGalleryStrip({
           <div className="relative overflow-hidden rounded-xl border bg-muted">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={primary.webpUrl || primary.originalUrl}
+              src={previewSrc(primary)}
               alt={t('primaryAlt')}
-              className="aspect-square w-full object-cover"
+              className={cn(
+                'w-full object-cover',
+                coverMode ? 'aspect-[1200/630]' : 'aspect-square',
+              )}
             />
             <div className="absolute right-2 top-2 flex gap-1">
               <Button
@@ -223,6 +256,10 @@ export function GenerativeGalleryStrip({
             </div>
           </div>
 
+          {coverMode ? (
+            <p className="text-xs text-muted-foreground">{t('useAsCover')}</p>
+          ) : null}
+
           {items.length > 0 ? (
             <div className="grid grid-cols-4 gap-2">
               {items.map((item) => (
@@ -230,14 +267,20 @@ export function GenerativeGalleryStrip({
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() =>
-                      setItems(
-                        items.map((i) => ({
-                          ...i,
-                          isPrimary: i.id === item.id,
-                        })),
-                      )
-                    }
+                    aria-pressed={item.isPrimary}
+                    aria-label={coverMode ? t('useAsCover') : undefined}
+                    onClick={() => {
+                      if (!coverMode) {
+                        setItems(items.map((i) => ({ ...i, isPrimary: i.id === item.id })))
+                        return
+                      }
+                      const chosen = items.find((i) => i.id === item.id)
+                      if (!chosen) return
+                      const rest = items
+                        .filter((i) => i.id !== item.id)
+                        .map((i) => ({ ...i, isPrimary: false }))
+                      setItems([{ ...chosen, isPrimary: true }, ...rest])
+                    }}
                     className={cn(
                       'relative aspect-square w-full overflow-hidden rounded-lg border-2',
                       item.isPrimary ? 'border-primary ring-2 ring-primary/30' : 'border-border',
@@ -246,11 +289,12 @@ export function GenerativeGalleryStrip({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={item.webpUrl || item.originalUrl}
+                      src={previewSrc(item)}
                       alt=""
                       className="h-full w-full object-cover"
                     />
                   </button>
+                  {coverMode ? null : (
                   <label className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
                     <input
                       type="checkbox"
@@ -265,6 +309,7 @@ export function GenerativeGalleryStrip({
                     />
                     {t('enabledSwipe')}
                   </label>
+                  )}
                 </div>
               ))}
             </div>

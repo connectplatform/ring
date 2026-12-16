@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import UnifiedLoginInline from '@/features/auth/components/unified-login-inline'
+import { LoginSheetFrame } from '@/features/auth/components/login-sheet-chrome'
 import { LocalePageProps } from '@/utils/page-props'
 import { routing } from '@/i18n/routing'
 import type { Locale } from '@/i18n/shared'
@@ -9,6 +10,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { LoginAuthenticatedRedirect } from '@/features/auth/components/login-authenticated-redirect'
 import { LocaleLayoutFallback } from '@/components/layout/locale-layout-fallback'
 import { getBrandName } from '@/lib/site-branding'
+import { isTelegramOidcConfigured } from '@/lib/auth/telegram-oidc'
 
 type LoginParams = Record<string, never>
 
@@ -78,15 +80,22 @@ async function LoginPageInner(props: LocalePageProps<LoginParams>) {
         locale={locale}
         disabled={hasOAuthCallbackParams}
       />
-      <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold mb-2">{tPages('login.title')}</h1>
-          <p className="text-muted-foreground">{tPages('login.subtitle', { siteName })}</p>
-        </div>
-        <UnifiedLoginInline from={from} variant="hero" locale={locale} initialAuthError={authError} />
-      </div>
-      </div>
+      <LoginSheetFrame
+        heading={
+          <>
+            <h1 className="text-3xl font-bold sm:text-4xl">{tPages('login.title')}</h1>
+            <p className="mt-2 text-muted-foreground">{tPages('login.subtitle', { siteName })}</p>
+          </>
+        }
+      >
+        <UnifiedLoginInline
+          from={from}
+          variant="sheet"
+          locale={locale}
+          initialAuthError={authError}
+          telegramOidcConfigured={isTelegramOidcConfigured()}
+        />
+      </LoginSheetFrame>
     </>
   )
 }

@@ -4,7 +4,7 @@
  */
 
 import { PEER_GAME_SLUGS, type IncomingGameInvite, type PeerGameSlug } from '@/features/peer-games/types'
-import type { IncomingCallInvite } from '@/hooks/use-webrtc-call'
+import type { IncomingCallInvite } from '@/features/calls/use-webrtc-call'
 
 export const INTERACTIVE_PUSH_TYPES = ['call_invite', 'game_request'] as const
 export type InteractivePushType = (typeof INTERACTIVE_PUSH_TYPES)[number]

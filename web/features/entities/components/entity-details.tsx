@@ -1,35 +1,39 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
-import { EntityLogo } from '@/components/ui/safe-image'
-import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslations } from 'next-intl'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { SlidingPopup } from '@/components/common/widgets/modal'
 import { ContactForm } from '@/components/common/widgets/contact-form'
 import { SerializedEntity } from '@/features/entities/types'
 import { SerializedOpportunity } from '@/features/opportunities/types'
 import {
-  Building, Users, Calendar, MapPin, Phone, Mail, Globe, MessageCircle,
-  Briefcase, Package, Star, Award, TrendingUp, Eye, Heart, Share2,
-  Clock, CheckCircle, AlertCircle, Zap, Target, BookOpen, ExternalLink
+  Users, Calendar, MapPin, Phone, Mail, Globe, MessageCircle,
+  Briefcase, Package, Award, Eye,
+  Clock, CheckCircle, Share2, BookOpen, ChevronLeft,
 } from 'lucide-react'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-// Avatar components not available, using EntityLogo instead
+import { FsModal } from '@/components/ui/fs-modal'
 import { apiClient } from '@/lib/api-client'
-import OpportunityCard from '@/features/opportunities/components/opportunity-list'
-import { formatDateValue } from '@/lib/utils'
+import { cn, formatDateValue } from '@/lib/utils'
 import type { Locale } from '@/i18n/shared'
-import Link from 'next/link'
+import { Link } from '@/i18n/routing'
 import { ROUTES } from '@/constants/routes'
 import EntityModerationActions from '@/features/entities/components/entity-moderation-actions'
+import { EntityProfileMedia } from '@/features/entities/components/entity-profile-media'
+import {
+  entityDirectoryFields,
+  entityDirectoryTypeLabel,
+  type EntityDirectorySource,
+} from '@/features/entities/lib/entity-directory-presentation'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useRealtimeEntities, useEntityUpdates } from '@/hooks/use-realtime-entities'
+import { isPlatformAdmin } from '@/features/auth/user-role'
+import { collectProductImageUrls } from '@/features/generative-media/types'
+import { DavinciGlassStatBlock, davinciGlassSurface } from '@/lib/ui/davinci'
 
 interface EntityDetailsProps {
   initialEntity: SerializedEntity | null
@@ -38,27 +42,28 @@ interface EntityDetailsProps {
   locale: Locale
 }
 
-/**
- * Enhanced Entity Showcase Page
- * A comprehensive business profile with opportunities, products, analytics, and engagement features
- */
 export default function EntityDetails({ initialEntity, initialError, chatComponent, locale }: EntityDetailsProps) {
   const t = useTranslations('modules.entities')
   const router = useRouter()
   const [entity, setEntity] = useState<SerializedEntity | null>(initialEntity)
   const [error] = useState<string | null>(initialError)
   const [opportunities, setOpportunities] = useState<SerializedOpportunity[]>([])
-  const [products, setProducts] = useState<any[]>([])
+  const [products, setProducts] = useState<Array<Record<string, unknown> & { id: string }>>([])
   const [isLoading, setIsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
-
-  // Popup states
-  const [isWebsitePopupOpen, setIsWebsitePopupOpen] = useState(false)
-  const [isContactPopupOpen, setIsContactPopupOpen] = useState(false)
-  const [isChatPopupOpen, setIsChatPopupOpen] = useState(false)
-  const [isInquiryPopupOpen, setIsInquiryPopupOpen] = useState(false)
+  const [contactOpen, setContactOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [visitStats, setVisitStats] = useState<{
+    visits30d: number
+    visits7d: number
+    inquiries30d: number
+  } | null>(null)
 
   const { data: session } = useSession()
+  const canManage = Boolean(
+    entity && (session?.user?.id === entity.addedBy || isPlatformAdmin(session?.user?.role)),
+  )
   const entityIdRef = useRef(entity?.id)
   entityIdRef.current = entity?.id
 
@@ -74,48 +79,58 @@ export default function EntityDetails({ initialEntity, initialError, chatCompone
       setEntity((prev) => (prev ? { ...prev, ...update.data } : prev))
       return
     }
-    // No snippet — soft refetch current entity
     void apiClient.get(`/api/entities/${currentId}`).then((res) => {
-      if (res.success && res.data) {
-        setEntity(res.data as SerializedEntity)
-      }
+      if (res.success && res.data) setEntity(res.data as SerializedEntity)
     })
   })
 
-  // Load opportunities and products when entity identity / related fields change
-  // (not on every tunnel snippet merge of unrelated fields)
   const opportunityIdsKey = entity?.opportunities?.join(',') ?? ''
   useEffect(() => {
-    if (entity && entity.opportunities?.length > 0) {
-      void loadEntityOpportunities()
-    } else {
-      setOpportunities([])
+    if (!canManage || !entity?.id) {
+      setVisitStats(null)
+      return
     }
-    if (entity?.storeActivated) {
-      void loadEntityProducts()
-    } else {
-      setProducts([])
+    let cancelled = false
+    void apiClient.get(`/api/entities/${entity.id}/analytics`).then((res) => {
+      if (cancelled || !res.success || !res.data) return
+      const data = res.data as {
+        visits30d?: number | null
+        visits7d?: number | null
+        inquiries30d?: number | null
+      }
+      if (typeof data.visits30d !== 'number') return
+      setVisitStats({
+        visits30d: data.visits30d,
+        visits7d: typeof data.visits7d === 'number' ? data.visits7d : 0,
+        inquiries30d: typeof data.inquiries30d === 'number' ? data.inquiries30d : 0,
+      })
+    })
+    return () => {
+      cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: avoid refetch on every snippet patch
-  }, [entity?.id, opportunityIdsKey, entity?.storeActivated])
+  }, [canManage, entity?.id])
+
+  useEffect(() => {
+    if (entity && entity.opportunities?.length > 0) void loadEntityOpportunities()
+    else setOpportunities([])
+    if (entity?.id) void loadEntityProducts()
+    else setProducts([])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entity?.id, opportunityIdsKey])
 
   const loadEntityOpportunities = async () => {
     if (!entity?.opportunities?.length) return
-
     setIsLoading(true)
     try {
-      const opportunityPromises = entity.opportunities.map(oppId =>
-        apiClient.get(`/api/opportunities/${oppId}`)
+      const responses = await Promise.allSettled(
+        entity.opportunities.map((oppId) => apiClient.get(`/api/opportunities/${oppId}`)),
       )
-
-      const responses = await Promise.allSettled(opportunityPromises)
-      const loadedOpportunities = responses
-        .filter(result => result.status === 'fulfilled' && result.value.success)
-        .map(result => (result as any).value.data)
-
-      setOpportunities(loadedOpportunities)
-    } catch (error) {
-      console.error('Failed to load opportunities:', error)
+      const loaded = responses
+        .filter((result) => result.status === 'fulfilled' && result.value.success)
+        .map((result) => (result as PromiseFulfilledResult<{ success: boolean; data: SerializedOpportunity }>).value.data)
+      setOpportunities(loaded)
+    } catch (loadError) {
+      console.error('Failed to load opportunities:', loadError)
     } finally {
       setIsLoading(false)
     }
@@ -123,27 +138,46 @@ export default function EntityDetails({ initialEntity, initialError, chatCompone
 
   const loadEntityProducts = async () => {
     try {
-      const response = await apiClient.get('/api/store/products')
+      const response = await apiClient.get(`/api/store/products?entityId=${encodeURIComponent(entity?.id || '')}&limit=24`)
       if (response.success) {
-        // Filter products by this entity (assuming products have entityId field)
-        const entityProducts = response.data.items.filter((product: any) =>
-          product.entityId === entity?.id
-        )
-        setProducts(entityProducts)
+        const body = response.data as { items?: Array<Record<string, unknown> & { id: string }> } | undefined
+        setProducts(Array.isArray(body?.items) ? body.items : [])
       }
-    } catch (error) {
-      console.error('Failed to load products:', error)
+    } catch (loadError) {
+      console.error('Failed to load products:', loadError)
     }
   }
 
-  const handleCloseWebsitePopup = async () => setIsWebsitePopupOpen(false)
-  const handleCloseContactPopup = async () => setIsContactPopupOpen(false)
-  const handleCloseChatPopup = async () => setIsChatPopupOpen(false)
-  const handleCloseInquiryPopup = async () => setIsInquiryPopupOpen(false)
+  const openConversation = () => {
+    if (session && chatComponent) {
+      setChatOpen(true)
+      return
+    }
+    if (session) {
+      setContactOpen(true)
+      return
+    }
+    window.location.href = `${ROUTES.LOGIN(locale)}?callbackUrl=${encodeURIComponent(ROUTES.ENTITY(entity?.id || '', locale))}`
+  }
+
+  const shareProfile = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: entity?.name, url })
+        return
+      }
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // The visitor dismissed the share sheet.
+    }
+  }
 
   if (error) {
     return (
-      <Alert variant="destructive" className="m-4">
+      <Alert variant="destructive">
         <AlertTitle>{error}</AlertTitle>
       </Alert>
     )
@@ -151,1031 +185,591 @@ export default function EntityDetails({ initialEntity, initialError, chatCompone
 
   if (!entity) {
     return (
-      <Alert className="m-4">
+      <Alert>
         <AlertTitle>{t('entityNotFound')}</AlertTitle>
       </Alert>
     )
   }
 
+  const viewerCanManage = session?.user?.id === entity.addedBy || isPlatformAdmin(session?.user?.role)
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-      className="min-h-screen bg-background"
-    >
-      {/* Hero Section */}
+    <div className="min-w-0 space-y-6 text-foreground">
+      <Link
+        href="/entities"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ChevronLeft className="h-4 w-4" />
+        {t('backToDirectory')}
+      </Link>
+
       <EntityHeroSection
         entity={entity}
         t={t}
-        locale={locale}
+        canManage={viewerCanManage}
         isOwner={session?.user?.id === entity.addedBy}
+        copied={copied}
+        visits30d={visitStats?.visits30d ?? null}
+        onContact={openConversation}
+        onShare={shareProfile}
       />
 
-      {/* Main Content */}
-      <div className="container mx-auto px-0 py-0">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-5 mb-8">
-            <TabsTrigger value="overview">{t('status.overview', { defaultValue: 'Overview' })}</TabsTrigger>
-            <TabsTrigger value="opportunities">{t('status.opportunities', { defaultValue: 'Opportunities' })}</TabsTrigger>
-            <TabsTrigger value="products">{t('status.products', { defaultValue: 'Products' })}</TabsTrigger>
-            <TabsTrigger value="analytics">{t('status.analytics', { defaultValue: 'Analytics' })}</TabsTrigger>
-            <TabsTrigger value="contact">{t('contact', { defaultValue: 'Contact' })}</TabsTrigger>
-          </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="flex h-auto w-full flex-wrap items-center justify-start gap-1 rounded-2xl bg-muted/60 p-1.5">
+          <TabsTrigger value="overview" className="rounded-xl px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-sm">{t('status.overview')}</TabsTrigger>
+          <TabsTrigger value="opportunities" className="rounded-xl px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-sm">{t('status.opportunities')}</TabsTrigger>
+          <TabsTrigger value="products" className="rounded-xl px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-sm">{t('status.products')}</TabsTrigger>
+          {visitStats ? (
+            <TabsTrigger value="analytics" className="rounded-xl px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-sm">{t('status.analytics')}</TabsTrigger>
+          ) : null}
+          <TabsTrigger value="contact" className="rounded-xl px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-sm">{t('status.contact')}</TabsTrigger>
+        </TabsList>
 
-          <TabsContent value="overview" className="space-y-8">
-            <EntityOverviewSection entity={entity} t={t} />
-          </TabsContent>
+        <TabsContent value="overview" className="mt-6">
+          <EntityOverviewSection entity={entity} t={t} />
+        </TabsContent>
+        <TabsContent value="opportunities" className="mt-6">
+          <EntityOpportunitiesSection
+            opportunities={opportunities}
+            isLoading={isLoading}
+            t={t}
+            onContact={() => setActiveTab('contact')}
+          />
+        </TabsContent>
+        <TabsContent value="products" className="mt-6">
+          <EntityProductsSection products={products} entity={entity} t={t} />
+        </TabsContent>
+        <TabsContent value="analytics" className="mt-6">
+          {visitStats ? <EntityAnalyticsSection t={t} stats={visitStats} /> : null}
+        </TabsContent>
+        <TabsContent value="contact" className="mt-6">
+          <EntityContactSection
+            entity={entity}
+            t={t}
+            onChat={openConversation}
+            onContact={() => setContactOpen(true)}
+          />
+        </TabsContent>
+      </Tabs>
 
-          <TabsContent value="opportunities" className="space-y-6">
-            <EntityOpportunitiesSection
-              opportunities={opportunities}
-              isLoading={isLoading}
-              entity={entity}
-              t={t}
-            />
-          </TabsContent>
-
-          <TabsContent value="products" className="space-y-6">
-            <EntityProductsSection
-              products={products}
-        entity={entity} 
-        t={t} 
-            />
-          </TabsContent>
-
-          <TabsContent value="analytics" className="space-y-6">
-            <EntityAnalyticsSection entity={entity} t={t} />
-          </TabsContent>
-
-          <TabsContent value="contact" className="space-y-6">
-            <EntityContactSection
-              entity={entity}
-        onContactClick={() => setIsContactPopupOpen(true)}
-        onChatClick={() => setIsChatPopupOpen(true)}
-              onInquiryClick={() => setIsInquiryPopupOpen(true)}
-        t={t}
-      />
-          </TabsContent>
-        </Tabs>
-      </div>
-
-      {/* Popups */}
-      {entity.website && (
-        <WebsitePopup 
-          isOpen={isWebsitePopupOpen} 
-          onCloseAction={handleCloseWebsitePopup}
-          website={entity.website}
-          t={t}
+      <FsModal
+        open={chatOpen}
+        onOpenChange={setChatOpen}
+        title={`${t('chatWith')} ${entity.name}`}
+        hideHeaderSeparator
+      >
+        {chatComponent}
+      </FsModal>
+      <FsModal
+        open={contactOpen}
+        onOpenChange={setContactOpen}
+        title={`${t('contactEntity')} — ${entity.name}`}
+        hideHeaderSeparator
+      >
+        <ContactForm
+          entityId={entity.id}
+          entityName={entity.name}
+          initialUserInfo={{
+            name: session?.user?.name || '',
+            email: session?.user?.email || '',
+          }}
         />
-      )}
-
-      <ContactPopup 
-        isOpen={isContactPopupOpen} 
-        onCloseAction={handleCloseContactPopup}
-        entity={entity}
-        t={t}
-      />
-
-      <ChatPopup 
-        isOpen={isChatPopupOpen} 
-        onCloseAction={handleCloseChatPopup}
-        entityName={entity.name}
-        chatComponent={chatComponent}
-        t={t}
-      />
-
-      <InquiryPopup
-        isOpen={isInquiryPopupOpen}
-        onCloseAction={handleCloseInquiryPopup}
-        entity={entity}
-        t={t}
-      />
-    </motion.div>
+      </FsModal>
+    </div>
   )
 }
 
-// Hero Section Component
-interface EntityHeroSectionProps {
+function EntityHeroSection({
+  entity,
+  t,
+  canManage,
+  isOwner,
+  copied,
+  visits30d,
+  onContact,
+  onShare,
+}: {
   entity: SerializedEntity
-  t: any
-  locale: Locale
-  isOwner?: boolean
-}
+  t: ReturnType<typeof useTranslations>
+  canManage: boolean
+  isOwner: boolean
+  copied: boolean
+  visits30d: number | null
+  onContact: () => void
+  onShare: () => void
+}) {
+  const source = entity as SerializedEntity & EntityDirectorySource
+  const fields = entityDirectoryFields(source)
+  const typeLabel = entityDirectoryTypeLabel(fields.type, (key) => (t.has(key) ? t(key) : undefined))
+  const contactButton = (className: string) => (
+    <Button onClick={onContact} className={cn('h-11 gap-2 rounded-full px-5', className)}>
+      <MessageCircle className="h-4 w-4" />
+      {t('contactUs')}
+    </Button>
+  )
 
-const EntityHeroSection: React.FC<EntityHeroSectionProps> = ({ entity, t, locale, isOwner }) => (
-  <motion.div
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    transition={{ duration: 0.8 }}
-    className="relative bg-gradient-to-br from-primary/10 via-primary/5 to-background border-b"
-  >
-    <div className="container mx-auto px-4 py-12">
-      <div className="flex flex-col md:flex-row items-start md:items-center gap-8">
-        <div className="flex-shrink-0">
-    <EntityLogo
-      src={entity.logo}
-      entityName={entity.name}
-            size="lg"
-            className="rounded-xl shadow-lg"
-          />
+  return (
+    <article className="@container overflow-visible rounded-2xl border border-border bg-card shadow-sm">
+      <EntityProfileMedia
+        cover={fields.cover}
+        coverOriginal={fields.coverOriginal}
+        logo={fields.logo}
+        initial={fields.initial}
+        typeLabel={typeLabel}
+        membersOnlyLabel={entity.visibility === 'member' ? t('membersOnly') : undefined}
+      />
+      <div className="px-5 pb-5 pt-20">
+        <div className="flex flex-col gap-4 @min-[48rem]:flex-row @min-[48rem]:items-start @min-[48rem]:justify-between">
+          <div className="min-w-0">
+            <h1 className="break-words text-2xl font-bold tracking-tight text-foreground @min-[30rem]:text-3xl">
+              {fields.name}
+            </h1>
+            {fields.shortDescription ? (
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground @min-[30rem]:text-base">
+                {fields.shortDescription}
+              </p>
+            ) : null}
+            <div className="mt-4 @min-[48rem]:hidden">{contactButton('w-full @min-[30rem]:w-auto')}</div>
+          </div>
+          <div className="hidden shrink-0 @min-[48rem]:block">{contactButton('w-auto')}</div>
         </div>
-
-        <div className="flex-1 space-y-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-4xl font-bold text-foreground">{entity.name}</h1>
-            {entity.storeVerification?.identityVerified && (
-              <Badge variant="secondary" className="flex items-center gap-1">
-                <CheckCircle className="w-3 h-3" />
-                {t('status.verified', { defaultValue: 'Verified' })}
-              </Badge>
-            )}
-          </div>
-
-          <p className="text-xl text-muted-foreground max-w-2xl">
-            {entity.shortDescription}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-            <div className="flex items-center gap-1">
-              <Building className="w-4 h-4" />
-              <span>{entity.type}</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <MapPin className="w-4 h-4" />
-              <span>{entity.location}</span>
-            </div>
-            {entity.foundedYear && (
-              <div className="flex items-center gap-1">
-                <Calendar className="w-4 h-4" />
-                <span>{t('foundedIn', { year: entity.foundedYear })}</span>
-              </div>
-            )}
-            {entity.employeeCount && (
-              <div className="flex items-center gap-1">
-                <Users className="w-4 h-4" />
-                <span>{t('employees', { count: entity.employeeCount })}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Button size="sm" className="gap-2">
-              <MessageCircle className="w-4 h-4" />
-              {t('contactUs', { defaultValue: 'Contact' })}
-            </Button>
-            {entity.website && (
-              <Button variant="outline" size="sm" className="gap-2">
-                <ExternalLink className="w-4 h-4" />
-                {t('visitWebsite', { defaultValue: 'Visit Website' })}
-              </Button>
-            )}
-            {isOwner && (
+        <div className={cn(
+          'mt-4 flex flex-col gap-3 @min-[30rem]:flex-row @min-[30rem]:items-center',
+          visits30d !== null ? '@min-[30rem]:justify-between' : '@min-[30rem]:justify-end',
+        )}>
+          {visits30d !== null ? (
+            <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <Eye className="h-4 w-4" />
+              {t('status.profileViews')}: {visits30d}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {canManage ? (
               <>
-                <Button asChild size="sm" variant="secondary" className="gap-2">
-                  <Link href={ROUTES.ENTITY_EDIT(entity.id, locale)}>
-                    <Pencil className="w-4 h-4" />
-                    {t('editEntity', { defaultValue: 'Edit' })}
+                <Button asChild variant="secondary" size="sm" className="rounded-full">
+                  <Link href={{ pathname: '/entities/[id]/edit', params: { id: entity.id } }}>
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    {t('editEntity')}
                   </Link>
                 </Button>
-                <Button asChild size="sm" variant="destructive" className="gap-2">
-                  <Link href={ROUTES.ENTITY_DELETE(entity.id, locale)}>
-                    <Trash2 className="w-4 h-4" />
-                    {t('deleteEntity', { defaultValue: 'Delete' })}
+                <Button asChild size="sm" className="rounded-full bg-destructive/10 text-destructive hover:bg-destructive/15">
+                  <Link href={{ pathname: '/entities/[id]/delete', params: { id: entity.id } }}>
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    {t('deleteEntity')}
                   </Link>
                 </Button>
               </>
-            )}
-            <EntityModerationActions entity={entity} isOwner={!!isOwner} />
-            <Button variant="ghost" size="sm">
-              <Share2 className="w-4 h-4" />
+            ) : null}
+            <EntityModerationActions entity={entity} isOwner={isOwner} />
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={onShare} aria-label={t('share')}>
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="sr-only">{copied ? t('linkCopied') : t('share')}</span>
             </Button>
+            {copied ? <span className="text-xs text-muted-foreground">{t('linkCopied')}</span> : null}
           </div>
         </div>
-
-        <div className="flex flex-col items-end gap-4">
-          {entity.storeMetrics && (
-            <div className="text-right">
-              <div className="text-2xl font-bold text-primary">
-                {entity.storeMetrics.trustScore}/100
-              </div>
-              <div className="text-sm text-muted-foreground">
-                {t('status.trustScore', { defaultValue: 'Trust Score' })}
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            <Eye className="w-4 h-4 text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">
-              {t('status.profileViews', { defaultValue: 'Profile Views' })}: 1.2K
-            </span>
-          </div>
-        </div>
+        {canManage && !fields.cover ? (
+          <Link
+            href={{ pathname: '/entities/[id]/edit', params: { id: entity.id } }}
+            className="mt-3 inline-flex text-sm font-medium text-[var(--davinci-beam)] hover:underline"
+          >
+            {t('addCover')}
+          </Link>
+        ) : null}
       </div>
-    </div>
-  </motion.div>
-)
-
-// Overview Section Component
-interface EntityOverviewSectionProps {
-  entity: SerializedEntity
-  t: any
+    </article>
+  )
 }
 
-const EntityOverviewSection: React.FC<EntityOverviewSectionProps> = ({ entity, t }) => (
-  <div className="space-y-8">
-    {/* Key Stats */}
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3">
-            <Briefcase className="w-8 h-8 text-primary" />
-            <div>
-              <div className="text-2xl font-bold">{entity.opportunities?.length || 0}</div>
-              <div className="text-sm text-muted-foreground">
-                {t('status.openOpportunities', { defaultValue: 'Open Opportunities' })}
-              </div>
-            </div>
+function EntityOverviewSection({
+  entity,
+  t,
+}: {
+  entity: SerializedEntity
+  t: ReturnType<typeof useTranslations>
+}) {
+  const fields = entityDirectoryFields(entity as SerializedEntity & EntityDirectorySource)
+  const about = entity.fullDescription || fields.shortDescription
+  const extraPhotos = (entity.gallery || []).slice(1).filter((photo) => photo?.url)
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <DavinciGlassStatBlock beamOnHover={false} value={String(entity.opportunities?.length || 0)} label={t('status.openOpportunities')} />
+        <DavinciGlassStatBlock beamOnHover={false} value={String(entity.members?.length || 0)} label={t('status.teamMembers')} />
+        <DavinciGlassStatBlock beamOnHover={false} value={entity.storeMetrics?.averageRating?.toFixed(1) || 'N/A'} label={t('status.averageRating')} />
+        <DavinciGlassStatBlock beamOnHover={false} value={String(entity.storeMetrics?.totalSales || 0)} label={t('status.totalSales')} />
+      </div>
+
+      {about ? (
+        <section className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+            <BookOpen className="h-5 w-5 text-[var(--davinci-beam)]" />
+            {t('about')}
+          </h2>
+          <p className="leading-relaxed text-muted-foreground">{about}</p>
+        </section>
+      ) : null}
+
+      {(entity.foundedYear || entity.employeeCount || entity.tags?.length) ? (
+        <section className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+          <h2 className="mb-3 text-lg font-semibold">{t('details')}</h2>
+          <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
+            {entity.foundedYear ? (
+              <span className="inline-flex items-center gap-1.5"><Calendar className="h-4 w-4" />{t('foundedIn', { year: entity.foundedYear })}</span>
+            ) : null}
+            {entity.employeeCount ? (
+              <span className="inline-flex items-center gap-1.5"><Users className="h-4 w-4" />{t('employees', { count: entity.employeeCount })}</span>
+            ) : null}
+            {entity.tags?.map((tag) => (
+              <Badge key={tag} variant="outline">{tag}</Badge>
+            ))}
           </div>
-        </CardContent>
-      </Card>
+        </section>
+      ) : null}
 
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3">
-            <Package className="w-8 h-8 text-green-500" />
-            <div>
-              <div className="text-2xl font-bold">{entity.members?.length || 0}</div>
-              <div className="text-sm text-muted-foreground">
-                {t('status.teamMembers', { defaultValue: 'Team Members' })}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3">
-            <Star className="w-8 h-8 text-yellow-500" />
-            <div>
-              <div className="text-2xl font-bold">
-                {entity.storeMetrics?.averageRating?.toFixed(1) || 'N/A'}
-              </div>
-              <div className="text-sm text-muted-foreground">
-                {t('status.averageRating', { defaultValue: 'Average Rating' })}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3">
-            <TrendingUp className="w-8 h-8 text-blue-500" />
-            <div>
-              <div className="text-2xl font-bold">
-                {entity.storeMetrics?.totalSales || 0}
-              </div>
-              <div className="text-sm text-muted-foreground">
-                {t('status.totalSales', { defaultValue: 'Total Sales' })}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-
-    {/* About Section */}
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <BookOpen className="w-5 h-5" />
-          {t('about', { defaultValue: 'About' })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-muted-foreground leading-relaxed">
-          {entity.fullDescription || entity.shortDescription}
-        </p>
-      </CardContent>
-    </Card>
-
-    {/* Services Section */}
-    {entity.services && entity.services.length > 0 && (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Zap className="w-5 h-5" />
-            {t('services', { defaultValue: 'Services' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {entity.services.map((service, index) => (
-              <div key={index} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-                <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
-                <span>{service}</span>
+      {entity.services && entity.services.length > 0 ? (
+        <section className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+          <h2 className="mb-3 text-lg font-semibold">{t('services')}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {entity.services.map((service) => (
+              <div key={service} className="flex items-center gap-2 text-sm">
+                <CheckCircle className="h-4 w-4 shrink-0 text-[var(--davinci-beam)]" />
+                {service}
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
-    )}
+        </section>
+      ) : null}
 
-    {/* Certifications Section */}
-    {entity.certifications && entity.certifications.length > 0 && (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Award className="w-5 h-5" />
-            {t('certifications', { defaultValue: 'Certifications' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-3">
-            {entity.certifications.map((cert, index) => (
-              <Badge key={index} variant="outline" className="px-3 py-1">
-                {cert}
-              </Badge>
+      {entity.certifications && entity.certifications.length > 0 ? (
+        <section className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+            <Award className="h-5 w-5 text-[var(--davinci-beam)]" />
+            {t('certifications')}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {entity.certifications.map((cert) => (
+              <Badge key={cert} variant="outline">{cert}</Badge>
             ))}
           </div>
-        </CardContent>
-      </Card>
-    )}
+        </section>
+      ) : null}
 
-    {/* Recent Activity */}
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Clock className="w-5 h-5" />
-          {t('status.recentActivity', { defaultValue: 'Recent Activity' })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-primary rounded-full mt-2"></div>
-            <div>
-              <p className="text-sm">
-                {t('status.profileUpdated', { defaultValue: 'Profile updated' })}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {formatDateValue(entity.lastUpdated)}
-              </p>
-            </div>
+      {extraPhotos.length > 0 ? (
+        <section className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+          <h2 className="mb-3 text-lg font-semibold">{t('photos')}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {extraPhotos.map((photo) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={photo.url} src={photo.url} alt={photo.description || ''} className="aspect-[1200/630] w-full rounded-xl object-cover" />
+            ))}
           </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
-            <div>
-              <p className="text-sm">
-                {t('status.entityCreated', { defaultValue: 'Entity created' })}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {formatDateValue(entity.dateAdded)}
-              </p>
-            </div>
-          </div>
+        </section>
+      ) : null}
+
+      <section className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+        <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+          <Clock className="h-5 w-5 text-[var(--davinci-beam)]" />
+          {t('status.recentActivity')}
+        </h2>
+        <div className="space-y-3 text-sm">
+          <p>{t('status.profileUpdated')} <span className="text-muted-foreground">· {formatDateValue(entity.lastUpdated)}</span></p>
+          <p>{t('status.entityCreated')} <span className="text-muted-foreground">· {formatDateValue(entity.dateAdded)}</span></p>
         </div>
-      </CardContent>
-    </Card>
-  </div>
-)
-
-// Opportunities Section Component
-interface EntityOpportunitiesSectionProps {
-  opportunities: SerializedOpportunity[]
-  isLoading: boolean
-  entity: SerializedEntity
-  t: any
+      </section>
+    </div>
+  )
 }
 
-const EntityOpportunitiesSection: React.FC<EntityOpportunitiesSectionProps> = ({
+function EntityOpportunitiesSection({
   opportunities,
   isLoading,
-  entity,
-  t
-}) => (
-  <div className="space-y-6">
-    <div className="flex items-center justify-between">
-      <div>
-        <h2 className="text-2xl font-bold">{t('status.openOpportunities', { defaultValue: 'Open Opportunities' })}</h2>
-        <p className="text-muted-foreground">
-          {t('status.opportunitiesSubtitle', { count: opportunities.length, defaultValue: `${opportunities.length} opportunities available` })}
-        </p>
-      </div>
-      <Badge variant="secondary" className="text-lg px-3 py-1">
-        {opportunities.length} {t('status.active', { defaultValue: 'Active' })}
-      </Badge>
-    </div>
-
-    {isLoading ? (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {[...Array(6)].map((_, i) => (
-          <Card key={i} className="animate-pulse">
-            <CardContent className="p-6">
-              <div className="h-4 bg-muted rounded mb-2"></div>
-              <div className="h-3 bg-muted rounded mb-4"></div>
-              <div className="h-8 bg-muted rounded"></div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    ) : opportunities.length > 0 ? (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {opportunities.map((opportunity) => (
-          <Card key={opportunity.id} className="hover:shadow-lg transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">{opportunity.title}</h3>
-                  <Badge variant="outline" className="text-xs">
-                    {opportunity.type}
-                  </Badge>
-                </div>
-                {opportunity.budget && (
-                  <div className="text-right">
-                    <div className="font-semibold text-primary">
-                      {opportunity.budget.max} {opportunity.budget.currency}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {t('budget', { defaultValue: 'Budget' })}
-                    </div>
-                  </div>
-                )}
+  t,
+  onContact,
+}: {
+  opportunities: SerializedOpportunity[]
+  isLoading: boolean
+  t: ReturnType<typeof useTranslations>
+  onContact: () => void
+}) {
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">{t('status.openOpportunities')}</h2>
+      {isLoading ? (
+        <div className={cn(davinciGlassSurface, 'rounded-2xl p-6 text-sm text-muted-foreground')}>{t('loading')}</div>
+      ) : opportunities.length > 0 ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {opportunities.map((opportunity) => (
+            <article key={opportunity.id} className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-semibold">{opportunity.title}</h3>
+                {opportunity.budget?.max ? (
+                  <p className="shrink-0 text-sm font-semibold text-primary">
+                    {opportunity.budget.max} {opportunity.budget.currency || ''}
+                  </p>
+                ) : null}
               </div>
-
-              <p className="text-sm text-muted-foreground mb-4 line-clamp-3">
-                {opportunity.briefDescription}
-              </p>
-
-              <div className="flex items-center justify-between text-xs text-muted-foreground mb-4">
-                <div className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3" />
-                  <span>{opportunity.location}</span>
-                </div>
-                {opportunity.applicationDeadline && (
-                  <div className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    <span>{formatDateValue(opportunity.applicationDeadline)}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs">
-                  <Users className="w-3 h-3" />
-                  <span>{opportunity.applicantCount || 0} {t('applicants', { defaultValue: 'applicants' })}</span>
-                </div>
-                <Button size="sm" variant="outline">
-                  {t('viewDetails', { defaultValue: 'View Details' })}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    ) : (
-      <Card>
-        <CardContent className="p-12 text-center">
-          <Briefcase className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-lg font-semibold mb-2">
-            {t('status.noOpportunities', { defaultValue: 'No opportunities available' })}
-          </h3>
-          <p className="text-muted-foreground mb-4">
-            {t('status.noOpportunitiesDescription', { defaultValue: 'This entity doesn\'t have any open opportunities at the moment.' })}
-          </p>
-          <Button>
-            {t('status.contactEntity', { defaultValue: 'Contact Entity' })}
-          </Button>
-        </CardContent>
-      </Card>
-    )}
-  </div>
-)
-
-// Products Section Component
-interface EntityProductsSectionProps {
-  products: any[]
-  entity: SerializedEntity
-  t: any
-}
-
-const EntityProductsSection: React.FC<EntityProductsSectionProps> = ({
-  products,
-  entity,
-  t
-}) => (
-  <div className="space-y-6">
-    <div className="flex items-center justify-between">
-      <div>
-        <h2 className="text-2xl font-bold">{t('status.products', { defaultValue: 'Products & Services' })}</h2>
-        <p className="text-muted-foreground">
-          {t('status.productsSubtitle', { count: products.length, defaultValue: `${products.length} products available` })}
-        </p>
-      </div>
-      {entity.storeActivated && (
-        <Badge variant="secondary" className="text-lg px-3 py-1">
-          {t('status.storeActive', { defaultValue: 'Store Active' })}
-        </Badge>
+              <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{opportunity.briefDescription}</p>
+              {opportunity.location ? (
+                <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {opportunity.location}
+                </p>
+              ) : null}
+              <Button asChild size="sm" variant="outline" className="mt-4 rounded-full">
+                <Link href={{ pathname: '/opportunities/[id]', params: { id: opportunity.id } }}>
+                  {t('viewDetails')}
+                </Link>
+              </Button>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className={cn(davinciGlassSurface, 'rounded-2xl p-8 text-center')}>
+          <Briefcase className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+          <h3 className="font-semibold">{t('status.noOpportunities')}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t('status.noOpportunitiesDescription')}</p>
+          <Button className="mt-4 rounded-full" onClick={onContact}>{t('status.contactEntity')}</Button>
+        </div>
       )}
     </div>
-
-    {products.length > 0 ? (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {products.map((product) => (
-          <Card key={product.id} className="hover:shadow-lg transition-shadow">
-            <CardContent className="p-6">
-              <div className="aspect-square bg-muted rounded-lg mb-4 flex items-center justify-center">
-                <Package className="w-12 h-12 text-muted-foreground" />
-              </div>
-
-              <h3 className="font-semibold text-lg mb-2">{product.name}</h3>
-              <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-                {product.description}
-              </p>
-
-              <div className="flex items-center justify-between">
-                <div className="font-semibold text-primary">
-                  {product.price} {product.currency}
-                </div>
-                <Button size="sm">
-                  {t('status.viewProduct', { defaultValue: 'View Product' })}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    ) : (
-      <Card>
-        <CardContent className="p-12 text-center">
-          <Package className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-lg font-semibold mb-2">
-            {t('status.noProducts', { defaultValue: 'No products available' })}
-          </h3>
-          <p className="text-muted-foreground mb-4">
-            {t('status.noProductsDescription', { defaultValue: 'This entity doesn\'t have any products listed at the moment.' })}
-          </p>
-          {!entity.storeActivated && (
-            <p className="text-sm text-muted-foreground">
-              {t('status.storeNotActivated', { defaultValue: 'Store not activated yet' })}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    )}
-  </div>
-)
-
-// Analytics Section Component
-interface EntityAnalyticsSectionProps {
-  entity: SerializedEntity
-  t: any
+  )
 }
 
-const EntityAnalyticsSection: React.FC<EntityAnalyticsSectionProps> = ({ entity, t }) => (
-  <div className="space-y-6">
-    <div>
-      <h2 className="text-2xl font-bold mb-2">{t('status.analytics', { defaultValue: 'Analytics & Insights' })}</h2>
-      <p className="text-muted-foreground">
-        {t('status.analyticsDescription', { defaultValue: 'Performance metrics and engagement data' })}
-      </p>
-    </div>
-
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Eye className="w-5 h-5" />
-            {t('status.profileViews', { defaultValue: 'Profile Views' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold">1,247</div>
-          <p className="text-sm text-muted-foreground">
-            {t('status.last30Days', { defaultValue: 'Last 30 days' })}
-          </p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="w-5 h-5" />
-            {t('status.inquiries', { defaultValue: 'Inquiries' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold">23</div>
-          <p className="text-sm text-muted-foreground">
-            {t('status.thisMonth', { defaultValue: 'This month' })}
-          </p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5" />
-            {t('status.engagement', { defaultValue: 'Engagement' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold">87%</div>
-          <p className="text-sm text-muted-foreground">
-            {t('status.responseRate', { defaultValue: 'Response rate' })}
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('status.performanceChart', { defaultValue: 'Performance Chart' })}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="h-64 bg-muted/50 rounded-lg flex items-center justify-center">
-          <div className="text-center">
-            <TrendingUp className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
-            <p className="text-muted-foreground">
-              {t('status.chartPlaceholder', { defaultValue: 'Interactive performance chart' })}
-            </p>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  </div>
-)
-
-// Contact Section Component
-interface EntityContactSectionProps {
-  entity: SerializedEntity
-  onContactClick: () => void
-  onChatClick: () => void
-  onInquiryClick: () => void
-  t: any
-}
-
-const EntityContactSection: React.FC<EntityContactSectionProps> = ({
+function EntityProductsSection({
+  products,
   entity,
-  onContactClick,
-  onChatClick,
-  onInquiryClick,
-  t
-}) => (
-  <div className="space-y-6">
-    <div>
-      <h2 className="text-2xl font-bold mb-2">{t('contact', { defaultValue: 'Contact & Connect' })}</h2>
-      <p className="text-muted-foreground">
-        {t('status.contactDescription', { defaultValue: 'Get in touch with this entity' })}
-      </p>
-    </div>
-
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="w-5 h-5" />
-            {t('status.quickMessage', { defaultValue: 'Quick Message' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground mb-4">
-            {t('status.quickMessageDescription', { defaultValue: 'Send a direct message to start a conversation' })}
-          </p>
-          <Button onClick={onChatClick} className="w-full">
-            {t('status.startChat', { defaultValue: 'Start Chat' })}
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Mail className="w-5 h-5" />
-            {t('status.contactForm', { defaultValue: 'Contact Form' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground mb-4">
-            {t('status.contactFormDescription', { defaultValue: 'Send a detailed inquiry with your contact information' })}
-          </p>
-          <Button onClick={onContactClick} variant="outline" className="w-full">
-            {t('status.sendInquiry', { defaultValue: 'Send Inquiry' })}
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Globe className="w-5 h-5" />
-            {t('visitWebsite', { defaultValue: 'Visit Website' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground mb-4">
-            {t('status.visitWebsiteDescription', { defaultValue: 'Explore their website for more information' })}
-          </p>
-          {entity.website ? (
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => window.open(entity.website, '_blank')}
-            >
-              {t('status.openWebsite', { defaultValue: 'Open Website' })}
-            </Button>
-          ) : (
-            <Button variant="outline" className="w-full" disabled>
-              {t('status.noWebsite', { defaultValue: 'No Website' })}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-
-    {/* Contact Information */}
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('status.contactInfo', { defaultValue: 'Contact Information' })}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {entity.phoneNumber && (
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-              <Phone className="w-5 h-5 text-primary" />
-              <div>
-                <div className="font-medium">{entity.phoneNumber}</div>
-                <div className="text-sm text-muted-foreground">
-                  {t('status.phone', { defaultValue: 'Phone' })}
+  t,
+}: {
+  products: Array<Record<string, unknown> & { id: string }>
+  entity: SerializedEntity
+  t: ReturnType<typeof useTranslations>
+}) {
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">{t('status.products')}</h2>
+      {products.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {products.map((product) => {
+            const image = collectProductImageUrls(product)[0]
+            const name = typeof product.name === 'string' ? product.name : ''
+            return (
+              <article key={product.id} className={cn(davinciGlassSurface, 'rounded-2xl p-4')}>
+                <div className="mb-3 aspect-square overflow-hidden rounded-xl bg-muted">
+                  {image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={image} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center">
+                      <Package className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                  )}
                 </div>
-              </div>
-            </div>
-          )}
+                <h3 className="font-semibold">{name}</h3>
+                <Button asChild size="sm" className="mt-3 rounded-full">
+                  <Link href={{ pathname: '/store/[id]', params: { id: product.id } }}>{t('status.viewProduct')}</Link>
+                </Button>
+              </article>
+            )
+          })}
+        </div>
+      ) : (
+        <div className={cn(davinciGlassSurface, 'rounded-2xl p-8 text-center')}>
+          <Package className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+          <h3 className="font-semibold">{t('status.noProducts')}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t('status.noProductsDescription')}</p>
+          {!entity.storeActivated ? (
+            <p className="mt-2 text-xs text-muted-foreground">{t('status.storeNotActivated')}</p>
+          ) : null}
+        </div>
+      )}
+    </div>
+  )
+}
 
-          {entity.contactEmail && (
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-              <Mail className="w-5 h-5 text-primary" />
-              <div>
-                <div className="font-medium">{entity.contactEmail}</div>
-                <div className="text-sm text-muted-foreground">
-                  {t('status.email', { defaultValue: 'Email' })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-            <MapPin className="w-5 h-5 text-primary" />
-            <div>
-              <div className="font-medium">{entity.location}</div>
-              <div className="text-sm text-muted-foreground">
-                {t('location', { defaultValue: 'Location' })}
-              </div>
-            </div>
+function EntityAnalyticsSection({
+  t,
+  stats,
+}: {
+  t: ReturnType<typeof useTranslations>
+  stats: { visits30d: number; visits7d: number; inquiries30d: number }
+}) {
+  const tiles = [
+    {
+      icon: Eye,
+      value: String(stats.visits30d),
+      label: t('status.profileViews'),
+      hint: `${t('status.last7Days')}: ${stats.visits7d}`,
+    },
+    {
+      icon: MessageCircle,
+      value: String(stats.inquiries30d),
+      label: t('status.inquiries'),
+      hint: t('status.last30Days'),
+    },
+  ]
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold">{t('status.analytics')}</h2>
+        <p className="text-sm text-muted-foreground">{t('status.analyticsDescription')}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {tiles.map((tile) => (
+          <div key={tile.label} className={cn(davinciGlassSurface, 'rounded-2xl p-4')}>
+            <tile.icon className="mb-2 h-4 w-4 text-[var(--davinci-beam)]" />
+            <div className="text-2xl font-semibold tabular-nums">{tile.value}</div>
+            <div className="text-sm font-medium">{tile.label}</div>
+            <p className="text-xs text-muted-foreground">{tile.hint}</p>
           </div>
-        </div>
-      </CardContent>
-    </Card>
-  </div>
-)
-
-interface EntityDetailsGridProps {
-  entity: SerializedEntity
-  t: any // Use any to match useTranslations return type
-  onWebsiteClick: () => void
-}
-
-const EntityDetailsGrid: React.FC<EntityDetailsGridProps> = ({ entity, t, onWebsiteClick }) => (
-  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-    <div>
-      <h2 className="text-xl font-semibold mb-4">{t('details')}</h2>
-      <ul className="space-y-2">
-        <li className="flex items-center">
-          <Building className="w-5 h-5 mr-2" />
-          <span>{entity.type}</span>
-        </li>
-        <li className="flex items-center">
-          <MapPin className="w-5 h-5 mr-2" />
-          <span>{entity.location}</span>
-        </li>
-        {entity.foundedYear && (
-          <li className="flex items-center">
-            <Calendar className="w-5 h-5 mr-2" />
-            <span>{t('foundedIn', { year: entity.foundedYear })}</span>
-          </li>
-        )}
-        {entity.employeeCount && (
-          <li className="flex items-center">
-            <Users className="w-5 h-5 mr-2" />
-            <span>{t('employees', { count: entity.employeeCount })}</span>
-          </li>
-        )}
-      </ul>
-    </div>
-
-    <div>
-      <h2 className="text-xl font-semibold mb-4">{t('contact')}</h2>
-      <ul className="space-y-2">
-        {entity.phoneNumber && (
-          <li className="flex items-center">
-            <Phone className="w-5 h-5 mr-2" />
-            <a href={`tel:${entity.phoneNumber}`} className="hover:underline">
-              {entity.phoneNumber}
-            </a>
-          </li>
-        )}
-        {entity.contactEmail && (
-          <li className="flex items-center">
-            <Mail className="w-5 h-5 mr-2" />
-            <a href={`mailto:${entity.contactEmail}`} className="hover:underline">
-              {entity.contactEmail}
-            </a>
-          </li>
-        )}
-        {entity.website && (
-          <li className="flex items-center">
-            <Globe className="w-5 h-5 mr-2" />
-            <Button
-              variant="link"
-              onClick={onWebsiteClick}
-              className="p-0 h-auto"
-            >
-              {t('visitWebsite')}
-            </Button>
-          </li>
-        )}
-      </ul>
-    </div>
-  </div>
-)
-
-interface EntityFullDescriptionProps {
-  description: string | undefined
-  t: (key: string) => string
-}
-
-const EntityFullDescription: React.FC<EntityFullDescriptionProps> = ({ description, t }) => {
-  if (!description) return null
-
-  return (
-    <div className="mt-6">
-      <h2 className="text-xl font-semibold mb-4">{t('about')}</h2>
-      <p>{description}</p>
-    </div>
-  )
-}
-
-interface EntityServicesProps {
-  services: string[] | undefined
-  t: (key: string) => string
-}
-
-const EntityServices: React.FC<EntityServicesProps> = ({ services, t }) => {
-  if (!services || services.length === 0) return null
-
-  return (
-    <div className="mt-6">
-      <h2 className="text-xl font-semibold mb-4">{t('services')}</h2>
-      <ul className="list-disc list-inside">
-        {services.map((service, index) => (
-          <li key={index}>{service}</li>
         ))}
-      </ul>
-    </div>
-  )
-}
-
-interface EntityActionsProps {
-  onContactClick: () => void
-  onChatClick: () => void
-  t: (key: string) => string
-}
-
-const EntityActions: React.FC<EntityActionsProps> = ({ onContactClick, onChatClick, t }) => (
-  <div className="mt-6 flex justify-end space-x-4">
-    <Button onClick={onContactClick}>
-      {t('contactUs')}
-    </Button>
-    <Button onClick={onChatClick}>
-      <MessageCircle className="w-5 h-5 mr-2" />
-      {t('chat')}
-    </Button>
-  </div>
-)
-
-interface WebsitePopupProps {
-  isOpen: boolean
-  onCloseAction: () => Promise<void>
-  website: string
-  t: (key: string) => string
-}
-
-const WebsitePopup: React.FC<WebsitePopupProps> = ({ isOpen, onCloseAction, website, t }) => (
-  <SlidingPopup isOpen={isOpen} onCloseAction={onCloseAction}>
-    <div className="p-4">
-      <h2 className="text-xl font-semibold mb-4">{t('externalWebsite')}</h2>
-      <p className="mb-4">{t('externalWebsiteWarning')}</p>
-      <Button
-        onClick={() => {
-          window.open(website, '_blank', 'noopener,noreferrer')
-        }}
-      >
-        {t('continueToWebsite')}
-      </Button>
-    </div>
-  </SlidingPopup>
-)
-
-interface ContactPopupProps {
-  isOpen: boolean
-  onCloseAction: () => Promise<void>
-  entity: SerializedEntity
-  t: any // Use any to match useTranslations return type
-}
-
-const ContactPopup: React.FC<ContactPopupProps> = ({ isOpen, onCloseAction, entity, t }) => (
-  <SlidingPopup isOpen={isOpen} onCloseAction={onCloseAction}>
-    <div className="p-4">
-      <h2 className="text-xl font-semibold mb-4">{t('contactEntity', { name: entity.name })}</h2>
-      <ContactForm 
-        entityId={entity.id} 
-        entityName={entity.name}
-        initialUserInfo={{
-          name: '',
-          email: ''
-        }}
-      />
-    </div>
-  </SlidingPopup>
-)
-
-interface ChatPopupProps {
-  isOpen: boolean
-  onCloseAction: () => Promise<void>
-  entityName: string
-  chatComponent: React.ReactNode
-  t: any // Use any to match useTranslations return type
-}
-
-const ChatPopup: React.FC<ChatPopupProps> = ({ isOpen, onCloseAction, entityName, chatComponent, t }) => (
-  <SlidingPopup isOpen={isOpen} onCloseAction={onCloseAction}>
-    <div className="p-4">
-      <h2 className="text-xl font-semibold mb-4">{t('chatWith', { name: entityName })}</h2>
-      {chatComponent}
-    </div>
-  </SlidingPopup>
-)
-
-// Inquiry Popup Component
-interface InquiryPopupProps {
-  isOpen: boolean
-  onCloseAction: () => Promise<void>
-  entity: SerializedEntity
-  t: any
-}
-
-const InquiryPopup: React.FC<InquiryPopupProps> = ({ isOpen, onCloseAction, entity, t }) => (
-  <SlidingPopup isOpen={isOpen} onCloseAction={onCloseAction}>
-    <div className="p-4">
-      <h2 className="text-xl font-semibold mb-4">
-        {t('status.inquiryForm', { defaultValue: 'Direct Inquiry' })} - {entity.name}
-      </h2>
-      <div className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            {t('status.inquiryType', { defaultValue: 'Inquiry Type' })}
-          </label>
-          <select className="w-full p-2 border rounded-lg">
-            <option>{t('status.generalInquiry', { defaultValue: 'General Inquiry' })}</option>
-            <option>{t('status.partnership', { defaultValue: 'Partnership Opportunity' })}</option>
-            <option>{t('status.collaboration', { defaultValue: 'Collaboration Request' })}</option>
-            <option>{t('status.support', { defaultValue: 'Support Request' })}</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            {t('status.message', { defaultValue: 'Message' })}
-          </label>
-          <textarea
-            className="w-full p-2 border rounded-lg h-32"
-            placeholder={t('status.inquiryPlaceholder', { defaultValue: 'Tell us about your inquiry...' })}
-          />
-        </div>
-
-        <div className="flex gap-2">
-          <Button className="flex-1">
-            {t('status.sendInquiry', { defaultValue: 'Send Inquiry' })}
-          </Button>
-          <Button variant="outline" onClick={onCloseAction}>
-            {t('cancel', { defaultValue: 'Cancel' })}
-          </Button>
-        </div>
       </div>
     </div>
-  </SlidingPopup>
-)
+  )
+}
+
+function EntityContactSection({
+  entity,
+  t,
+  onChat,
+  onContact,
+}: {
+  entity: SerializedEntity
+  t: ReturnType<typeof useTranslations>
+  onChat: () => void
+  onContact: () => void
+}) {
+  const location = entity.location?.trim() || t('notSpecified')
+  return (
+    <div className="@container space-y-6">
+      <div>
+        <h2 className="text-xl font-semibold">{t('contact')}</h2>
+        <p className="text-sm text-muted-foreground">{t('status.contactDescription')}</p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 @min-[54rem]:grid-cols-3">
+        <ContactAction
+          featured
+          icon={MessageCircle}
+          title={t('status.quickMessage')}
+          body={t('status.quickMessageDescription')}
+          action={t('status.startChat')}
+          onClick={onChat}
+        />
+        <ContactAction
+          icon={Mail}
+          title={t('status.contactForm')}
+          body={t('status.contactFormDescription')}
+          action={t('status.sendInquiry')}
+          onClick={onContact}
+        />
+        <ContactAction
+          icon={Globe}
+          title={t('visitWebsite')}
+          body={t('status.visitWebsiteDescription')}
+          action={entity.website ? t('status.openWebsite') : t('status.noWebsite')}
+          href={entity.website || undefined}
+          disabled={!entity.website}
+        />
+      </div>
+      <section className={cn(davinciGlassSurface, 'rounded-2xl p-5')}>
+        <h3 className="mb-3 text-base font-semibold">{t('status.contactInfo')}</h3>
+        <div className="space-y-2">
+          <InfoRow icon={MapPin} label={t('location')} value={location} />
+          {entity.phoneNumber ? <InfoRow icon={Phone} label={t('status.phone')} value={entity.phoneNumber} href={`tel:${entity.phoneNumber}`} /> : null}
+          {entity.contactEmail ? <InfoRow icon={Mail} label={t('status.email')} value={entity.contactEmail} href={`mailto:${entity.contactEmail}`} /> : null}
+          {entity.website ? <InfoRow icon={Globe} label={t('website')} value={entity.website} href={entity.website} /> : null}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function ContactAction({
+  icon: Icon,
+  title,
+  body,
+  action,
+  onClick,
+  href,
+  disabled,
+  featured,
+}: {
+  icon: React.ElementType
+  title: string
+  body: string
+  action: string
+  onClick?: () => void
+  href?: string
+  disabled?: boolean
+  featured?: boolean
+}) {
+  const button = href ? (
+      <Button asChild variant="outline" className="rounded-full">
+      <a href={href} target="_blank" rel="noopener noreferrer">{action}</a>
+    </Button>
+  ) : (
+    <Button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      variant={featured ? 'default' : 'outline'}
+      className={cn('rounded-full', disabled && 'bg-muted text-muted-foreground')}
+    >
+      {action}
+    </Button>
+  )
+
+  return (
+    <article
+      className={cn(
+        'flex flex-col gap-4 rounded-2xl border border-border bg-card p-4',
+        '@min-[34rem]:flex-row @min-[34rem]:items-center @min-[54rem]:flex-col @min-[54rem]:items-stretch',
+        featured && 'bg-[color-mix(in_oklch,var(--davinci-beam)_7%,var(--card))]',
+      )}
+    >
+      <div className={cn(
+        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+        featured ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
+      )}>
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="font-semibold">{title}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+      </div>
+      <div className="@min-[34rem]:shrink-0 @min-[54rem]:mt-auto [&>*]:w-full @min-[34rem]:[&>*]:w-auto @min-[54rem]:[&>*]:w-full">
+        {button}
+      </div>
+    </article>
+  )
+}
+
+function InfoRow({
+  icon: Icon,
+  label,
+  value,
+  href,
+}: {
+  icon: React.ElementType
+  label: string
+  value: string
+  href?: string
+}) {
+  const content = (
+    <>
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0">
+        <span className="block text-xs text-muted-foreground">{label}</span>
+        <span className="block break-words text-sm font-medium">{value}</span>
+      </span>
+    </>
+  )
+  const className = 'flex items-start gap-3 rounded-xl bg-muted/40 px-4 py-3.5'
+  if (!href) return <div className={className}>{content}</div>
+  return (
+    <a href={href} className={cn(className, 'hover:bg-muted/70')} target={href.startsWith('http') ? '_blank' : undefined} rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}>
+      {content}
+    </a>
+  )
+}

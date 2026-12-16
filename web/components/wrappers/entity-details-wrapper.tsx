@@ -55,7 +55,7 @@ export default function EntityDetailsWrapper({
       onToggle={setRightSidebarOpen}
       rightRail={rightRail}
     >
-      <DavinciCenterPane>
+      <DavinciCenterPane contentClassName="pb-24 lg:pb-8">
         <Suspense fallback={<div>{tCommon('loading')}</div>}>
           <EntityDetails
             initialEntity={initialEntity}

@@ -18,5 +18,13 @@
   "noPlaylists": "Плейлистов пока нет. Создайте первый — и начните исцеление музыкой.",
   "embedHint": "Вставьте <ring-mood-player playlist=\"…\">",
   "publicSongsTitle": "{name} — Песни",
+  "visibility": "Видимость плейлиста",
+  "visibilityPrivate": "Личный",
+  "visibilityUnlisted": "По ссылке",
+  "visibilityPublic": "Публичный",
+  "showOnPage": "Показывать список на моей странице",
+  "showOnPageNo": "Нет",
+  "showOnPageYes": "Да",
+  "onPage": "На странице",
   "publicSongsSubtitle": "Те же слова, разные настроения. Далее/Назад — песни, Настроение — аранжировка."
 }

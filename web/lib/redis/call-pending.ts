@@ -25,6 +25,7 @@ export type CallPendingPayload = {
   fromUserName?: string
   media: 'audio' | 'video'
   peerUserId?: string
+  transport?: 'livekit' | 'peer'
 }
 
 type RedisClient = {

@@ -29,6 +29,10 @@
       "schedule": "0 3 * * 0"
     },
     {
+      "path": "/api/cron/cleanup-entities-deleted",
+      "schedule": "30 3 * * 0"
+    },
+    {
       "path": "/api/cron/cleanup-email-tokens",
       "schedule": "0 */6 * * *"
     },
@@ -70,6 +74,10 @@
     },
     {
       "path": "/api/cron/peer-game-session-expiry",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/school-class-open",
       "schedule": "*/5 * * * *"
     },
     {

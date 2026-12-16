@@ -5,6 +5,7 @@ export const UPLOAD_PURPOSES = [
   'chat:attachment',
   'opportunity:cv',
   'entity:logo',
+  'entity:media',
   'vendor:logo',
   'vendor:product-media',
   'nft:media',

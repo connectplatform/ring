@@ -7,7 +7,8 @@
 import type { Metadata } from 'next'
 import { setRequestLocale, getTranslations } from 'next-intl/server'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
-import { redirect } from 'next/navigation'
+import { unstable_rethrow } from 'next/navigation'
+import { localizedRedirect } from '@/lib/i18n-server-redirect'
 import { Suspense } from 'react'
 import { headers } from 'next/headers'
 import { auth } from '@/auth'
@@ -71,7 +72,11 @@ export default async function VendorDashboardPage({
 
     if (!session?.user?.id) {
       logger.info('VendorDashboardPage: No session, redirecting to login');
-      redirect(ROUTES.LOGIN(validLocale));
+      localizedRedirect({
+        locale: validLocale,
+        href: '/login',
+        query: { callbackUrl: '/vendor/dashboard' },
+      })
     }
 
     try {
@@ -88,7 +93,7 @@ export default async function VendorDashboardPage({
 
     const vendorEntity = await getVendorEntity(session.user.id)
     if (!vendorEntity) {
-      redirect(ROUTES.VENDOR_START(validLocale))
+      localizedRedirect({ locale: validLocale, href: '/vendor/start' })
     }
 
     const vendorEntities = await getVendorEntities(session.user.id)
@@ -167,6 +172,7 @@ export default async function VendorDashboardPage({
     </VendorDashboardWrapper>
   );
   } catch (e) {
+    unstable_rethrow(e)
     logger.error('VendorDashboardPage: Error:', e);
     return (
       <>

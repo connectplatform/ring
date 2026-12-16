@@ -95,8 +95,11 @@ export async function requestPhoneLoginCode(
       }
     }
 
-    if (sent.channel === 'whatsapp' && !sent.rawCode?.trim()) {
-      logger.error('[PhoneLogin] WhatsApp send missing rawCode — refusing challenge')
+    const needsHash = sent.channel === 'whatsapp' || sent.channel === 'telegram_bot'
+    if (needsHash && !sent.rawCode?.trim()) {
+      logger.error('[PhoneLogin] self-issued OTP missing rawCode — refusing challenge', {
+        channel: sent.channel,
+      })
       return {
         ok: false,
         message: 'Could not send code. Try again shortly.',
@@ -114,7 +117,7 @@ export async function requestPhoneLoginCode(
       userId: user.id,
       expiresIn: '3 minutes',
       ipAddress: ip,
-      rawCode: sent.channel === 'whatsapp' ? sent.rawCode : undefined,
+      rawCode: needsHash ? sent.rawCode : undefined,
     })
 
     return {

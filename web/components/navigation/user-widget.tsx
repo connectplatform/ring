@@ -32,7 +32,7 @@ import {
   useStorePaymentMethods,
   resolveStorePriceCurrency,
 } from '@/features/store/currency-context'
-import { useLocalStorage } from '@/hooks/use-local-storage'
+import { useSavedProductIds } from '@/features/favorites/use-product-favorite'
 import { cn } from '@/lib/utils'
 import type { Locale } from '@/i18n/shared'
 import { Badge } from '@/components/ui/badge'
@@ -310,7 +310,7 @@ function HoverWidgetButton({ icon, count, label, color, children }: HoverWidgetB
 function FavoritesWidget() {
   const locale = useLocale() as Locale
   // favorites: list of IDs in localStorage
-  const [favorites, setFavorites] = useLocalStorage<string[]>('ring_favorites', [])
+  const { ids: favorites, remove } = useSavedProductIds()
   const store = useOptionalStore()
   const [open, setOpen] = useState(false)
   // STUB: Technically, mounted is unnecessary with Next.js 13+ w/ 'use client'
@@ -399,7 +399,7 @@ function FavoritesWidget() {
                         </div>
                         {/* Remove from favorites */}
                         <button
-                          onClick={() => setFavorites(favorites.filter(id => id !== p.id))}
+                          onClick={() => { void remove(p.id) }}
                           className="text-destructive hover:text-destructive/80 text-sm ml-2 flex-shrink-0"
                           title="Remove"
                         >
@@ -564,7 +564,6 @@ export default function UserWidget({ className, variant = 'desktop' }: UserWidge
   const { balance: tokenBalance, isLoading: balanceLoading } = useCreditBalanceContext()
   const { unreadCount: notificationCount } = useNotificationContext()
   const store = useOptionalStore()
-  const [favorites] = useLocalStorage<string[]>('ring_favorites', [])
 
   // Cart count derived from store context
   const cartCount = store?.totalItems || 0

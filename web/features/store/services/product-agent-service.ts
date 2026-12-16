@@ -473,15 +473,40 @@ GUEST MODE (extra rules):
     userMessage: Message
     agentMessage: Message
     productCardMessages: Message[]
+    redirectTo?: string
+    cartUpdated: boolean
   }> {
     const context = await this.beginSendMessage(userId, userName, productId, content, locale)
-    const llm = await this.createStreamingClient()
-    const prompt = buildAgentPrompt(context.product, await this.messageService.getMessages(context.conversation.id, userId, { limit: 20 }), content)
-    const llmResponse = await llm.complete(prompt, { maxTokens: 600, temperature: 0.35 })
+    const toolTurn = await this.generateWithCommerceTools({
+      sessionUserId: userId,
+      productId,
+      locale,
+      systemPrompt: context.systemPrompt,
+      historyMessages: context.streamMessages,
+      userContent: content,
+    })
+
+    let reply = toolTurn?.text?.trim() || ''
+    if (!reply && toolTurn?.cartUpdated) {
+      reply = 'Added to your cart.'
+    } else if (!reply && toolTurn?.redirectTo) {
+      reply = 'Opening checkout so you can enter shipping and pay. No order is placed until you submit that page.'
+    }
+
+    if (!reply && !toolTurn) {
+      const llm = await this.createStreamingClient()
+      const prompt = buildAgentPrompt(
+        context.product,
+        await this.messageService.getMessages(context.conversation.id, userId, { limit: 20 }),
+        content,
+      )
+      const llmResponse = await llm.complete(prompt, { maxTokens: 600, temperature: 0.35 })
+      reply = (llmResponse.content || '').trim()
+    }
 
     const completed = await this.completeAgentMessage(
       context.conversation.id,
-      llmResponse.content,
+      reply,
       locale,
       { defaultProductId: productId },
     )
@@ -491,6 +516,8 @@ GUEST MODE (extra rules):
       userMessage: context.userMessage,
       agentMessage: completed.agentMessage,
       productCardMessages: completed.productCardMessages,
+      redirectTo: toolTurn?.redirectTo,
+      cartUpdated: toolTurn?.cartUpdated === true,
     }
   }
 }

@@ -30,11 +30,104 @@ export function withRingLocalePreferred(req: NextRequest): NextRequest {
 }
 
 /** Clone request so downstream `headers()` (RSC) sees pathname before next-intl forwards headers. */
+/**
+ * Unprefixed URLs mean the configured default language. On a non-English
+ * default (Cherkasy, Ring.ck.ua, GreenFood, Vikka), the browser's
+ * Accept-Language must not redirect a shared link. A saved NEXT_LOCALE /
+ * ring-locale cookie still applies. An explicit /en/ path is left alone.
+ * English-default images keep Accept-Language negotiation.
+ */
+export function ignoreAcceptLanguageForBarePath(
+  pathname: string,
+  defaultLocale: string,
+): boolean {
+  if (defaultLocale === 'en') return false
+  const first = pathname.split('/').filter(Boolean)[0] || ''
+  return !routing.locales.includes(first as Locale)
+}
+
+function withoutBrowserLanguageOnBarePath(req: NextRequest): NextRequest {
+  if (!ignoreAcceptLanguageForBarePath(req.nextUrl.pathname, routing.defaultLocale)) {
+    return req
+  }
+  if (!req.headers.get('accept-language')) return req
+  const headers = new Headers(req.headers)
+  headers.delete('accept-language')
+  return new NextRequest(req.nextUrl, { headers })
+}
+
+function firstHeaderValue(headers: { get(name: string): string | null }, name: string): string {
+  return headers.get(name)?.split(',')[0]?.trim() || ''
+}
+
+/** Apex origin from AUTH_URL / NEXTAUTH_URL / NEXT_PUBLIC_APP_URL, with no path. */
+export function configuredAppOrigin(): string {
+  const raw =
+    process.env.AUTH_URL ||
+    process.env.NEXTAUTH_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    ''
+  try {
+    return new URL(raw).origin
+  } catch {
+    return ''
+  }
+}
+
+function allowedPublicHosts(): Set<string> {
+  const origin = configuredAppOrigin()
+  if (!origin) return new Set()
+  const host = new URL(origin).host.toLowerCase()
+  const hostname = host.split(':')[0] || host
+  const port = host.includes(':') ? host.slice(host.indexOf(':')) : ''
+  const bare = hostname.replace(/^www\./, '')
+  return new Set([host, `${bare}${port}`, `www.${bare}${port}`])
+}
+
+/**
+ * Public origin for `x-url`. Trusts `x-forwarded-host` only when it is the
+ * configured apex or `www`. Vendor subdomains are a later plan.
+ * Falls back to the configured app origin, then `nextUrl.origin`.
+ */
+type PublicUrlRequest = {
+  headers: { get(name: string): string | null }
+  nextUrl: { origin: string; protocol: string; pathname: string; search: string; host?: string }
+}
+
+function isLoopbackHost(host: string): boolean {
+  const hostname = host.split(':')[0]
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
+}
+
+export function publicOrigin(req: PublicUrlRequest): string {
+  const configured = configuredAppOrigin()
+  const allowed = allowedPublicHosts()
+  const forwarded = firstHeaderValue(req.headers, 'x-forwarded-host').toLowerCase()
+  const hostHeader = firstHeaderValue(req.headers, 'host').toLowerCase()
+  const candidate = forwarded || hostHeader
+  const protoHeader = firstHeaderValue(req.headers, 'x-forwarded-proto')
+  const proto =
+    protoHeader === 'http' || protoHeader === 'https'
+      ? protoHeader
+      : req.nextUrl.protocol.replace(':', '') || 'https'
+  if (candidate && allowed.has(candidate)) return `${proto}://${candidate}`
+  // A browser opened on this machine. The pod's bind address is also loopback,
+  // but it arrives with x-forwarded-host, which was handled above.
+  if (!forwarded && isLoopbackHost(hostHeader || req.nextUrl.host || '')) return req.nextUrl.origin
+  if (configured) return configured
+  return req.nextUrl.origin
+}
+
+export function publicRequestUrl(req: PublicUrlRequest): string {
+  return `${publicOrigin(req)}${req.nextUrl.pathname}${req.nextUrl.search}`
+}
+
 export function withUpstreamPathHeaders(req: NextRequest): NextRequest {
-  const preferred = withRingLocalePreferred(req)
+  const preferred = withoutBrowserLanguageOnBarePath(withRingLocalePreferred(req))
   const headers = new Headers(preferred.headers)
   headers.set('x-pathname', preferred.nextUrl.pathname)
-  headers.set('x-url', preferred.nextUrl.toString())
+  headers.set('x-url', publicRequestUrl(preferred))
   return new NextRequest(preferred.nextUrl, { headers })
 }
 
@@ -155,7 +248,7 @@ export function stampPathHeadersOnResponse(
   req: NextRequest,
 ): NextResponse {
   response.headers.set('x-pathname', req.nextUrl.pathname)
-  response.headers.set('x-url', req.nextUrl.toString())
+  response.headers.set('x-url', publicRequestUrl(req))
   stripHreflangLinkHeaders(response.headers)
   return response
 }

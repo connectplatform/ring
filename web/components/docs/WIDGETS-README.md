@@ -193,12 +193,26 @@ Registered in `components/ring-widgets/index.ts` but **not** in `docsMdxComponen
 |--------|------|-------------|
 | **PublisherGetStartedFlow** | `publisher-get-started-flow.tsx` | About-publisher **right rail** — vertical `install.sh → ring-config → deploy` pipeline + Quick Start CTA to `/docs/getting-started`. Props: `locale` (`Locale`). |
 | **RingWalletBalance** | `ring-wallet-balance.tsx` | DaVinci glass **RING credit balance** hero — `displayBalance`, `usdEquivalent?`, `onTopUp?`, `onRefresh?`, `compact?`. Used on `/wallet` and profile rails. |
+| **SelectorToggle** | `selector-toggle.tsx` | Exclusive **pill selector** for 2–3 options (a 4th short token still fits). Dark glass capsule, white sliding pill. Optional Lucide `icon` per option. Visual SSOT: `.selector-toggle*` in `styles/davinci.css`. Theme recipe: `.cursor/agents/ring-theme-enhancer.md` §8. |
 
 Import example:
 
 ```tsx
-import { PublisherGetStartedFlow, RingWalletBalance } from '@/components/ring-widgets'
+import { PublisherGetStartedFlow, RingWalletBalance, SelectorToggle } from '@/components/ring-widgets'
 ```
+
+### Selector-toggle
+
+Use when the user must pick **one** option from two or three labels. A fourth short token (currency code, visibility tier) can stay in the same capsule. Longer or searchable lists use **davinci-droplist**.
+
+Each option: `{ value, label, icon? }`. `icon` is an optional Lucide component. The control does not submit a parent form (`type="button"`); keep a hidden input for the value.
+
+| Call site | Options |
+|-----------|---------|
+| Playlist visibility (`PlaylistVisibilityFields`) | Private / Unlisted / Public. Public shows **Show list on my page** No / Yes, default No. |
+| Settings | Theme Light / Dark / System. Display currency when the fiat list is 2–4 codes. |
+| Opportunity visibility | Public / Subscribers / Members / Confidential. |
+| `DocsAudienceSelector`, feature-showcase audience tabs | Founder / Developer — the previous toggler, now this widget. |
 
 ---
 

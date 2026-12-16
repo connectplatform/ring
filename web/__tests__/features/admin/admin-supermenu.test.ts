@@ -37,6 +37,7 @@ const copy: AdminSupermenuCopy = {
   nftTemplates: 'NFT Templates',
   nftMint: 'NFT Mint',
   web3Settings: 'Web3 Settings',
+  directoryTitle: 'Directory',
 }
 
 const labels = buildModulesAdminLabels((key) => key)
@@ -230,6 +231,24 @@ describe('buildAdminSupermenuModel', () => {
     expect(leafLabelsInGroup(model.groups, 'trust')).toEqual(
       expect.arrayContaining(['Matcher Analytics']),
     )
+  })
+
+  it('gives admins a Directory group with Entities leaves', () => {
+    const model = build('admin')
+    const directory = model.groups.find((g) => g.id === 'directory')
+    expect(directory).toBeDefined()
+    expect(directory!.title).toBe('Directory')
+    expect(leafIds(model.groups).filter((id) => id.startsWith('entities-'))).toEqual(
+      expect.arrayContaining([
+        'entities-overview',
+        'entities-entities-table',
+        'entities-verification',
+        'entities-analytics',
+      ]),
+    )
+    // Members do not see the Directory group.
+    const memberModel = build('member')
+    expect(memberModel.groups.some((g) => g.id === 'directory')).toBe(false)
   })
 })
 

@@ -316,6 +316,9 @@ export async function placeAndPayStoreOrder(
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Could not price this order' }
     }
+    if (quoted.promoRejected && data.promoCode) {
+      return { error: quoted.promoRejected === 'perUserCap' ? 'promo_per_user_cap' : 'promo_inactive' }
+    }
     const total = quoted.total
     const subtotal = quoted.subtotal
 
@@ -364,6 +367,25 @@ export async function placeAndPayStoreOrder(
       ),
     )
 
+    const { stockRefusalMessage } = await import('@/features/store/services/warehouse-fulfillment')
+    const earlyItems = (data.items || []).map((item) => {
+      const product = (
+        item as {
+          product?: { id?: string; digitalProduct?: boolean; instantDelivery?: boolean }
+          isPreorder?: boolean
+        }
+      ).product
+      return {
+        productId: item.productId || product?.id || '',
+        quantity: item.quantity,
+        digitalProduct: Boolean(product?.digitalProduct),
+        instantDelivery: Boolean(product?.instantDelivery),
+        isPreorder: Boolean((item as { isPreorder?: boolean }).isPreorder),
+      }
+    })
+    const refusal = await stockRefusalMessage(earlyItems)
+    if (refusal) return { error: refusal }
+
     const { orderId } = await StoreOrdersService.createOrder(
       session.user.id,
       normalized as never,
@@ -397,10 +419,18 @@ export async function placeAndPayStoreOrder(
       })
       await reserveInventoryForOrder(orderId, reservationItems)
     } catch (reservationError) {
+      const { releaseReservationsForOrder: releaseOrderHold } = await import(
+        '@/features/store/services/inventory-sync'
+      )
+      await releaseOrderHold(orderId)
+      await StoreOrdersService.removeUncountedUnpaidOrder(orderId)
+      const message =
+        reservationError instanceof Error ? reservationError.message : 'Insufficient stock'
       logger.warn('placeAndPayStoreOrder inventory reserve failed', {
         orderId,
         error: reservationError,
       })
+      return { error: message }
     }
 
     const rail = normalizePaymentRail(paymentMethod)

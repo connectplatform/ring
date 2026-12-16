@@ -12,7 +12,12 @@ const RATE_WINDOW = "INTERVAL '15 minutes'"
 const MAX_REQUESTS_PER_WINDOW = 5
 const MAX_VERIFY_ATTEMPTS = 5
 
-export type PhoneOtpChannel = 'telegram_gateway' | 'whatsapp' | 'sms_stub'
+export type PhoneOtpChannel = 'telegram_gateway' | 'telegram_bot' | 'whatsapp' | 'sms_stub'
+
+/** Self-issued codes (WhatsApp template + linked-bot message) are stored as hmac only. */
+export function phoneOtpChannelNeedsLocalHash(channel: PhoneOtpChannel): boolean {
+  return channel === 'whatsapp' || channel === 'telegram_bot'
+}
 
 export type StoredPhoneTokenRow = {
   id: string
@@ -73,8 +78,8 @@ export async function insertPhoneLoginToken(params: {
   const normalized = normalizeLoginPhone(params.phone)
   if (!normalized) throw new Error('Invalid phone for phone_login_tokens')
 
-  if (params.channel === 'whatsapp' && !params.rawCode?.trim()) {
-    throw new Error('WhatsApp phone_login_tokens require rawCode for hashing')
+  if (phoneOtpChannelNeedsLocalHash(params.channel) && !params.rawCode?.trim()) {
+    throw new Error(`${params.channel} phone_login_tokens require rawCode for hashing`)
   }
 
   const codeHash =

@@ -37,6 +37,12 @@ import type { AdminPageContext } from '@/features/admin/admin-nav-config'
 export type ModulesAdminLabels = Partial<{
   dashboard: string
   users: string
+  entities: string
+  navGroupDirectory: string
+  entitiesTabOverview: string
+  entitiesTabEntities: string
+  entitiesTabVerification: string
+  entitiesTabAnalytics: string
   rewards: string
   news: string
   wiki: string

@@ -1,0 +1,72 @@
+{
+  "scope": "core",
+  "baseline": "4.1.0",
+  "freshInstall": "../schema.sql",
+  "replayForbidden": [
+    "001_email_crm_schema.sql",
+    "009_email_crm_jsonb.sql",
+    "016_fcm_jsonb_schema.sql",
+    "021_drop_project_wallet_contacts.sql"
+  ],
+  "upgrades": [
+    {
+      "id": "052",
+      "file": "052_opportunity_visibility_backfill.sql",
+      "expandOnly": true,
+      "includedInSnapshot": true,
+      "legacyVersions": ["052"],
+      "requires": ["public.opportunities"]
+    },
+    {
+      "id": "051",
+      "file": "051_likes_uci_favorites_indexes.sql",
+      "expandOnly": true,
+      "includedInSnapshot": true,
+      "legacyVersions": ["051"],
+      "requires": [
+        "public.user_favorites",
+        "public.idx_likes_user_target",
+        "public.idx_likes_target",
+        "public.idx_uci_user_type_action",
+        "public.idx_user_favorites_global_user_id",
+        "public.idx_user_favorites_type_id",
+        "public.idx_user_favorites_data_gin"
+      ]
+    },
+    {
+      "id": "060",
+      "file": "060_mood_playlists.sql",
+      "expandOnly": true,
+      "includedInSnapshot": true,
+      "legacyVersions": ["060"],
+      "requires": [
+        "public.mood_playlists",
+        "public.idx_mood_playlists_owner",
+        "public.idx_mood_playlists_visibility",
+        "public.idx_mood_playlists_username",
+        "public.idx_mood_playlists_updated_at",
+        "public.idx_mood_playlists_data_gin"
+      ]
+    },
+    {
+      "id": "061",
+      "file": "061_newsletter_subscriptions.sql",
+      "expandOnly": true,
+      "includedInSnapshot": true,
+      "legacyVersions": ["061"],
+      "requires": [
+        "public.newsletter_lists",
+        "public.newsletter_subscribers",
+        "public.newsletter_campaigns",
+        "public.newsletter_deliveries",
+        "public.idx_newsletter_lists_slug",
+        "public.idx_newsletter_subscribers_email",
+        "public.idx_newsletter_subscribers_telegram",
+        "public.idx_newsletter_subscribers_status",
+        "public.idx_newsletter_campaigns_status",
+        "public.idx_newsletter_campaigns_list",
+        "public.idx_newsletter_deliveries_campaign"
+      ]
+    }
+  ]
+}

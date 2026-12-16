@@ -503,11 +503,14 @@
   }
 }
 
-/* GIS One Tap: color_scheme themes the account card only.
-   The iframe canvas stays white unless this element is dark and transparent. */
+/* GIS One Tap: color_scheme themes the account card.
+   The page root is color-scheme: dark. Google's iframe document is not.
+   That mismatch forces an opaque light canvas in the padding around the card.
+   normal on these frames only lets that canvas stay transparent. */
 html.dark #credential_picker_container,
+html.dark #credential_picker_container iframe,
 html.dark #credential_picker_iframe {
-  color-scheme: dark;
+  color-scheme: normal !important;
   background-color: transparent !important;
 }
  

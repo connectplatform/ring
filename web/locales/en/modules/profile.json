@@ -365,6 +365,8 @@
   "publicNavGames": "Games",
   "publicNavGallery": "Gallery",
   "publicNavManageSongs": "Manage songs",
+  "publicPlaylistsTitle": "Playlists",
+  "publicPlaylistSongCount": "{count} songs",
   "nftsForSale": "NFTs for sale",
   "nftExhibition": "NFT Exhibition",
   "nftExhibitionHint": "Sell verified KEYS gates or create on-platform member collections.",

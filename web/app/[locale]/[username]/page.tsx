@@ -40,6 +40,8 @@ import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/constants/routes'
 import Image from 'next/image'
 import { CurtainPageProvider } from '@/features/curtain/components/curtain-page-context'
+import { listProfilePlaylistsForOwner } from '@/features/mood-player/service'
+import { PublicProfilePlaylists } from '@/features/mood-player/components/public-profile-playlists'
 
 type PublicProfileParams = { username: string }
 
@@ -168,6 +170,7 @@ export default async function PublicProfilePage(
   })().catch(() => undefined)
 
   const t = await getTranslations('modules.profile')
+  const profilePlaylists = await listProfilePlaylistsForOwner(user.id)
   const initiallyBlocked =
     session?.user?.id && !isOwner ? await hasBlockedUser(user.id) : false
   const showGuestMessageCta = !session?.user?.id && contactAllowed && !viewAsVisitor
@@ -265,6 +268,14 @@ export default async function PublicProfilePage(
             ) : null}
           </div>
         </div>
+
+        <PublicProfilePlaylists
+          playlists={profilePlaylists}
+          username={profileUsername}
+          locale={validLocale}
+          title={t('publicPlaylistsTitle')}
+          songCountLabel={(count) => t('publicPlaylistSongCount', { count })}
+        />
 
         <PublicProfileSections
           user={projected}

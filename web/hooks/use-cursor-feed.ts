@@ -157,22 +157,6 @@ export function useCursorFeed<T extends { id: string }>({
     restoreScrollPosition,
   ])
 
-  // Filter change → reset feed + clear storage
-  useEffect(() => {
-    if (lastFingerprintRef.current === filterFingerprint) return
-    lastFingerprintRef.current = filterFingerprint
-    clearFeedSession(moduleId, locale)
-    setItems(initialItems)
-    setCursor(initialCursor)
-    setHasMore(initialItems.length > 0 ? Boolean(initialCursor) : true)
-    setError(null)
-    hydratedRef.current = true
-    needsInitialFetchRef.current = initialItems.length === 0
-    // Invalidate the in-flight page so its response cannot overwrite this reset.
-    flightTokenRef.current += 1
-    inFlightRef.current = false
-  }, [filterFingerprint, initialCursor, initialItems, locale, moduleId])
-
   // Refs keep loadPage/reload identities stable across item/cursor updates so
   // consumers (e.g. CreditHistoryProvider syncing on balance refresh) do not loop.
   const itemsRef = useRef(items)
@@ -250,6 +234,28 @@ export function useCursorFeed<T extends { id: string }>({
     },
     [getScrollY, moduleId, persistSession],
   )
+
+  // Filter change → drop the previous page and start a new first page.
+  // An already-empty list does not change `items.length`, so a follow-up
+  // effect keyed on length never ran. A superseded request also skips
+  // setLoading(false), which left "Loading…" up forever.
+  useEffect(() => {
+    if (lastFingerprintRef.current === filterFingerprint) return
+    lastFingerprintRef.current = filterFingerprint
+    clearFeedSession(moduleId, locale)
+    setItems([])
+    setCursor(null)
+    setHasMore(true)
+    setError(null)
+    hydratedRef.current = true
+    needsInitialFetchRef.current = false
+    inFlightRef.current = false
+    if (!enabled) {
+      setLoading(false)
+      return
+    }
+    void loadPage(true)
+  }, [enabled, filterFingerprint, loadPage, locale, moduleId])
 
   const reload = useCallback(async () => {
     clearFeedSession(moduleId, locale)

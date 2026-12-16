@@ -54,4 +54,50 @@ describe('createChannelSubscriptionRegistry', () => {
     unsubB()
     expect(unsubscribe).toHaveBeenCalledTimes(1)
   })
+
+  it('releases the manager record by id when the last handler is removed', async () => {
+    const unsubscribeTransport = jest.fn(async () => {})
+    const unsubscribe = jest.fn()
+    const transportSubscribe = jest.fn(async () => ({ id: 'ws-1-presence', unsubscribe }))
+
+    const registry = createChannelSubscriptionRegistry({
+      subscribeTransport: transportSubscribe,
+      unsubscribeTransport,
+    })
+
+    const unsubA = registry.subscribe('presence', jest.fn())
+    const unsubB = registry.subscribe('presence', jest.fn())
+    await Promise.resolve()
+
+    unsubA()
+    expect(unsubscribeTransport).not.toHaveBeenCalled()
+
+    unsubB()
+    expect(unsubscribeTransport).toHaveBeenCalledTimes(1)
+    expect(unsubscribeTransport).toHaveBeenCalledWith('ws-1-presence')
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases every manager record on clearAll', async () => {
+    const unsubscribeTransport = jest.fn(async () => {})
+    const transportSubscribe = jest.fn(async ({ channel }: { channel: string }) => ({
+      id: `ws-1-${channel}`,
+      unsubscribe: jest.fn(),
+    }))
+
+    const registry = createChannelSubscriptionRegistry({
+      subscribeTransport: transportSubscribe,
+      unsubscribeTransport,
+    })
+
+    registry.subscribe('presence', jest.fn())
+    registry.subscribe('credit:balance', jest.fn())
+    await Promise.resolve()
+
+    registry.clearAll()
+
+    expect(unsubscribeTransport).toHaveBeenCalledTimes(2)
+    expect(unsubscribeTransport).toHaveBeenCalledWith('ws-1-presence')
+    expect(unsubscribeTransport).toHaveBeenCalledWith('ws-1-credit:balance')
+  })
 })

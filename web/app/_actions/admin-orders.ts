@@ -161,10 +161,11 @@ export async function loadMoreAdminOrders(input: {
     })
 
     const { withReturnableQuantities } = await import('@/lib/admin/order-returnable')
+    const { withSuggestedParcels } = await import('@/lib/admin/order-parcel-suggestions')
     const mapped = result.items.map((row) =>
       toAdminOrderDto(row as Record<string, unknown> & { id: string }),
     )
-    const items = await withReturnableQuantities(mapped)
+    const items = await withSuggestedParcels(await withReturnableQuantities(mapped))
 
     return {
       success: true as const,

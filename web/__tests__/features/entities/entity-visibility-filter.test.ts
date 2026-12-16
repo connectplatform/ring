@@ -7,6 +7,7 @@ import {
   getAllowedEntityVisibilityValues,
   isEntityVisibleInDiscovery,
 } from '@/features/entities/lib/entity-visibility-filter'
+import { isEntityDeleted, notDeletedEntityFilter } from '@/features/entities/lib/entity-lifecycle'
 
 describe('entity-visibility-filter', () => {
   it('subscriber sees public and subscriber visibility only', () => {
@@ -80,8 +81,39 @@ describe('entity-visibility-filter', () => {
           isConfidential: false,
           moderationStatus: 'blocked',
         } as any,
-        { userRole: UserRole.admin },
+        { userRole: UserRolesArray.admin },
       ),
     ).toBe(true)
+  })
+})
+
+describe('entity-lifecycle integration', () => {
+  it('deleted entity is detected', () => {
+    expect(isEntityDeleted({ status: 'deleted' })).toBe(true)
+    expect(isEntityDeleted({ status: 'active' })).toBe(false)
+  })
+
+  it('visibility filters exclude deleted entities by default', () => {
+    const filters = buildEntityVisibilityFilters(UserRolesArray.subscriber)
+    expect(filters.some((f) => f.field === 'status' && f.missingMatches === true)).toBe(true)
+    expect(filters.some((f) => f.operator === '!=' && f.value === 'deleted')).toBe(true)
+  })
+
+  it('canViewEntity returns false for deleted entity', () => {
+    expect(
+      canViewEntity(
+        { id: 'e1', visibility: 'public', status: 'deleted' } as any,
+        { userRole: UserRolesArray.admin },
+      ),
+    ).toBe(false)
+  })
+
+  it('deleted entity hidden from discovery even for admin', () => {
+    expect(
+      isEntityVisibleInDiscovery(
+        { id: 'e1', visibility: 'public', status: 'deleted' } as any,
+        { userRole: UserRolesArray.admin },
+      ),
+    ).toBe(false)
   })
 })

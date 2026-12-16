@@ -39,6 +39,7 @@ export function mapDbRowToSerializedEntity(
     dateAdded: entityTimestampToISO(raw.dateAdded),
     lastUpdated: entityTimestampToISO(raw.lastUpdated),
     memberSince: raw.memberSince ? entityTimestampToISO(raw.memberSince) : undefined,
+    deletedAt: raw.deletedAt ? entityTimestampToISO(raw.deletedAt) : undefined,
   }
 }
 

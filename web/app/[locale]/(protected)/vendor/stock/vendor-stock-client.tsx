@@ -36,18 +36,19 @@ export default function VendorStockClient({ products, labels }: VendorStockClien
   const [isPending, startTransition] = useTransition()
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<Record<string, boolean>>({})
-  const [bulkQty, setBulkQty] = useState('10')
-  const [unitCost, setUnitCost] = useState('0')
-  const [amountPaid, setAmountPaid] = useState('0')
-  const [amountOwed, setAmountOwed] = useState('0')
+  const [bulkQty, setBulkQty] = useState('')
+  const [unitCost, setUnitCost] = useState('')
+  const [amountPaid, setAmountPaid] = useState('')
+  const [amountOwed, setAmountOwed] = useState('')
   const [error, setError] = useState<string | null>(null)
   const idempotency = useRef<Record<string, string>>({})
 
   const costs = () => ({
-    unitCost: Number(unitCost) || 0,
+    unitCost: Number(unitCost),
     amountPaid: Number(amountPaid) || 0,
     amountOwed: Number(amountOwed) || 0,
   })
+  const costReady = Number(unitCost) > 0
 
   const keyFor = (productId: string) => {
     if (!idempotency.current[productId]) idempotency.current[productId] = crypto.randomUUID()
@@ -55,8 +56,8 @@ export default function VendorStockClient({ products, labels }: VendorStockClien
   }
 
   const handleRestock = (productId: string) => {
-    const qty = parseInt(quantities[productId] || '10', 10)
-    if (!qty || qty < 1) return
+    const qty = parseInt(quantities[productId] || '', 10)
+    if (!qty || qty < 1 || !costReady) return
     startTransition(async () => {
       setError(null)
       try {
@@ -75,8 +76,8 @@ export default function VendorStockClient({ products, labels }: VendorStockClien
   }
 
   const handleBulkRestock = () => {
-    const qty = parseInt(bulkQty || '10', 10)
-    if (!qty || qty < 1) return
+    const qty = parseInt(bulkQty || '', 10)
+    if (!qty || qty < 1 || !costReady) return
     const ids = Object.entries(selected)
       .filter(([, v]) => v)
       .map(([id]) => id)
@@ -128,7 +129,7 @@ export default function VendorStockClient({ products, labels }: VendorStockClien
           <Button
             size="sm"
             variant="outline"
-            disabled={isPending || selectedCount === 0}
+            disabled={isPending || selectedCount === 0 || !costReady || parseInt(bulkQty || '', 10) < 1}
             onClick={handleBulkRestock}
           >
             {labels.bulkRestock ?? 'Bulk restock'} ({selectedCount})
@@ -206,7 +207,7 @@ export default function VendorStockClient({ products, labels }: VendorStockClien
                         type="number"
                         min={1}
                         className="w-24"
-                        placeholder="10"
+                        placeholder="1"
                         value={quantities[p.id] ?? ''}
                         onChange={(e) =>
                           setQuantities((prev) => ({ ...prev, [p.id]: e.target.value }))
@@ -214,7 +215,7 @@ export default function VendorStockClient({ products, labels }: VendorStockClien
                       />
                       <Button
                         size="sm"
-                        disabled={isPending}
+                        disabled={isPending || !costReady || parseInt(quantities[p.id] || '', 10) < 1}
                         onClick={() => handleRestock(p.id)}
                       >
                         {isPending ? labels.restocking : labels.restock}

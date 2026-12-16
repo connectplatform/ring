@@ -120,8 +120,8 @@ export function ensureGisClient(options: {
   googleId.initialize({
     client_id: options.clientId,
     locale: options.locale,
-    /* Themes the account card. The white plate around it is the iframe canvas,
-       cleared in styles/globals.css for html.dark. FedCM ignores prompt_parent_id. */
+    /* Themes the account card. The white rim is the iframe canvas, not this
+       field. styles/globals.css sets those frames to color-scheme: normal. */
     color_scheme: options.colorScheme,
     callback: (response: { credential?: string }) => {
       const credential = response?.credential

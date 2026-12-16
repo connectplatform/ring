@@ -2,18 +2,39 @@
 
 import React, { use, useCallback, useEffect, useId, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, CreditCard, ShoppingCart } from 'lucide-react'
+import {
+  BadgeCheck,
+  ChevronDown,
+  Clock,
+  CreditCard,
+  MapPin,
+  Package,
+  Receipt,
+  ShoppingCart,
+  Truck,
+  XCircle,
+} from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { Locale } from '@/i18n/shared'
 import { ROUTES } from '@/constants/routes'
 import RingRightRailLayout from '@/components/layout/ring-right-rail-layout'
 import { DavinciCenterPane } from '@/components/layout/davinci-center-pane'
 import { cn } from '@/lib/utils'
-import { davinciBeamInnerSurface, davinciGlassSurface } from '@/lib/ui/davinci'
+import { davinciBeamInnerSurface, davinciCtaPrimary, davinciGlassSurface } from '@/lib/ui/davinci'
+import { FsModal } from '@/components/ui/fs-modal'
 import { useCursorFeed } from '@/hooks/use-cursor-feed'
 import { buildFilterFingerprint } from '@/lib/pagination/filter-fingerprint'
 import { normalizePaginatedResponse } from '@/lib/pagination/normalize-paginated-response'
-import { readBuyerShipment, readOpportunityOffer, type OpportunityOffer } from '@/features/store/lib/order-dashboard'
+import {
+  buildOrderStatusLog,
+  orderMilestoneIndex,
+  ORDER_MILESTONES,
+  readBuyerShipment,
+  readOpportunityOffer,
+  type OpportunityOffer,
+  type StatusLogEntry,
+  type StatusLogIcon,
+} from '@/features/store/lib/order-dashboard'
 import type { BuyerOrderLine, BuyerOrderPayment } from '@/features/store/lib/buyer-order-view'
 import { useOptionalStore } from '@/features/store/context'
 import { useStoreHrefs } from '@/features/store/context/store-surface-context'
@@ -173,12 +194,9 @@ export default function MyOrdersClient({ params }: { params: Promise<{ locale: L
         <div className="w-full min-w-0" data-locale={locale}>
           <section className={cn(BAND_Y, 'bg-[color-mix(in_oklch,var(--davinci-beam)_8%,transparent)]')}>
             <div className={cn('w-full', INSET)}>
-              <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">{t('title')}</h1>
-                  <p className="mt-2 max-w-2xl text-muted-foreground">{t('subtitle')}</p>
-                </div>
-                <p className="text-xs text-muted-foreground">{t('live')}</p>
+              <header className="mb-8">
+                <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">{t('title')}</h1>
+                <p className="mt-2 max-w-2xl text-muted-foreground">{t('subtitle')}</p>
               </header>
 
               <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
@@ -279,8 +297,21 @@ function CurrentCartCard({ locale }: { locale: Locale }) {
       {open ? (
         <div id={panelId} className="border-t border-border/50 px-4 pb-4 pt-3">
           {items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('cartEmpty')}</p>
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-sm text-muted-foreground">{t('cartEmpty')}</p>
+              <Link
+                href={storeHrefs.cart}
+                className={cn(
+                  davinciCtaPrimary,
+                  'inline-flex items-center gap-2 rounded-[99px] px-4 py-2 text-sm font-semibold',
+                )}
+              >
+                <ShoppingCart className="size-4" aria-hidden />
+                {t('goToCart')}
+              </Link>
+            </div>
           ) : (
+            <>
             <ul className="space-y-2">
               {items.map((item) => {
                 const unit = item.finalPrice ?? parseFloat(String(item.product.price || '0'))
@@ -306,13 +337,14 @@ function CurrentCartCard({ locale }: { locale: Locale }) {
                 )
               })}
             </ul>
+            <Link
+              href={storeHrefs.cart}
+              className="mt-4 inline-flex text-sm font-medium text-[var(--davinci-beam)]"
+            >
+              {t('viewCart')}
+            </Link>
+            </>
           )}
-          <Link
-            href={storeHrefs.cart}
-            className="mt-4 inline-flex text-sm font-medium text-[var(--davinci-beam)]"
-          >
-            {t('viewCart')}
-          </Link>
         </div>
       ) : null}
     </section>
@@ -321,7 +353,7 @@ function CurrentCartCard({ locale }: { locale: Locale }) {
 
 function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
   const t = useTranslations('modules.store.myOrders')
-  const storeHrefs = useStoreHrefs(locale)
+  const [logOpen, setLogOpen] = useState(false)
   const shipment = readBuyerShipment(order)
   const statusKey = order.status || 'new'
   const labelKey = statusKey in STATUS_LABEL ? STATUS_LABEL[statusKey as keyof typeof STATUS_LABEL] : null
@@ -348,15 +380,20 @@ function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
     : null
 
   return (
-    <article className={cn(davinciGlassSurface, 'p-4')}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate font-medium text-foreground">#{order.id}</div>
-          {placed ? <div className="text-xs text-muted-foreground">{t('placed')} {placed}</div> : null}
-        </div>
-        <div className={cn(davinciBeamInnerSurface, 'px-3 py-1 text-sm font-medium tabular-nums')}>
-          {t('status')}: {statusLabel}
-        </div>
+    <article className={cn(davinciGlassSurface, 'relative overflow-hidden p-4')}>
+      <button
+        type="button"
+        onClick={() => setLogOpen(true)}
+        className="absolute right-0 top-0 rounded-bl-[15px] bg-[color-mix(in_oklch,var(--davinci-beam)_18%,transparent)] px-3 py-1.5 text-xs font-semibold text-foreground"
+      >
+        {statusLabel}
+      </button>
+      <div className="min-w-0 pr-24">
+        <Link href={ROUTES.STORE_ORDER_DETAILS(locale, order.id)} className="truncate font-medium text-foreground hover:underline">
+          #{order.id}
+        </Link>
+        <div className="text-xs text-muted-foreground">{t('open')}</div>
+        {placed ? <div className="text-xs text-muted-foreground">{t('placed')} {placed}</div> : null}
       </div>
 
       {typeof order.total === 'number' ? (
@@ -400,10 +437,18 @@ function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
       {lines.length > 0 ? (
         <div className="mt-3">
           <div className="text-sm font-medium text-foreground">{t('items')}</div>
-          <ul className="mt-1 divide-y divide-border/40 text-sm">
+          <ul className="mt-2 divide-y divide-border/50 overflow-hidden rounded-[12px] border border-border/50 text-sm">
             {lines.map((line, index) => (
-              <li key={`${line.productId}-${index}`} className="flex items-start justify-between gap-3 py-1.5">
-                <span className="min-w-0">
+              <li key={`${line.productId}-${index}`} className="flex items-center gap-3 px-3 py-2">
+                {line.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={line.image} alt="" className="size-12 shrink-0 rounded-md object-cover" />
+                ) : (
+                  <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-md bg-[color-mix(in_oklch,var(--davinci-beam)_10%,transparent)]">
+                    <Package className="size-4 text-muted-foreground" aria-hidden />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-foreground">{line.name || line.productId}</span>
                   <span className="text-xs text-muted-foreground">
                     {line.quantity} × {money(line.unitPrice)}
@@ -433,24 +478,193 @@ function OrderCard({ order, locale }: { order: OrderRow; locale: Locale }) {
         </div>
       ) : null}
 
-      <div className="mt-3 text-sm text-muted-foreground">
-        <div>
-          {t('shipment')}: {shipment?.status || t('noShipment')}
-        </div>
-        {shipment?.number ? (
-          <div>
-            {t('tracking')}: <span className="font-mono text-foreground">{shipment.number}</span>
-          </div>
-        ) : null}
-      </div>
-      <Link
-        href={storeHrefs.order(order.id)}
-        className="mt-3 inline-flex text-sm font-medium text-[var(--davinci-beam)]"
-      >
-        {t('open')}
-      </Link>
+      <OrderMilestones status={statusKey} />
+      {shipment?.number ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t('tracking')}: <span className="font-mono text-foreground">{shipment.number}</span>
+        </p>
+      ) : null}
+      <OrderStatusLog
+        open={logOpen}
+        onOpenChange={setLogOpen}
+        order={order}
+        locale={locale}
+        statusLabel={statusLabel}
+      />
     </article>
   )
+}
+
+const LOG_ICONS: Record<StatusLogIcon, typeof Receipt> = {
+  receipt: Receipt,
+  card: CreditCard,
+  package: Package,
+  truck: Truck,
+  pin: MapPin,
+  check: BadgeCheck,
+  x: XCircle,
+  clock: Clock,
+}
+
+function OrderMilestones({ status }: { status: string }) {
+  const t = useTranslations('modules.store.myOrders')
+  const current = orderMilestoneIndex(status)
+  const canceled = current < 0
+  return (
+    <ol className="mt-4 grid grid-cols-5 gap-1">
+      {ORDER_MILESTONES.map((step, index) => {
+        const reached = !canceled && index <= current
+        return (
+          <li key={step} className="min-w-0 text-center">
+            <div className="relative flex items-center justify-center">
+              {index > 0 ? (
+                <span
+                  className={cn(
+                    'absolute right-1/2 top-1/2 h-0.5 w-full -translate-y-1/2',
+                    !canceled && index <= current
+                      ? 'bg-[var(--davinci-beam)]'
+                      : 'bg-border',
+                  )}
+                  aria-hidden
+                />
+              ) : null}
+              <span
+                className={cn(
+                  'relative size-2.5 rounded-full',
+                  reached ? 'bg-[var(--davinci-beam)]' : 'bg-border',
+                  !canceled && index === current && 'ring-2 ring-[color-mix(in_oklch,var(--davinci-beam)_45%,transparent)]',
+                )}
+              />
+            </div>
+            <span className={cn('mt-1 block truncate text-[10px]', reached ? 'text-foreground' : 'text-muted-foreground')}>
+              {t(`milestones.${step}`)}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function OrderStatusLog({
+  open,
+  onOpenChange,
+  order,
+  locale,
+  statusLabel,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  order: OrderRow
+  locale: Locale
+  statusLabel: string
+}) {
+  const t = useTranslations('modules.store.myOrders')
+  const [entries, setEntries] = useState<StatusLogEntry[]>(() => logFromOrder(order))
+  const [note, setNote] = useState<string | undefined>()
+  const [loadingLog, setLoadingLog] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setEntries(logFromOrder(order))
+    setLoadingLog(true)
+    void (async () => {
+      try {
+        const res = await fetch(`/api/store/orders/${encodeURIComponent(order.id)}/tracking`, { cache: 'no-store' })
+        if (!res.ok) return
+        const data = await res.json()
+        if (cancelled) return
+        setNote(typeof data.trackingNote === 'string' ? data.trackingNote : undefined)
+        setEntries(
+          buildOrderStatusLog({
+            createdAt: data.createdAt || order.createdAt,
+            status: data.status || order.status,
+            payment: data.payment || order.payment,
+            shipments: Array.isArray(data.shipments) ? data.shipments : [],
+          }),
+        )
+      } catch {
+        if (!cancelled) setNote(t('logEmpty'))
+      } finally {
+        if (!cancelled) setLoadingLog(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [open, order, t])
+
+  return (
+    <FsModal open={open} onOpenChange={onOpenChange} title={t('logTitle')} description={statusLabel} hideHeaderSeparator>
+      {loadingLog ? <p className="mb-3 text-sm text-muted-foreground">{t('logLoading')}</p> : null}
+      {note ? <p className="mb-3 text-sm text-muted-foreground">{note}</p> : null}
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('logEmpty')}</p>
+      ) : (
+        <ol className="space-y-3">
+          {entries.map((entry) => {
+            const Icon = LOG_ICONS[entry.icon]
+            const title =
+              entry.kind === 'placed'
+                ? t('logPlaced')
+                : entry.kind === 'payment'
+                  ? t('logPayment')
+                  : entry.kind === 'tracking'
+                    ? t('logTracking')
+                    : t('logStatus')
+            const when = entry.at
+              ? Number.isNaN(new Date(entry.at).getTime())
+                ? entry.at
+                : new Date(entry.at).toLocaleString(locale)
+              : ''
+            const detail = localizeLogDetail(entry, t)
+            return (
+              <li key={entry.id} className="flex gap-3">
+                <span className={cn(davinciBeamInnerSurface, 'inline-flex size-9 shrink-0 items-center justify-center')}>
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-foreground">{title}</span>
+                  {detail ? <span className="block text-sm text-muted-foreground">{detail}</span> : null}
+                  {when && !Number.isNaN(new Date(entry.at || '').getTime()) ? (
+                    <span className="block text-xs text-muted-foreground">{when}</span>
+                  ) : null}
+                </span>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </FsModal>
+  )
+}
+
+function localizeLogDetail(
+  entry: StatusLogEntry,
+  t: ReturnType<typeof useTranslations<'modules.store.myOrders'>>,
+): string | undefined {
+  if (!entry.detail) return undefined
+  if (entry.kind !== 'payment' && entry.kind !== 'status') return entry.detail
+  return entry.detail
+    .split(' · ')
+    .map((part) => {
+      if (PAYMENT_METHODS.has(part)) return t(`paymentMethods.${part as 'card'}`)
+      if (PAYMENT_STATUSES.has(part)) return t(`paymentStatuses.${part as 'pending'}`)
+      if (part in STATUS_LABEL) return t(STATUS_LABEL[part as keyof typeof STATUS_LABEL])
+      return part
+    })
+    .join(' · ')
+}
+
+function logFromOrder(order: OrderRow): StatusLogEntry[] {
+  const shipment = readBuyerShipment(order)
+  return buildOrderStatusLog({
+    createdAt: order.createdAt,
+    status: order.status,
+    payment: order.payment,
+    shipments: shipment ? [shipment] : [],
+  })
 }
 
 function OfferColumn({

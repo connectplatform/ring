@@ -2,7 +2,7 @@
 -- PostgreSQL Schema for Ring Platform (flattened SSOT)
 -- ============================================================================
 -- Version: 4.1.0
--- Date: 2026-11-27
+-- Date: 2026-12-16
 -- Source: prior schema.sql + data/migrations/*.sql (skips legacy 001_email_crm_schema.sql and *.down.sql)
 -- Fresh installs: apply THIS FILE ONLY (install.sh setup-db / scripts/setup-clone-db.sh).
 -- Existing DBs: add incremental files under data/migrations/, then re-run flatten.
@@ -11,7 +11,12 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS postgis;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis') THEN
+    CREATE EXTENSION IF NOT EXISTS postgis;
+  END IF;
+END $$;
 
 --
 -- PostgreSQL database dump
@@ -1033,6 +1038,25 @@ COMMENT ON TABLE public.messages IS 'Chat messages within conversations';
 
 
 --
+-- Name: mood_playlists; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mood_playlists (
+    id character varying(255) DEFAULT (gen_random_uuid())::text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE mood_playlists; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.mood_playlists IS 'Mood player playlists — ownerId, visibility, songs[]; profile /profile/songs';
+
+
+--
 -- Name: news; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1098,6 +1122,82 @@ CREATE TABLE public.news_submission_audit (
 --
 
 COMMENT ON TABLE public.news_submission_audit IS 'Audit trail for blog main-page promotion and Telegram approvals';
+
+
+--
+-- Name: newsletter_campaigns; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.newsletter_campaigns (
+    id character varying(255) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE newsletter_campaigns; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.newsletter_campaigns IS 'Newsletter campaigns (weekly_news digest, monthly, custom) with rendered per-locale snapshot';
+
+
+--
+-- Name: newsletter_deliveries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.newsletter_deliveries (
+    id character varying(512) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE newsletter_deliveries; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.newsletter_deliveries IS 'Per-recipient newsletter delivery log keyed by campaign:channel:subscriber';
+
+
+--
+-- Name: newsletter_lists; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.newsletter_lists (
+    id character varying(255) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE newsletter_lists; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.newsletter_lists IS 'Newsletter lists (weekly-news, monthly, custom); sender = emailCrm channel id';
+
+
+--
+-- Name: newsletter_subscribers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.newsletter_subscribers (
+    id character varying(255) NOT NULL,
+    data jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: TABLE newsletter_subscribers; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.newsletter_subscribers IS 'Newsletter subscribers: email and/or telegramId, listIds[], consent record, status';
 
 
 --
@@ -3005,6 +3105,14 @@ ALTER TABLE ONLY public.messages
 
 
 --
+-- Name: mood_playlists mood_playlists_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mood_playlists
+    ADD CONSTRAINT mood_playlists_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: news_categories news_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3034,6 +3142,38 @@ ALTER TABLE ONLY public.news
 
 ALTER TABLE ONLY public.news_submission_audit
     ADD CONSTRAINT news_submission_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: newsletter_campaigns newsletter_campaigns_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.newsletter_campaigns
+    ADD CONSTRAINT newsletter_campaigns_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: newsletter_deliveries newsletter_deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.newsletter_deliveries
+    ADD CONSTRAINT newsletter_deliveries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: newsletter_lists newsletter_lists_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.newsletter_lists
+    ADD CONSTRAINT newsletter_lists_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: newsletter_subscribers newsletter_subscribers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.newsletter_subscribers
+    ADD CONSTRAINT newsletter_subscribers_pkey PRIMARY KEY (id);
 
 
 --
@@ -4955,6 +5095,41 @@ CREATE INDEX idx_messages_sender_id ON public.messages USING btree (((data ->> '
 
 
 --
+-- Name: idx_mood_playlists_data_gin; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mood_playlists_data_gin ON public.mood_playlists USING gin (data);
+
+
+--
+-- Name: idx_mood_playlists_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mood_playlists_owner ON public.mood_playlists USING btree (((data ->> 'ownerId'::text)));
+
+
+--
+-- Name: idx_mood_playlists_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mood_playlists_updated_at ON public.mood_playlists USING btree (((data ->> 'updatedAt'::text)));
+
+
+--
+-- Name: idx_mood_playlists_username; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mood_playlists_username ON public.mood_playlists USING btree (((data ->> 'username'::text)));
+
+
+--
+-- Name: idx_mood_playlists_visibility; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mood_playlists_visibility ON public.mood_playlists USING btree (((data ->> 'visibility'::text)));
+
+
+--
 -- Name: idx_news_author_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5141,6 +5316,55 @@ CREATE UNIQUE INDEX idx_news_wp_post_id_unique ON public.news USING btree (((dat
 --
 
 COMMENT ON INDEX public.idx_news_wp_post_id_unique IS 'One news row per WordPress post id for import clones';
+
+
+--
+-- Name: idx_newsletter_campaigns_list; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_newsletter_campaigns_list ON public.newsletter_campaigns USING btree (((data ->> 'listId'::text)));
+
+
+--
+-- Name: idx_newsletter_campaigns_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_newsletter_campaigns_status ON public.newsletter_campaigns USING btree (((data ->> 'status'::text)));
+
+
+--
+-- Name: idx_newsletter_deliveries_campaign; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_newsletter_deliveries_campaign ON public.newsletter_deliveries USING btree (((data ->> 'campaignId'::text)));
+
+
+--
+-- Name: idx_newsletter_lists_slug; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_newsletter_lists_slug ON public.newsletter_lists USING btree (((data ->> 'slug'::text)));
+
+
+--
+-- Name: idx_newsletter_subscribers_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_newsletter_subscribers_email ON public.newsletter_subscribers USING btree (((data ->> 'email'::text))) WHERE ((data ->> 'email'::text) IS NOT NULL);
+
+
+--
+-- Name: idx_newsletter_subscribers_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_newsletter_subscribers_status ON public.newsletter_subscribers USING btree (((data ->> 'status'::text)));
+
+
+--
+-- Name: idx_newsletter_subscribers_telegram; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_newsletter_subscribers_telegram ON public.newsletter_subscribers USING btree (((data ->> 'telegramId'::text)));
 
 
 --
@@ -7761,11 +7985,11 @@ INSERT INTO public.currencies (code, name, symbol, decimal_places, is_crypto, is
 -- Data for Name: news_categories; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('announcements', '{"icon": "📢", "name": "Announcements", "slug": "announcements", "color": "bg-yellow-500", "description": "Official announcements"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('platform-updates', '{"icon": "🚀", "name": "Platform Updates", "slug": "platform-updates", "color": "bg-blue-500", "description": "Platform and infrastructure updates"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('community', '{"icon": "👥", "name": "Community", "slug": "community", "color": "bg-purple-500", "description": "Community highlights"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('security', '{"icon": "🛡️", "name": "Security", "slug": "security", "color": "bg-red-500", "description": "Security advisories"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
-INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('blogs', '{"icon": "✍️", "name": "Blogs", "slug": "blogs", "color": "bg-teal-500", "description": "Member blog posts promoted to main news"}', '2026-07-24 00:09:58.529683+03', '2026-11-27 17:56:01.659709+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('announcements', '{"icon": "📢", "name": "Announcements", "slug": "announcements", "color": "bg-yellow-500", "description": "Official announcements"}', '2026-07-24 00:09:58.529683+03', '2026-12-16 11:08:13.924617+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('platform-updates', '{"icon": "🚀", "name": "Platform Updates", "slug": "platform-updates", "color": "bg-blue-500", "description": "Platform and infrastructure updates"}', '2026-07-24 00:09:58.529683+03', '2026-12-16 11:08:13.924617+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('community', '{"icon": "👥", "name": "Community", "slug": "community", "color": "bg-purple-500", "description": "Community highlights"}', '2026-07-24 00:09:58.529683+03', '2026-12-16 11:08:13.924617+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('security', '{"icon": "🛡️", "name": "Security", "slug": "security", "color": "bg-red-500", "description": "Security advisories"}', '2026-07-24 00:09:58.529683+03', '2026-12-16 11:08:13.924617+02');
+INSERT INTO public.news_categories (id, data, created_at, updated_at) VALUES ('blogs', '{"icon": "✍️", "name": "Blogs", "slug": "blogs", "color": "bg-teal-500", "description": "Member blog posts promoted to main news"}', '2026-07-24 00:09:58.529683+03', '2026-12-16 11:08:13.924617+02');
 
 
 --
@@ -7799,6 +8023,8 @@ INSERT INTO public.schema_versions (version, description, applied_at, applied_by
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('054', 'warehouse_assignments: users who operate a Ring inventory warehouse', '2026-11-23 14:52:09.858852+02', 'scratch');
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('057', 'token_mint_events.kind: mint|burn for superadmin treasury audit', '2026-11-23 14:52:09.946814+02', 'scratch');
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('059', 'store_categories: admin-editable product categories (fallback ring-config storeCategories)', '2026-11-27 17:56:02.923907+02', 'ring_user');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('060', 'mood_playlists: JSONB collection for profile mood player playlists', '2026-12-16 11:08:13.869649+02', 'ring_user');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('061', 'newsletter: newsletter_lists, newsletter_subscribers, newsletter_campaigns, newsletter_deliveries + default lists', '2026-12-16 11:08:13.878378+02', 'ring_user');
 
 
 --

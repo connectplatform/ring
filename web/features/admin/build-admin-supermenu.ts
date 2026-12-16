@@ -54,6 +54,7 @@ export type SupermenuGroup = {
 export type AdminSupermenuCopy = {
   contentTitle: string
   communityTitle: string
+  directoryTitle: string
   trustTitle: string
   commerceTitle: string
   emailTitle: string
@@ -93,6 +94,12 @@ export type AdminSupermenuCopy = {
 const DEFAULT_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
   users: 'Users',
+  entities: 'Entities',
+  navGroupDirectory: 'Directory',
+  entitiesTabOverview: 'Overview',
+  entitiesTabEntities: 'Entities',
+  entitiesTabVerification: 'Verification',
+  entitiesTabAnalytics: 'Analytics',
   news: 'News',
   wiki: 'Wiki',
   dao: 'Public pools',
@@ -357,6 +364,24 @@ export function buildAdminSupermenuModel({
     })
     if (entries.some((e) => e.kind === 'link')) {
       groupsOut.push({ id: 'community', title: copy.communityTitle, entries })
+    }
+  }
+
+  // --- Directory ---
+  if (isAdmin && roleTyped) {
+    const entries: SupermenuEntry[] = []
+    entries.push(
+      ...railLinksToEntries(
+        getRailSubmenu('entities', locale, ROUTES.ADMIN_ENTITIES(locale), roleTyped),
+        locale,
+        labels,
+        seen,
+        'entities',
+        labelOfAdminNav(labels, 'entities', 'Entities'),
+      ),
+    )
+    if (entries.some((e) => e.kind === 'link')) {
+      groupsOut.push({ id: 'directory', title: copy.directoryTitle, entries })
     }
   }
 

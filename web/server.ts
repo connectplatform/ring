@@ -49,6 +49,21 @@ const server = createServer(async (req, res) => {
 });
 
 /**
+ * Idle keep-alive alignment with ingress-nginx (k8s-or, ring-platform.org).
+ * nginx pools idle upstream connections for 60s; Node closes an idle
+ * keep-alive socket after 5s by default. When nginx reuses a socket Node has
+ * just closed, the request dies with
+ * `recv() failed (104: Connection reset by peer) ... from upstream` → 502
+ * (surfaced as the branded 503 via custom-http-errors). Keeping Node's idle
+ * window LONGER than nginx's makes nginx the side that closes first.
+ * Applies to idle connections between requests only — never to upgraded
+ * WebSocket sockets.
+ */
+server.keepAliveTimeout = 65_000;
+// Must stay greater than keepAliveTimeout (Node default 60s would be lower).
+server.headersTimeout = 70_000;
+
+/**
  * Next lazily registers its HMR upgrade listener on the first HTTP request.
  * Keep that listener intact so /_next/webpack-hmr can finish its handshake, while
  * shielding the tunnel endpoint from it after the native WSS takes ownership.

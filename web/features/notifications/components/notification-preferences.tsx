@@ -113,6 +113,7 @@ const notificationTypeGroups: Array<{ id: string; types: NotificationType[] }> =
       NotificationType.GAME_REQUEST,
       NotificationType.GAME_UPDATED,
       NotificationType.CALL_INVITE,
+      NotificationType.GO_TO_CLASS,
     ],
   },
   {

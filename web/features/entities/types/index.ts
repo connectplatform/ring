@@ -7,6 +7,14 @@ import {
 } from '@/constants/store';
 import { SupportedCurrencies, SupportedCrypto, VendorAcceptedPaymentMethods } from '@/lib/ring-config-types';
 import { SupportedChains } from '@/lib/ring-config-chain';
+import type { MediaDerivatives } from '@/lib/file/interfaces/IFileService';
+
+export type EntityGalleryImage = {
+  description: string;
+  url: string;
+  /** Display ladder. `og` is the 1200×630 cover when the upload profile produced one. */
+  derivatives?: MediaDerivatives;
+};
 
 // Professional networking industry categories (ring-platform.org SSOT — see entity-management-system.json)
 export type EntityType =
@@ -94,7 +102,7 @@ export interface Entity {
   employeeCount?: number;
   foundedYear?: number;
   fullDescription?: string;
-  gallery?: { description: string; url: string }[];
+  gallery?: EntityGalleryImage[];
   id: string;
   industries?: string[];
   isConfidential: boolean;
@@ -130,6 +138,14 @@ export interface Entity {
   parentEntityId?: string;
   geo?: { lat: number; lng: number; address?: string };
   opportunities: string[];
+
+  /** Lifecycle — `'deleted'` rows are soft-deleted (see features/entities/lib/entity-lifecycle.ts). */
+  status?: 'active' | 'deleted';
+  /** ISO string — always written as ISO by the lifecycle helper. */
+  deletedAt?: string;
+  deletedBy?: string;
+  /** Last admin/user who mutated the record through the admin console. */
+  lastUpdatedBy?: string;
 
   /** Platform moderation — excluded from discovery when `blocked`. */
   moderationStatus?: 'active' | 'reported' | 'under_review' | 'blocked';
@@ -168,7 +184,7 @@ export interface SerializedEntity {
   employeeCount?: number;
   foundedYear?: number;
   fullDescription?: string;
-  gallery?: { description: string; url: string }[];
+  gallery?: EntityGalleryImage[];
   id: string;
   industries?: string[];
   isConfidential: boolean;
@@ -204,6 +220,13 @@ export interface SerializedEntity {
   parentEntityId?: string;
   geo?: { lat: number; lng: number; address?: string };
   opportunities: string[];
+
+  /** Lifecycle — `'deleted'` rows are soft-deleted (see features/entities/lib/entity-lifecycle.ts). */
+  status?: 'active' | 'deleted';
+  deletedAt?: string;
+  deletedBy?: string;
+  /** Last admin/user who mutated the record through the admin console. */
+  lastUpdatedBy?: string;
 
   /** Platform moderation — excluded from discovery when `blocked`. */
   moderationStatus?: 'active' | 'reported' | 'under_review' | 'blocked';

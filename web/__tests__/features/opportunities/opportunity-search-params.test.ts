@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import { parseOpportunityListQuery } from '@/features/opportunities/lib/opportunity-search-params'
+import { buildMyOpportunityRailFilters } from '@/features/opportunities/lib/opportunity-list-query'
 import {
   parseMyOpportunitiesView,
   isMyOpportunitiesInteractionView,
@@ -11,6 +12,14 @@ describe('opportunity search params', () => {
     expect(parsed.query).toBeUndefined()
     expect(parsed.types).toEqual(['offer'])
     expect(parsed.limit).toBe(20)
+  })
+
+  it('builds owner rail filters without a visibility gate', () => {
+    expect(buildMyOpportunityRailFilters({ query: 'solar', types: ['offer'], categories: ['energy'] })).toEqual([
+      { field: 'title', operator: 'ilike', value: '%solar%' },
+      { field: 'type', operator: 'in', value: ['offer'] },
+      { field: 'category', operator: 'in', value: ['energy'] },
+    ])
   })
 })
 

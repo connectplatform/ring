@@ -5,15 +5,15 @@ import Link from 'next/link'
 import { Heart, ShoppingCart } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useStoreHrefs } from '@/features/store/context/store-surface-context'
-import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useOptionalStore } from '@/features/store/context'
+import { useSavedProductIds } from '@/features/favorites/use-product-favorite'
 import { MAIN_CURRENCY } from '@/features/store/currency-context'
 import { useTranslations } from 'next-intl'
 import type { Locale } from '@/i18n/shared'
 
 export function FavoritesMenu({ locale }: { locale: Locale }) {
   const storeHrefs = useStoreHrefs(locale)
-  const [favorites, setFavorites] = useLocalStorage<string[]>('ring_favorites', [])
+  const { ids: favorites, remove } = useSavedProductIds()
   const store = useOptionalStore()
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
@@ -95,8 +95,7 @@ export function FavoritesMenu({ locale }: { locale: Locale }) {
                       </div>
                       <button
                         onClick={() => {
-                          // Remove from favorites
-                          setFavorites(favorites.filter(id => id !== p.id))
+                          void remove(p.id)
                         }}
                         className="text-destructive hover:text-destructive/80 text-sm ml-2 flex-shrink-0"
                         title="Remove from favorites"

@@ -1,6 +1,5 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
 import { useOptimistic } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Building2, MapPin, Globe, Calendar } from 'lucide-react'
@@ -12,9 +11,6 @@ import { useTranslations } from 'next-intl'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { ROUTES } from '@/constants/routes'
-
-// React 19 Resource Preloading APIs
-import { preload, preinit } from 'react-dom'
 
 // Client-side constant for default locale
 const DEFAULT_LOCALE = 'en' as const
@@ -44,44 +40,6 @@ export function EntityList({ initialEntities, onCreateEntityAction, className }:
     initialEntities,
     (state: Entity[], newEntity: Entity) => [...state, newEntity]
   )
-
-  // React 19 Resource Preloading - Entity List Performance Optimization
-  useEffect(() => {
-    // Preload entity list related icons and assets
-    preload('/icons/building2.svg', { as: 'image' })
-    preload('/icons/map-pin.svg', { as: 'image' })
-    preload('/icons/globe.svg', { as: 'image' })
-    preload('/icons/calendar.svg', { as: 'image' })
-    preload('/icons/plus.svg', { as: 'image' })
-    
-    // Preload entity placeholder and common assets
-    preload('/images/entity-placeholder.svg', { as: 'image' })
-    preload('/images/building-default.svg', { as: 'image' })
-    
-    // Preload entity list API endpoints
-    preload('/api/entities', { as: 'fetch' })
-    preload('/api/entities/categories', { as: 'fetch' })
-    
-    // Preload entity creation form resources
-    if (session?.user) {
-      preload('/api/entities/create', { as: 'fetch' })
-      preload('/images/entity-form-background.webp', { as: 'image' })
-    }
-    
-    // Preload entity detail page assets for faster navigation
-    preload('/styles/entity-details.css', { as: 'style' })
-    preload('/scripts/entity-interactions.js', { as: 'script' })
-    
-    // Preinit entity list analytics
-    preinit('/scripts/entity-list-analytics.js', { as: 'script' })
-    
-    // Preload entity logos for visible entities - deduplicate IDs
-    const uniqueEntityIds = [...new Set(optimisticEntities.slice(0, 10).map(e => e.id).filter(Boolean))]
-    uniqueEntityIds.forEach(entityId => {
-      preload(`/api/entities/${entityId}`, { as: 'fetch' })
-      preload(`/images/entities/${entityId}/logo.webp`, { as: 'image' })
-    })
-  }, [session, optimisticEntities])
 
   const handleCreateEntity = async (entityData: Omit<Entity, 'id' | 'createdAt'>) => {
     if (!onCreateEntityAction) return

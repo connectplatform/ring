@@ -365,6 +365,8 @@
   "publicNavGames": "Juegos",
   "publicNavGallery": "Galería",
   "publicNavManageSongs": "Gestionar canciones",
+  "publicPlaylistsTitle": "Listas",
+  "publicPlaylistSongCount": "{count} canciones",
   "nftsForSale": "NFTs en venta",
   "nftExhibition": "Exposición NFT",
   "nftExhibitionHint": "Vende puertas KEYS o crea colecciones de miembro.",

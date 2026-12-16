@@ -365,6 +365,8 @@
   "publicNavGames": "Игры",
   "publicNavGallery": "Галерея",
   "publicNavManageSongs": "Управлять песнями",
+  "publicPlaylistsTitle": "Плейлисты",
+  "publicPlaylistSongCount": "{count} песен",
   "nftsForSale": "NFT на продаже",
   "nftExhibition": "NFT-выставка",
   "nftExhibitionHint": "Продавайте KEYS-гейты или создавайте коллекции участника.",

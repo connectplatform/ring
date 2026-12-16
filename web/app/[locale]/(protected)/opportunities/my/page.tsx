@@ -18,6 +18,7 @@ import {
   type MyOpportunitiesView,
   parseMyOpportunitiesView,
 } from '@/features/opportunities/lib/lifecycle-status'
+import { parseOpportunityListQuery } from '@/features/opportunities/lib/opportunity-search-params'
 
 export async function generateMetadata({
   params,
@@ -87,7 +88,12 @@ export default async function MyOpportunitiesPage(props: LocalePageProps<Record<
     const { getMyOpportunities: getMyOpportunitiesService } = await import(
       '@/features/opportunities/services/get-user-opportunities'
     )
-    const data = await getMyOpportunitiesService(view, limit, startAfter)
+    const parsed = parseOpportunityListQuery(searchParams as Record<string, unknown>)
+    const data = await getMyOpportunitiesService(view, limit, startAfter, {
+      query: parsed.query,
+      types: parsed.types,
+      categories: parsed.categories,
+    })
     opportunities = data.opportunities
     lastVisible = data.lastVisible
     counts = data.counts

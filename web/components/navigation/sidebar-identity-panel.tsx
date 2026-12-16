@@ -20,7 +20,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { ROUTES } from '@/constants/routes'
 import { useNotificationContext } from '@/features/notifications/components/notification-provider'
 import { useOptionalStore } from '@/features/store/context'
-import { useLocalStorage } from '@/hooks/use-local-storage'
+import { useFavoritesMenuCount } from '@/features/favorites/use-favorites-menu-count'
 import { cn } from '@/lib/utils'
 import type { Locale } from '@/i18n/shared'
 import { resolveDesktopUtilityIds } from '@/lib/navigation/desktop-menu-order'
@@ -96,7 +96,7 @@ export function SidebarIdentityPanel({ variant = 'split', className }: SidebarId
 
   const { unreadCount: notificationCount } = useNotificationContext()
   const store = useOptionalStore()
-  const [favorites] = useLocalStorage<string[]>('ring_favorites', [])
+  const favoritesCount = useFavoritesMenuCount()
   const [messagesCount] = useState(0)
 
   const cartCount = store?.totalItems || 0
@@ -202,9 +202,9 @@ export function SidebarIdentityPanel({ variant = 'split', className }: SidebarId
       },
       favorites: {
         key: 'favorites',
-        href: ROUTES.STORE(locale),
+        href: ROUTES.FAVORITES(locale),
         rail: <Heart className="size-[18px]" strokeWidth={1.5} />,
-        aside: <AsideLabel title={tFav('button')} count={favorites.length} />,
+        aside: <AsideLabel title={tFav('button')} count={favoritesCount} />,
       },
     }
 
@@ -216,7 +216,7 @@ export function SidebarIdentityPanel({ variant = 'split', className }: SidebarId
     return [...base, ...utilityRows]
   }, [
     cartCount,
-    favorites.length,
+    favoritesCount,
     locale,
     messagesCount,
     notificationCount,

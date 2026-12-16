@@ -90,6 +90,11 @@ const CURRENT_TYPE_IDS = new Set<string>([
   'other',
 ])
 
+/** Catalog id or a retired slug that still maps onto the catalog. */
+export function isRecognizedEntityType(type: string): boolean {
+  return CURRENT_TYPE_IDS.has(type) || Object.prototype.hasOwnProperty.call(LEGACY_ENTITY_TYPE_MAP, type)
+}
+
 /** Normalize stored type slug (current or legacy) to a current EntityType. */
 export function resolveEntityType(type: string): EntityType {
   if (CURRENT_TYPE_IDS.has(type)) {

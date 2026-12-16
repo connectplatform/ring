@@ -12,7 +12,7 @@ import { useStore } from '@/features/store/context'
 import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import { useStorePaymentMethods } from '@/features/store/currency-context'
 import type { Locale } from '@/i18n/shared'
-import { useLocalStorage } from '@/hooks/use-local-storage'
+import { useProductFavorite } from '@/features/favorites/use-product-favorite'
 import { useToast } from '@/hooks/use-toast'
 import { useTranslations } from 'next-intl'
 import {
@@ -30,6 +30,7 @@ import ProductReviews from '@/components/store/product-reviews'
 import RelatedProductsCarousel from '@/components/store/related-products-carousel'
 import ProductSellerInfoCard from '@/components/store/product-seller-info-card'
 import FloatingButtons from '@/components/store/floating-buttons'
+import { ShareEarnButton } from '@/features/auth/components/share-earn-widget'
 import { clearStoreListPendingBack, readStoreListReturn } from '@/lib/pagination/store-list-return'
 import type { StoreProduct } from '@/features/store/types'
 import type { ProductReviewView } from '@/features/store/services/product-reviews'
@@ -40,6 +41,7 @@ import {
   type GenerativeGalleryValue,
 } from '@/features/generative-media/types'
 import { applyProductPromotionToLine, formatPromotionBadge, isPromotionActive } from '@/features/store/types/promotions'
+import { cn } from '@/lib/utils'
 
 function calcRatingDistribution(reviews: { rating: number }[]): number[] {
   const stars = [0, 0, 0, 0, 0]
@@ -98,7 +100,7 @@ export default function ProductDetailsClient({
 }: ProductDetailsClientProps) {
   const { addToCart, products, cartItems } = useStore()
   const storeHrefs = useStoreHrefs(locale)
-  const [favorites, setFavorites] = useLocalStorage<string[]>('ring_favorites', [])
+  const { favorited: isFavorite, toggle } = useProductFavorite(id)
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
   const [finalPrice, setFinalPrice] = useState(0)
   const [activeTab, setActiveTab] = useState('overview')
@@ -129,15 +131,10 @@ export default function ProductDetailsClient({
   const formatPrice =
     storeCurrencyContext?.formatPrice || ((price: number) => `${price.toFixed(2)} ₴`)
 
-  const isFavorite = favorites.includes(id)
-
   const toggleFavorite = () => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    )
-    if (!isFavorite) {
-      success({ title: t('product.addedToFavorites', { name: product.name }) })
-    }
+    void toggle().then((saved) => {
+      if (saved) success({ title: t('product.addedToFavorites', { name: product.name }) })
+    })
   }
 
   const variants = product.variants && product.variants.length > 0 ? product.variants : []
@@ -397,14 +394,19 @@ export default function ProductDetailsClient({
           />
           )}
 
-          <button
-            type="button"
-            onClick={toggleFavorite}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border-2 px-6 py-3 font-medium transition-all hover:scale-[1.02]"
-          >
-            <Heart className={isFavorite ? 'fill-red-500 text-red-500' : ''} />
-            {isFavorite ? t('favorites.savedToFavorites') : t('favorites.saveToFavorites')}
-          </button>
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              onClick={toggleFavorite}
+              className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 font-medium transition-all hover:scale-[1.02]"
+            >
+              <Heart className={cn('shrink-0', isFavorite ? 'fill-red-500 text-red-500' : '')} />
+              <span className="truncate">
+                {isFavorite ? t('favorites.savedToFavorites') : t('favorites.saveToFavorites')}
+              </span>
+            </button>
+            <ShareEarnButton />
+          </div>
 
           {/* Shipping / payment reassurance only makes sense when the product can be bought here. */}
           <div className="hidden md:block">{reassurance}</div>

@@ -50,6 +50,7 @@
   "callRinging": "Calling…",
   "callIncoming": "Incoming call",
   "callConnecting": "Connecting…",
+  "callReconnecting": "Reconnecting…",
   "callConnected": "Connected",
   "callEnded": "Call ended",
   "callAccept": "Accept",
@@ -119,6 +120,9 @@
   "gameAcceptFailed": "Accept failed",
   "gameDeclineFailed": "Decline failed",
   "callBlockedByGame": "Finish your game before starting a call.",
+  "joinRoom": "Join room",
+  "leaveRoom": "Leave room",
+  "roomUnavailable": "The room is not available on this server yet.",
   "composerPlaceholder": "Type a message...",
   "composerSend": "Send message",
   "composerHint": "Press Enter to send, Shift+Enter for a new line",
@@ -183,5 +187,77 @@
   "copyProfileUrl": "Copy profile link",
   "copied": "Copied",
   "visitProfile": "Visit profile page",
-  "edited": "edited"
+  "edited": "edited",
+  "school": {
+    "seo": {
+      "title": "School",
+      "description": "Courses, lessons, quizzes, and live class chat."
+    },
+    "title": "School",
+    "lead": "Labeled courses with quizzes, marks, and a class chat.",
+    "library": "Member essays in News",
+    "login": "Sign in to open the school",
+    "missingTables": "School tables are not on this database yet.",
+    "enroll": "Enroll",
+    "enrolled": "Enrolled",
+    "pay": "This cohort opens after the store order is paid. Then verify the purchase.",
+    "store": "Open the store",
+    "lessons": "Lessons",
+    "quizzes": "Quizzes",
+    "visibility": {
+      "public": "Open",
+      "member": "Members",
+      "enrolled": "Paid cohort"
+    },
+    "nav": {
+      "grades": "Marks",
+      "live": "Live session",
+      "chat": "Class chat"
+    },
+    "author": {
+      "course": "New course",
+      "lesson": "New lesson",
+      "session": "Schedule a session",
+      "quiz": "Add a question",
+      "title": "Title",
+      "summary": "Summary",
+      "body": "Lesson text",
+      "entity": "School entity id",
+      "product": "Store product id",
+      "publish": "Publish",
+      "save": "Save",
+      "video": "File key for the recording",
+      "prompt": "Question",
+      "options": "One option per line",
+      "correct": "Correct answer",
+      "quizId": "Existing quiz id, to append"
+    },
+    "quiz": {
+      "single": "One answer",
+      "multi": "Several answers",
+      "short": "Short text",
+      "submit": "Submit",
+      "result": "Result: {score}",
+      "score": "Score",
+      "crisis": "Paused"
+    },
+    "grades": {
+      "title": "Marks",
+      "manual": "Teacher mark",
+      "student": "Student user id",
+      "label": "Label",
+      "feedback": "Note"
+    },
+    "live": {
+      "title": "Live session",
+      "lead": "The class meets in chat. A private office hour uses the existing one to one call.",
+      "minutes": "minutes",
+      "recording": "Recording",
+      "office": "Office hour with the teacher",
+      "chatLater": "Class chat opens when a second person joins.",
+      "empty": "No session is scheduled yet."
+    },
+    "showMath": "Show calculation steps",
+    "hideMath": "Hide calculation steps"
+  }
 }

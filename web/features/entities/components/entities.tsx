@@ -7,12 +7,11 @@ import { useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { SerializedEntity } from '@/features/entities/types'
 import { Link } from '@/i18n/routing'
-import { Building2, MapPin, Tag, Globe, Calendar, Users, Award, Plus, Loader2 } from 'lucide-react'
+import { Building2, Plus, Loader2 } from 'lucide-react'
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import type { Locale } from '@/i18n/shared'
-import { EntityLogo } from '@/components/ui/safe-image'
+import { EntityDirectoryCard } from '@/features/entities/components/entity-directory-card'
 import UnifiedLoginInline from '@/features/auth/components/unified-login-inline'
 import { useCursorFeed } from '@/hooks/use-cursor-feed'
 import { fingerprintFromSearchParams } from '@/lib/pagination/filter-fingerprint'
@@ -172,9 +171,9 @@ export const EntitiesContent: React.FC<EntitiesContentProps> = ({
           </motion.div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="flex flex-col gap-6">
           {entities.map((entity) => (
-            <EntityCard key={entity.id} entity={entity} />
+            <EntityDirectoryCard key={entity.id} entity={entity} />
           ))}
         </div>
 
@@ -185,127 +184,6 @@ export const EntitiesContent: React.FC<EntitiesContentProps> = ({
         )}
 
         {hasMore && <div ref={sentinelRef} className="h-10" />}
-    </div>
-  )
-}
-
-const EntityCard: React.FC<{ entity: SerializedEntity }> = ({ entity }) => {
-  const tEntities = useTranslations('modules.entities')
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-    >
-      <Card className="h-full flex flex-col relative">
-        {/* Members Only Badge */}
-        {entity.visibility === 'member' && (
-          <div className="absolute top-2 right-2 bg-primary text-primary-foreground text-xs px-2 py-1 rounded z-10">
-            {tEntities('membersOnly')}
-          </div>
-        )}
-        
-        <CardContent className="flex-grow p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-semibold">{entity.name}</h2>
-            <div className="w-12 h-12 flex-shrink-0">
-              <EntityLogo
-                src={entity.logo}
-                entityName={entity.name}
-                size="sm"
-                className="w-full h-full object-contain"
-              />
-            </div>
-          </div>
-          <p className="text-sm text-muted-foreground mb-4">{entity.shortDescription}</p>
-          <EntityDetails entity={entity} />
-        </CardContent>
-        
-        <CardFooter className="bg-muted/50 p-4">
-          <Button asChild className="w-full">
-            <Link href={{ pathname: '/entities/[id]', params: { id: entity.id } }}>
-              {tEntities('viewDetails')}
-            </Link>
-          </Button>
-        </CardFooter>
-      </Card>
-    </motion.div>
-  )
-}
-
-const EntityDetails: React.FC<{ entity: SerializedEntity }> = ({ entity }) => {
-  const tEntities = useTranslations('modules.entities')
-
-  return (
-    <>
-      <div className="space-y-2">
-        <DetailItem icon={Building2} text={entity.type} />
-        <DetailItem icon={MapPin} text={entity.location} />
-        {entity.website && (
-          <DetailItem 
-            icon={Globe} 
-            text={tEntities('visitWebsite')} 
-            link={entity.website} 
-          />
-        )}
-        {entity.foundedYear && (
-          <DetailItem 
-            icon={Calendar} 
-            text={tEntities('foundedIn', { year: entity.foundedYear })} 
-          />
-        )}
-        {entity.employeeCount && (
-          <DetailItem 
-            icon={Users} 
-            text={tEntities('employees', { count: entity.employeeCount })} 
-          />
-        )}
-      </div>
-      <TagList title={tEntities('tags')} items={entity.tags} icon={Tag} className="mt-4" />
-      <TagList title={tEntities('certifications')} items={entity.certifications} icon={Award} className="mt-4" />
-    </>
-  )
-}
-
-const DetailItem: React.FC<{ 
-  icon: React.ElementType, 
-  text: string, 
-  link?: string 
-}> = ({ icon: Icon, text, link }) => (
-  <div className="flex items-center text-sm">
-    <Icon className="w-4 h-4 mr-2" />
-    {link ? (
-      <a href={link} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-        {text}
-      </a>
-    ) : (
-      <span>{text}</span>
-    )}
-  </div>
-)
-
-const TagList: React.FC<{ 
-  title: string, 
-  items?: string[], 
-  icon: React.ElementType,
-  className?: string
-}> = ({ title, items, icon: Icon, className }) => {
-  if (!items || items.length === 0) return null
-
-  return (
-    <div className={className}>
-      <div className="flex items-center text-sm mb-2">
-        <Icon className="w-4 h-4 mr-2" />
-        <span className="font-semibold">{title}:</span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {items.map((item, index) => (
-          <span key={index} className="bg-primary/10 text-primary text-xs px-2 py-1 rounded">
-            {item}
-          </span>
-        ))}
-      </div>
     </div>
   )
 }

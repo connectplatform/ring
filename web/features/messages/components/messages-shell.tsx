@@ -27,7 +27,8 @@ import { TunnelIndicatorCompact } from '@/components/navigation/tunnel-indicator
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConversationHeader } from '@/features/chat/components/conversation-header'
-import { CallOverlay } from '@/features/chat/components/call-overlay'
+import { CallOverlay } from '@/features/calls/components/call-overlay'
+import { GroupCallBar } from '@/features/calls/components/group-call-bar'
 import { GroupMembersDialog } from '@/features/chat/components/group-members-dialog'
 import { MessageThread } from '@/features/chat/components/message-thread'
 import { NewConversationDialog } from '@/features/chat/components/new-conversation-dialog'
@@ -36,10 +37,10 @@ import { getConversationTitle } from '@/features/chat/lib/conversation-display'
 import { useConversation, useConversations } from '@/hooks/use-messaging'
 import {
   useWebRtcCall,
-} from '@/hooks/use-webrtc-call'
-import type { IncomingCallInvite } from '@/hooks/use-webrtc-call'
+} from '@/features/calls/use-webrtc-call'
+import type { IncomingCallInvite } from '@/features/calls/use-webrtc-call'
 import { usePeerGameBusy, setPeerCallBusy } from '@/features/peer-games/lib/peer-game-mutex'
-import { useCallSession } from '@/features/chat/providers/call-session-provider'
+import { useCallSession } from '@/features/calls/providers/call-session-provider'
 import { apiClient } from '@/lib/api-client'
 import { toast } from '@/hooks/use-toast'
 import type { Locale } from '@/i18n/shared'
@@ -67,7 +68,7 @@ export default function MessagesShell() {
   const callDeepLinkHandledRef = useRef<string | null>(null)
   const userId = session?.user?.id ?? ''
   const gameBusy = usePeerGameBusy()
-  const { pendingInvite, setPendingInvite } = useCallSession()
+  const { pendingInvite, setPendingInvite, liveKit } = useCallSession()
   const injectedInvite = pendingInvite
 
   const inbox = useConversations()
@@ -507,10 +508,15 @@ export default function MessagesShell() {
                     : undefined
                 }
               />
-              <CallOverlay
-                call={webrtcCall}
-                peerLabel={callPeer?.name || tMessenger('messageUserFallback')}
-              />
+              {liveKit ? null : (
+                <CallOverlay
+                  call={webrtcCall}
+                  peerLabel={callPeer?.name || tMessenger('messageUserFallback')}
+                />
+              )}
+              {conversation?.type === 'group' && selectedId && (
+                <GroupCallBar key={selectedId} conversationId={selectedId} />
+              )}
               {convError && !fetchedConversation && (
                 <p className="shrink-0 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 dark:text-amber-300">
                   {convError}

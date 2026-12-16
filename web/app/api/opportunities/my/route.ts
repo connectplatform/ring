@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, connection } from 'next/server'
 import { auth } from '@/auth'
 import { getMyOpportunities } from '@/features/opportunities/services/get-user-opportunities'
+import { parseOpportunityListQuery } from '@/features/opportunities/lib/opportunity-search-params'
 import type { MyOpportunitiesView } from '@/features/opportunities/lib/lifecycle-status'
 
 const VIEWS = new Set<MyOpportunitiesView>([
@@ -28,8 +29,13 @@ export async function GET(request: NextRequest) {
       url.searchParams.get('startAfter') || url.searchParams.get('afterId') || undefined
     const viewParam = (url.searchParams.get('view') || 'all') as MyOpportunitiesView
     const view = VIEWS.has(viewParam) ? viewParam : 'all'
+    const parsed = parseOpportunityListQuery(url.searchParams)
 
-    const result = await getMyOpportunities(view, limit, startAfter)
+    const result = await getMyOpportunities(view, limit, startAfter, {
+      query: parsed.query,
+      types: parsed.types,
+      categories: parsed.categories,
+    })
 
     return NextResponse.json({
       items: result.opportunities,

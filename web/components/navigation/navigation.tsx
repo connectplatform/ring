@@ -41,9 +41,6 @@ import type { Locale } from '@/i18n/shared'
 import MobileUserWidget from './mobile-user-widget'
 import { DesktopSidebarSkeleton } from './desktop-sidebar-skeleton'
 
-// React 19 Resource Preloading APIs
-import { preload, preinit } from 'react-dom'
-
 const BottomNavigation = dynamic(() => import('@/components/navigation/bottom-navigation'), {
   ssr: true,
 })

@@ -53,26 +53,11 @@ const EntityCard: React.FC<EntityCardProps> = memo(({
   const t = useTranslations('modules.entities')
   const tCommon = useTranslations('common')
   
-  // React 19 Resource Preloading - Entity-specific Performance Optimization
   useEffect(() => {
-    // Preload entity logo if it exists and is not a placeholder
     if (entity.logo && entity.logo !== '/placeholder.svg') {
       preload(entity.logo, { as: 'image' })
     }
-    
-    // Preload common entity-related assets
-    preload('/icons/building-outline.svg', { as: 'image' })
-    preload('/icons/location-pin.svg', { as: 'image' })
-    
-    // Preload entity detail page resources for faster navigation
-    preload(`/api/entities/${entity.id}`, { as: 'fetch' })
-    
-    // Preload entity-specific images if they follow a pattern
-    if (entity.id) {
-      preload(`/images/entities/${entity.id}/banner.webp`, { as: 'image' })
-      preload(`/images/entities/${entity.id}/gallery-thumb.webp`, { as: 'image' })
-    }
-  }, [entity.id, entity.logo])
+  }, [entity.logo])
 
   const typeConfig = getEntityTypeConfig(entity.type)
   const isVerified = entity.certifications && entity.certifications.length > 0

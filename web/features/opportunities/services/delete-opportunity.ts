@@ -143,6 +143,20 @@ export async function deleteOpportunity(id: string): Promise<boolean> {
       }
 
       logger.info(`Services: deleteOpportunity - Opportunity ${id} deleted successfully`);
+
+      const saved = await db().queryDocs<Record<string, unknown>>({
+        collection: 'user_content_interactions',
+        filters: [
+          { field: 'targetType', operator: '==', value: 'opportunity' },
+          { field: 'targetId', operator: '==', value: id },
+          { field: 'action', operator: '==', value: 'save' },
+        ],
+      })
+      if (saved.success && saved.data) {
+        for (const row of saved.data) {
+          if (row.id) await db().deleteDoc('user_content_interactions', String(row.id))
+        }
+      }
     } catch (error) {
       throw new OpportunityDatabaseError(
         'Failed to delete opportunity',

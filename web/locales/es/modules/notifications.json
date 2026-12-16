@@ -166,6 +166,7 @@
     "game_request": "Desafíos de juego en el chat",
     "game_updated": "Actualizaciones cuando se acepta o termina una partida",
     "call_invite": "Avisos de llamada entrante cuando estás desconectado",
+    "go_to_class": "Ir a clase cuando la sesión está abierta y aún no estás en la página",
     "kyc_required": "Se requiere verificación KYC",
     "kyc_approved": "Verificación KYC aprobada",
     "kyc_rejected": "Verificación KYC rechazada",

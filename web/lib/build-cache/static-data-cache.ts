@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { db } from '@/lib/database';
+import { queryActiveEntities } from '@/features/entities/services/entity-repository';
 
 /**
  * Build-Time Static Data Cache
@@ -400,7 +401,7 @@ export const getCachedEntities = cache(async (
   }
 
   try {
-    const result = await db().queryDocs({ collection: 'entities' });
+    const result = await queryActiveEntities({});
 
     if (result.success && result.data) {
       let entities = result.data.filter((entity) =>

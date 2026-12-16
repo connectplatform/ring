@@ -20,7 +20,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { useCreditBalanceContext } from '@/components/providers/credit-balance-provider'
 import { useNotificationContext } from '@/features/notifications/components/notification-provider'
 import { useOptionalStore } from '@/features/store/context'
-import { useLocalStorage } from '@/hooks/use-local-storage'
+import { useFavoritesMenuCount } from '@/features/favorites/use-favorites-menu-count'
 import { cn } from '@/lib/utils'
 import type { Locale } from '@/i18n/shared'
 import { eventBus } from '@/lib/event-bus.client'
@@ -126,7 +126,7 @@ export default function MobileUserWidget({ className }: MobileUserWidgetProps) {
   const { balance: tokenBalance } = useCreditBalanceContext()
   const { unreadCount: notificationCount } = useNotificationContext()
   const store = useOptionalStore()
-  const [favorites] = useLocalStorage<string[]>('ring_favorites', [])
+  const favoritesCount = useFavoritesMenuCount()
 
   const cartCount = store?.totalItems || 0
   const [messagesCount] = useState(0)
@@ -226,10 +226,10 @@ export default function MobileUserWidget({ className }: MobileUserWidgetProps) {
     () => ({
       notifications: notificationCount,
       cart: cartCount,
-      favorites: favorites.length,
+      favorites: favoritesCount,
       messages: messagesCount,
     }),
-    [notificationCount, cartCount, favorites.length, messagesCount],
+    [notificationCount, cartCount, favoritesCount, messagesCount],
   )
 
   const menuItems = useMemo(

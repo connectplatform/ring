@@ -12,7 +12,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SCHEMA="$ROOT/data/schema.sql"
+SCHEMA="$ROOT/web/data/schema.sql"
 HOST="${PGHOST:-localhost}"
 PORT="${PGPORT:-5432}"
 ADMIN_USER="${PGUSER:-ring_user}"
@@ -49,6 +49,8 @@ if [[ ! -f "$SCHEMA" ]]; then
 fi
 
 export PGPASSWORD="$ADMIN_PASS"
+KINGDOM="$(cd "$ROOT/.." && pwd)"
+MIGRATE="$ROOT/scripts/ring-db-migrate.py"
 
 if [[ "$USE_URL" -eq 1 ]]; then
   URL="${DATABASE_URL_ARG:-${DATABASE_URL:-}}"
@@ -56,8 +58,16 @@ if [[ "$USE_URL" -eq 1 ]]; then
     echo "--database-url / DATABASE_URL required"
     exit 1
   fi
-  echo "==> Applying schema.sql to DATABASE_URL"
-  psql "$URL" -v ON_ERROR_STOP=1 -f "$SCHEMA"
+  TABLES="$(psql "$URL" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'spatial_ref_sys'")"
+  url_args=(--database-url "$URL" --kingdom "$KINGDOM")
+  [[ -n "${RING_CLONE_SLUG:-}" ]] && url_args+=(--slug "$RING_CLONE_SLUG")
+  if [[ "$TABLES" == "0" ]]; then
+    echo "==> Bootstrap empty database from schema.sql"
+    python3 "$MIGRATE" bootstrap "${url_args[@]}"
+  else
+    echo "==> Database has $TABLES tables; applying expand-only upgrades (schema.sql is not replayed)"
+    python3 "$MIGRATE" apply "${url_args[@]}"
+  fi
   echo "DONE"
   exit 0
 fi
@@ -88,17 +98,10 @@ SQL
 fi
 
 echo "==> Create database $DB_NAME owner $DB_USER"
-psql -h "$HOST" -p "$PORT" -U "$ADMIN_USER" -d "$ADMIN_DB" -v ON_ERROR_STOP=1 <<SQL
-SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-  WHERE datname = '$DB_NAME' AND pid <> pg_backend_pid();
--- Keep existing DB if present; create when missing
-SQL
 EXISTS="$(psql -h "$HOST" -p "$PORT" -U "$ADMIN_USER" -d "$ADMIN_DB" -Atc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'")"
 if [[ "$EXISTS" != "1" ]]; then
   psql -h "$HOST" -p "$PORT" -U "$ADMIN_USER" -d "$ADMIN_DB" -v ON_ERROR_STOP=1 \
     -c "CREATE DATABASE $DB_NAME OWNER $DB_USER;"
-else
-  echo "  (database already exists — applying schema idempotently)"
 fi
 
 echo "==> Extensions (admin)"
@@ -108,8 +111,20 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS postgis;
 SQL
 
-echo "==> Apply flattened schema.sql"
-psql -h "$HOST" -p "$PORT" -U "$ADMIN_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$SCHEMA"
+TABLES="$(psql -h "$HOST" -p "$PORT" -U "$ADMIN_USER" -d "$DB_NAME" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'spatial_ref_sys'")"
+migrate_args=(--use-pg-env --kingdom "$KINGDOM")
+if [[ -n "${RING_CLONE_SLUG:-}" ]]; then
+  migrate_args+=(--slug "$RING_CLONE_SLUG")
+fi
+if [[ "$TABLES" == "0" ]]; then
+  echo "==> Bootstrap empty database from schema.sql"
+  PGHOST="$HOST" PGPORT="$PORT" PGUSER="$ADMIN_USER" PGPASSWORD="$ADMIN_PASS" PGDATABASE="$DB_NAME" \
+    python3 "$MIGRATE" bootstrap "${migrate_args[@]}"
+else
+  echo "==> Database has $TABLES tables; applying expand-only upgrades (schema.sql is not replayed)"
+  PGHOST="$HOST" PGPORT="$PORT" PGUSER="$ADMIN_USER" PGPASSWORD="$ADMIN_PASS" PGDATABASE="$DB_NAME" \
+    python3 "$MIGRATE" apply "${migrate_args[@]}"
+fi
 
 echo "==> Grants to $DB_USER"
 psql -h "$HOST" -p "$PORT" -U "$ADMIN_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<SQL

@@ -10,6 +10,7 @@
   "enabledSwipe": "Deslizar",
   "primaryAlt": "Medio principal",
   "primaryHint": "Medio principal — se usa como miniatura / imagen principal.",
+  "useAsCover": "Usar como portada",
   "maxItems": "Máximo {count} elementos multimedia",
   "uploadFailed": "Error al subir",
   "title": "Generar medios",

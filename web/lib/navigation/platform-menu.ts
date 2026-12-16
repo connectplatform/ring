@@ -73,6 +73,15 @@ const CATALOG: readonly PlatformMenuCatalogEntry[] = [
     featurePath: 'store.enabled',
   },
   {
+    id: 'warehouses',
+    labelKeys: ['warehouses'],
+    descriptionKeys: ['menu.orders.description'],
+    icon: 'package',
+    href: (locale) => ROUTES.WAREHOUSES(locale),
+    featurePath: 'store.enabled',
+    requiresAuth: true,
+  },
+  {
     id: 'orders',
     labelKeys: ['myOrders'],
     descriptionKeys: ['menu.orders.description'],

@@ -60,7 +60,8 @@ async function getAdminOrders(statusFilter?: string): Promise<{
     const mapped = result.items.map((row) =>
       toAdminOrderDto(row as Record<string, unknown> & { id: string }),
     )
-    const items = await withReturnableQuantities(mapped)
+    const { withSuggestedParcels } = await import('@/lib/admin/order-parcel-suggestions')
+    const items = await withSuggestedParcels(await withReturnableQuantities(mapped))
     logger.info('AdminOrders: Orders fetched successfully', { count: items.length })
 
     return { items, hasMore: result.hasMore, nextOffset: result.nextOffset }

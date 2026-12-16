@@ -890,6 +890,9 @@ export async function restockVendorProduct(input: {
     }
   }
 
+  if (!(Number(quantity) >= 1) || !(Number(input.unitCost) > 0)) {
+    throw new Error('Quantity and a unit cost greater than zero are required')
+  }
   const { ZERO_WAREHOUSE_ID } = await import('@/features/store/constants/stock')
   const { receiveIntoWarehouse } = await import('@/features/store/services/warehouse-fulfillment')
   await receiveIntoWarehouse({

@@ -10,6 +10,7 @@
   "enabledSwipe": "Wischen",
   "primaryAlt": "Hauptmedium",
   "primaryHint": "Hauptmedium — wird als Miniaturansicht / Hauptbild verwendet.",
+  "useAsCover": "Als Titelbild verwenden",
   "maxItems": "Maximal {count} Medienelemente",
   "uploadFailed": "Upload fehlgeschlagen",
   "title": "Medien generieren",

@@ -5,10 +5,7 @@ import { routing } from '@/i18n/routing'
 import type { Locale } from '@/i18n/shared'
 import type { LocalePageProps } from '@/utils/page-props'
 import { getUserByUsername } from '@/features/auth/services/get-user-by-username'
-import {
-  getPublicPrimaryPlaylistForOwner,
-  listPublicPlaylistsForOwner,
-} from '@/features/mood-player/service'
+import { listProfilePlaylistsForOwner } from '@/features/mood-player/service'
 import { PublicPlayerShell } from '@/features/mood-player/components/public-player-shell'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
 import { auth } from '@/auth'
@@ -59,6 +56,7 @@ export async function generateMetadata({
 
 export default async function PublicPlayerPage(props: LocalePageProps<Params>) {
   const { locale: localeParam, username } = await props.params
+  const searchParams = props.searchParams ? await props.searchParams : {}
   const locale = routing.locales.includes(localeParam as Locale)
     ? (localeParam as Locale)
     : routing.defaultLocale
@@ -79,8 +77,14 @@ export default async function PublicPlayerPage(props: LocalePageProps<Params>) {
 
   const isOwner = Boolean(session?.user?.id && session.user.id === user.id)
 
-  const primary = await getPublicPrimaryPlaylistForOwner(user.id)
-  const all = await listPublicPlaylistsForOwner(user.id)
+  const listed = await listProfilePlaylistsForOwner(user.id)
+  const requestedRaw = (searchParams as Record<string, string | string[] | undefined>).p
+  const requestedId = Array.isArray(requestedRaw) ? requestedRaw[0] : requestedRaw
+  const primary = listed.find((playlist) => playlist.isPrimary) || listed[0]
+  const initialId =
+    requestedId && listed.some((playlist) => playlist.id === requestedId)
+      ? requestedId
+      : primary?.id
   const displayName = user.name || user.username || username
   const profileUsername = user.username || username
 
@@ -90,8 +94,8 @@ export default async function PublicPlayerPage(props: LocalePageProps<Params>) {
       displayName={displayName}
       locale={locale}
       isOwner={isOwner}
-      playlists={all}
-      initialId={primary?.id}
+      playlists={listed}
+      initialId={initialId}
     />
   )
 }

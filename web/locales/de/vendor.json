@@ -354,6 +354,15 @@
     "poweredBy": "Betrieben mit",
     "metadataTitle": "{name} - Ring Platform",
     "metadataDescription": "Einkaufen bei {name} auf Ring Platform",
+    "promo": {
+      "alwaysFree": "Versand von diesem Shop ist immer kostenlos",
+      "freeOver": "Kostenloser Versand ab {amount}",
+      "apply": "In den Warenkorb",
+      "applied": "Angewendet"
+    },
+    "emptyProducts": "Noch keine Produkte",
+    "addToCart": "In den Warenkorb",
+    "reviewsEmpty": "Noch keine Bewertungen.",
     "tabs": {
       "products": "Angebote",
       "about": "Über uns",
@@ -362,6 +371,7 @@
     },
     "about": {
       "story": "Unser Profil",
+      "categories": "Kategorien",
       "location": "Standort",
       "shipping": "Liefer- & Rollout-Regeln",
       "returns": "Storno & Rückerstattung",
@@ -384,7 +394,14 @@
     "status": "Status",
     "total": "Bestellsumme",
     "netAmount": "Ihr Netto",
-    "date": "Datum"
+    "date": "Datum",
+    "shipping": "Versand",
+    "items": "Artikel",
+    "shippingFee": "Ihr Versand",
+    "pickup": "Abholung",
+    "novaPost": "Nova Post",
+    "expand": "Details",
+    "collapse": "Ausblenden"
   },
   "earnings": {
     "title": "Einnahmen & Auszahlungen",
@@ -511,7 +528,17 @@
       "title": "Mitgliedschaft erforderlich, um einen Shop zu eröffnen",
       "body": "Einen Verkäufer-Shop zu eröffnen ist eine Funktion der Ring-Mitgliedschaft. Aktiviere deine Mitgliedschaft, um deinen Shop einzurichten, Produkte zu verkaufen und das AI CRM zu nutzen.",
       "cta": "Mitgliedschaft aktivieren",
-      "error": "Für einen Verkäufer-Shop ist eine aktive Ring-Mitgliedschaft erforderlich."
+      "error": "Für einen Verkäufer-Shop brauchst du eine aktive Ring-Mitgliedschaft oder eine gestakte Ladenlizenz bzw. Urkunde.",
+      "benefits": {
+        "store": "Eröffne deinen Laden in diesem Ring",
+        "products": "Produkte einstellen und Bestellungen annehmen",
+        "crm": "Die Mitglieder-KI-CRM nutzen"
+      },
+      "continue": "Nicht jetzt",
+      "stakeTitle": "Stake einen Vendor-Schlüssel, den du schon hast",
+      "stakeBody": "Eine gestakte Ladenlizenz oder Urkunde öffnet den Laden ohne separate Mitgliedschaft.",
+      "stakeAction": "Staken und Formular öffnen",
+      "stakeError": "Dieser Schlüssel konnte nicht gestakt werden."
     }
   }
 }

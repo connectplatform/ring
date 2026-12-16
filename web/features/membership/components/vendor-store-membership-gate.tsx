@@ -1,25 +1,52 @@
-import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
-import { ROUTES } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
-import { Button } from '@/components/ui/button'
+import { MemberUpgradeGate } from '@/components/membership/member-upgrade-gate'
+import { listActiveStakes } from '@/features/nft-gates/gate-escrow'
+import { listOwnedGateAssets } from '@/features/nft-gates/purchase'
+import type { NftGateSlug } from '@/features/nft-gates/types'
+import { VENDOR_STORE_OPEN_SLUGS } from '@/features/membership/services/vendor-store-access'
+import { VendorGateStakePanel } from '@/features/membership/components/vendor-gate-stake-panel'
+
+const OPEN_SLUGS = new Set<string>(VENDOR_STORE_OPEN_SLUGS)
+
+function isOpenSlug(slug: string): slug is NftGateSlug {
+  return OPEN_SLUGS.has(slug)
+}
 
 /**
- * Shown on /vendor/start when the user has no membership entitlement.
- * Opening a vendor store is a membership feature (same gate as the member AI CRM).
+ * Inline unlock on /vendor/start. Membership payment and a staked vendor deed
+ * or store licence both reveal VendorOnboardingForm on this same page.
  */
-export async function VendorStoreMembershipGate({ locale }: { locale: Locale }) {
+export async function VendorStoreMembershipGate({
+  locale,
+  userId,
+}: {
+  locale: Locale
+  userId: string
+}) {
   const t = await getTranslations({ locale, namespace: 'vendor.startPage.membershipGate' })
+  const [owned, stakes] = await Promise.all([
+    listOwnedGateAssets(userId),
+    listActiveStakes(userId),
+  ])
+  const stakedAssets = new Set(stakes.map((stake) => stake.asset))
+  const stakeable = owned.flatMap((record) => {
+    if (!isOpenSlug(record.slug) || stakedAssets.has(record.asset)) return []
+    return [{ asset: record.asset, slug: record.slug, label: record.name || record.slug }]
+  })
+
   return (
-    <div
-      className="mx-auto w-full max-w-xl rounded-xl border border-primary/30 bg-primary/5 p-6 text-center"
-      data-testid="vendor-membership-gate"
-    >
-      <h1 className="mb-3 text-xl font-semibold">{t('title')}</h1>
-      <p className="mb-5 text-sm text-muted-foreground">{t('body')}</p>
-      <Button asChild>
-        <Link href={ROUTES.MEMBERSHIP(locale)}>{t('cta')}</Link>
-      </Button>
+    <div data-testid="vendor-membership-gate">
+      <MemberUpgradeGate
+        returnTo="/vendor/start"
+        refreshOnSuccess
+        title={t('title')}
+        subtitle={t('body')}
+        benefits={[t('benefits.store'), t('benefits.products'), t('benefits.crm')]}
+        continueHref="/"
+        continueLabel={t('continue')}
+      />
+      <VendorGateStakePanel assets={stakeable} />
     </div>
   )
 }

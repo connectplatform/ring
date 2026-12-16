@@ -18,5 +18,13 @@
   "noPlaylists": "Плейлистів ще немає. Створіть перший — і почніть зцілення музикою.",
   "embedHint": "Вставте <ring-mood-player playlist=\"…\">",
   "publicSongsTitle": "{name} — Пісні",
-  "publicSongsSubtitle": "Ті самі слова, різні настрої. Далі/Назад — пісні, Настрій — аранжування."
+  "publicSongsSubtitle": "Ті самі слова, різні настрої. Далі/Назад — пісні, Настрій — аранжування.",
+  "visibility": "Видимість плейлиста",
+  "visibilityPrivate": "Приватно",
+  "visibilityUnlisted": "За посиланням",
+  "visibilityPublic": "Публічно",
+  "showOnPage": "Показувати список на моїй сторінці",
+  "showOnPageNo": "Ні",
+  "showOnPageYes": "Так",
+  "onPage": "На сторінці"
 }

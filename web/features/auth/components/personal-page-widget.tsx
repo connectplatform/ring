@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
-import { Check, Construction, Copy, Eye, Globe2, Layout, Loader2 } from 'lucide-react'
+import { Check, Construction, Copy, Eye, Layout, Loader2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useSession } from 'next-auth/react'
 import { FsModal } from '@/components/ui/fs-modal'
@@ -338,15 +338,14 @@ export function PersonalPageWidget({
     }
   }
 
-  const showPrivateHits =
-    stats.privateUnique24h > 0 || stats.privateUnique7d > 0 || !enabled
+  const showPrivateHits = stats.privateUnique24h > 0 || stats.privateUnique7d > 0
 
   return (
     <>
       <div
         className={cn(
           davinciGlassSurface,
-          'relative flex w-full flex-col gap-3 p-4 text-left',
+          'relative flex w-full flex-col gap-2.5 p-3 text-left',
           className,
         )}
       >
@@ -359,11 +358,35 @@ export function PersonalPageWidget({
           </div>
         ) : null}
 
-        <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--davinci-beam)_16%,transparent)] text-[var(--davinci-beam)]">
-            <Globe2 className="size-5" strokeWidth={1.5} />
+        <div className="flex items-center gap-2.5">
+          <div
+            className={cn(
+              'flex size-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1',
+              enabled
+                ? 'border-green-500/45 bg-green-500/10'
+                : 'border-border/70 bg-[color-mix(in_oklch,var(--davinci-glass-bg)_72%,transparent)]',
+            )}
+            aria-label={enabled ? t('personalPageOn') || 'ON' : t('personalPageOff') || 'OFF'}
+          >
+            <span
+              className={cn(
+                'size-7 rounded-full',
+                enabled
+                  ? 'bg-green-500 shadow-[0_0_0_4px_rgb(34_197_94/0.22)]'
+                  : 'bg-muted-foreground/35',
+              )}
+              aria-hidden
+            />
+            <span
+              className={cn(
+                'text-[9px] font-semibold uppercase leading-none tracking-wide',
+                enabled ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground',
+              )}
+            >
+              {enabled ? t('personalPageOn') || 'ON' : t('personalPageOff') || 'OFF'}
+            </span>
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col justify-center">
             <p className="text-sm font-semibold text-foreground">
               {t('personalPageWidgetTitle') || 'Personal page'}
             </p>
@@ -374,37 +397,27 @@ export function PersonalPageWidget({
                   'Personal page is off — open Page Builder to configure'}
             </p>
           </div>
-          <span
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={t('pageBuilder') || 'Page Builder'}
+            title={t('pageBuilder') || 'Page Builder'}
             className={cn(
-              'mt-0.5 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-              enabled
-                ? 'border-green-500/50 text-green-700 dark:text-green-400'
-                : 'border-border text-muted-foreground',
+              'flex size-[4.5rem] shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+              'border-[color-mix(in_oklch,var(--davinci-beam)_40%,transparent)]',
+              'bg-[color-mix(in_oklch,var(--davinci-beam)_12%,transparent)]',
+              'text-[var(--davinci-beam)] hover:bg-[color-mix(in_oklch,var(--davinci-beam)_20%,transparent)]',
             )}
           >
-            <StatusDot on={enabled} />
-            {enabled ? t('personalPageOn') || 'ON' : t('personalPageOff') || 'OFF'}
-          </span>
+            <Construction className="size-6" strokeWidth={1.75} />
+          </button>
         </div>
 
-        <div className="pl-[3.25rem]">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setOpen(true)}
-          >
-            <Construction className="size-3.5" strokeWidth={1.75} />
-            {t('pageBuilder') || 'Page Builder'}
-          </Button>
-        </div>
-
-        {username ? (
+        {enabled && username ? (
           <div className="space-y-2 border-t border-border/40 pt-3">
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
-                {enabled ? publicUrl || publicPath : publicPath}
+                {publicUrl || publicPath}
               </p>
               <Button
                 type="button"
@@ -412,7 +425,6 @@ export function PersonalPageWidget({
                 size="sm"
                 className="shrink-0 gap-1.5"
                 onClick={() => void copyPublicUrl()}
-                disabled={!username}
               >
                 {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                 {copied
@@ -420,15 +432,8 @@ export function PersonalPageWidget({
                   : t('shareEarnCopyProfile') || 'Copy link'}
               </Button>
             </div>
-            {!enabled ? (
-              <p className="text-[11px] text-muted-foreground">
-                {t('shareEarnPrivateHint') ||
-                  'Link opens a private page — enable Personal page to publish.'}
-              </p>
-            ) : null}
 
-            {enabled ? (
-              <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2">
                 <div className="min-w-0">
                   <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
                     <Eye className="size-3" />
@@ -447,7 +452,6 @@ export function PersonalPageWidget({
                   </p>
                 </div>
               </div>
-            ) : null}
             {showPrivateHits ? (
               <p className="text-[11px] text-muted-foreground">
                 {t('personalPagePrivateHits') || 'Private hits'}{' '}
@@ -462,7 +466,7 @@ export function PersonalPageWidget({
                 </span>
               </p>
             ) : null}
-            {enabled && (stats.byRole24h.length > 0 || stats.byRole7d.length > 0) ? (
+            {(stats.byRole24h.length > 0 || stats.byRole7d.length > 0) ? (
               <div className="space-y-1">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   {t('personalPageByRole') || 'By role'}

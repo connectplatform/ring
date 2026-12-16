@@ -47,6 +47,7 @@ export const DEFAULT_WELCOME_PROMO: StorePromoCode = {
   minOrderAmount: 0,
   enabled: true,
   description: 'Welcome discount',
+  maxUsesPerUser: 1,
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettingsData = {
@@ -156,6 +157,31 @@ export function quoteFromSettings(input: {
     total,
     appliedCode: promo && (promo.vendorEntityId ? eligible > 0 : true) ? promo.code : null,
   }
+}
+
+/** Per-vendor shipping fees for a mixed cart. Uses the same resolver as the order total. */
+export function listVendorShippingFees(input: {
+  lines: Array<{ unitPrice: number; quantity: number; promotions?: ProductPromotion[]; vendorEntityId?: string; vendorName?: string }>
+  settings: StoreSettingsData
+  method?: string
+}): Array<{ vendorEntityId: string; vendorName: string; fee: number }> {
+  const vendorIds = [
+    ...new Set(input.lines.map((line) => line.vendorEntityId).filter((id): id is string => Boolean(id))),
+  ]
+  if (vendorIds.length < 2 || !input.settings.vendorShippingByEntityId) return []
+  return vendorIds.map((vendorEntityId) => {
+    const vendorLines = input.lines.filter((line) => line.vendorEntityId === vendorEntityId)
+    const override = input.settings.vendorShippingByEntityId?.[vendorEntityId]
+    const fee = resolveConfiguredShipping(
+      override?.shipping ?? input.settings.shipping,
+      input.method,
+      sumPromotedLines(vendorLines),
+      override?.freeShipping ?? input.settings.promotions.freeShipping,
+    )
+    const vendorName =
+      vendorLines.find((line) => line.vendorName)?.vendorName || vendorEntityId
+    return { vendorEntityId, vendorName, fee }
+  })
 }
 
 export function mergeStoreSettings(raw: unknown): StoreSettingsData {

@@ -13,7 +13,11 @@ import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { routing } from '@/i18n/routing'
 import type { Locale } from '@/i18n/shared'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
-import BackBar from '@/components/common/back-bar'
+import {
+  entityDirectoryFields,
+  type EntityDirectorySource,
+} from '@/features/entities/lib/entity-directory-presentation'
+import { recordEntityPageView } from '@/features/analytics/lib/entity-page-analytics'
 
 // Allow caching for entity details with moderate revalidation for content updates
 
@@ -87,8 +91,9 @@ export async function generateMetadata({
 
   try {
     const entity = await getEntity(id)
+    const fields = entityDirectoryFields(entity as SerializedEntity & EntityDirectorySource)
     const description =
-      entity.shortDescription ||
+      fields.shortDescription ||
       entity.fullDescription ||
       `Learn more about ${entity.name} on Ring Platform.`
     return buildLocalizedMetadata({
@@ -99,7 +104,7 @@ export async function generateMetadata({
       fallback: {
         title: `${entity.name} | Ring Platform`,
         description,
-        ogImage: entity.logo,
+        ogImage: fields.cover || fields.logo || undefined,
       },
     })
   } catch {
@@ -163,6 +168,19 @@ export default async function EntityPage(props: LocalePageProps<EntityParams>): 
   // Ready to render
 
   const baseUrl = getSiteBaseUrl()
+  const profile = entity
+    ? entityDirectoryFields(entity as SerializedEntity & EntityDirectorySource)
+    : null
+  if (entity) {
+    void recordEntityPageView({
+      entityId: entity.id,
+      ownerId: entity.addedBy,
+      locale: validLocale,
+      path: `/entities/${entity.id}`,
+    }).catch((error) => {
+      console.warn('entity page view was not recorded', error)
+    })
+  }
   const effectiveClientSession =
     session ?? ({ expires: '2099-01-01T00:00:00.000Z' } as Session)
 
@@ -176,23 +194,16 @@ export default async function EntityPage(props: LocalePageProps<EntityParams>): 
               "@context": "https://schema.org",
               "@type": "Organization",
               "name": entity.name,
-              "description": entity.fullDescription || entity.shortDescription,
+              "description": profile?.shortDescription || entity.fullDescription || entity.shortDescription,
               "url": `${baseUrl}${ROUTES.ENTITY(entity.id, validLocale)}`,
               ...(entity.website && { "sameAs": [entity.website] }),
-              ...(entity.logo && { "image": entity.logo }),
+              ...((profile?.cover || profile?.logo) && { "image": profile?.cover || profile?.logo }),
               ...(entity.type && { "category": entity.type }),
               "inLanguage": validLocale
             })
           }}
         />
       )}
-
-      {/* Back Navigation Bar */}
-      <BackBar
-        href={ROUTES.ENTITIES(validLocale)}
-        title={entity?.name || 'Entity Details'}
-        locale={validLocale}
-      />
 
       <Suspense fallback={
         <div className="flex justify-center items-center h-screen">

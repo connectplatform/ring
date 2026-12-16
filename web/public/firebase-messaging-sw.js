@@ -2,59 +2,37 @@
 importScripts('https://www.gstatic.com/firebasejs/12.9.0/firebase-app-compat.js')
 importScripts('https://www.gstatic.com/firebasejs/12.9.0/firebase-messaging-compat.js')
 
-// Firebase configuration - conditionally initialized based on environment
-// In hybrid mode, Firebase config may be injected at runtime via environment variables
-// Injected from .env.local at build/config time
-self.FIREBASE_API_KEY = self.FIREBASE_API_KEY || "AIzaSyCJGCDpjjP4DrBulMvgQ2vkxt0PFI5dsjA";
-self.FIREBASE_AUTH_DOMAIN = self.FIREBASE_AUTH_DOMAIN || "ring-platform.firebaseapp.com";
-self.FIREBASE_PROJECT_ID = self.FIREBASE_PROJECT_ID || "ring-platform";
-self.FIREBASE_STORAGE_BUCKET = self.FIREBASE_STORAGE_BUCKET || "ring-platform.firebasestorage.app";
-self.FIREBASE_MESSAGING_SENDER_ID = self.FIREBASE_MESSAGING_SENDER_ID || "943600517697";
-self.FIREBASE_APP_ID = self.FIREBASE_APP_ID || "1:943600517697:web:6def92b494dd06f601bcc0";
-self.FIREBASE_MEASUREMENT_ID = self.FIREBASE_MEASUREMENT_ID || "G-P88CYTGMSC";
+// Per-clone Firebase web config.
+// A service worker cannot read process.env, so each clone serves its own config from
+// GET /api/firebase-messaging-config (app/api/firebase-messaging-config/route.ts), which
+// assigns self.RING_FIREBASE_CONFIG from that clone's NEXT_PUBLIC_FIREBASE_* build values.
+// There is intentionally NO hardcoded fallback: a clone must never run on another project's
+// Firebase. If the config is missing the worker skips Firebase init and stays a safe no-op.
+try {
+  importScripts('/api/firebase-messaging-config')
+} catch (error) {
+  console.warn('FCM SW: Firebase config script unavailable:', error)
+}
 
 const getFirebaseConfig = () => {
-  // Try to get config from environment variables first (runtime injection)
-  const envConfig = {
-    apiKey: self.FIREBASE_API_KEY,
-    authDomain: self.FIREBASE_AUTH_DOMAIN,
-    projectId: self.FIREBASE_PROJECT_ID,
-    storageBucket: self.FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: self.FIREBASE_MESSAGING_SENDER_ID,
-    appId: self.FIREBASE_APP_ID,
-    measurementId: self.FIREBASE_MEASUREMENT_ID
-  };
-
-  // Check if we have valid config from environment
-  const hasValidEnvConfig = envConfig.apiKey && envConfig.projectId && envConfig.appId;
-
-  if (hasValidEnvConfig) {
-    console.log('FCM SW: Using runtime-injected Firebase config');
-    return envConfig;
+  const config = self.RING_FIREBASE_CONFIG
+  if (config && config.apiKey && config.projectId && config.appId && config.messagingSenderId) {
+    return config
   }
-
-  // Fallback to build-time config (may be placeholder values)
-  const buildConfig = {
-    apiKey: "AIzaSyCJGCDpjjP4DrBulMvgQ2vkxt0PFI5dsjA",
-    authDomain: "ring-platform.firebaseapp.com",
-    projectId: "ring-platform",
-    storageBucket: "ring-platform.firebasestorage.app",
-    messagingSenderId: "943600517697",
-    appId: "1:943600517697:web:6def92b494dd06f601bcc0",
-    measurementId: "G-P88CYTGMSC"
-  };
-
-  console.log('FCM SW: Using build-time Firebase config (may be placeholder)');
-  return buildConfig;
+  return null
 };
 
 // Initialize Firebase conditionally
 let messaging = null;
 try {
   const firebaseConfig = getFirebaseConfig();
-  firebase.initializeApp(firebaseConfig);
-  messaging = firebase.messaging();
-  console.log('FCM SW: Firebase initialized successfully');
+  if (firebaseConfig) {
+    firebase.initializeApp(firebaseConfig);
+    messaging = firebase.messaging();
+    console.log('FCM SW: Firebase initialized successfully');
+  } else {
+    console.warn('FCM SW: no per-clone Firebase config; FCM disabled in this worker');
+  }
 } catch (error) {
   console.warn('FCM SW: Firebase initialization failed:', error);
   // Service worker will still register but FCM features won't work
@@ -70,6 +48,9 @@ if (messaging) {
 
     if (type === 'call_invite') {
       return showCallInviteNotification(payload)
+    }
+    if (type === 'go_to_class') {
+      return showGoToClassNotification(payload)
     }
     if (type === 'game_request') {
       return showGameRequestNotification(payload)
@@ -205,11 +186,31 @@ function handleNotificationByType(payload) {
       return showAdminNotification(payload)
     case 'call_invite':
       return showCallInviteNotification(payload)
+    case 'go_to_class':
+      return showGoToClassNotification(payload)
     case 'game_request':
       return showGameRequestNotification(payload)
     default:
       return showDefaultNotification(payload)
   }
+}
+
+function showGoToClassNotification(payload) {
+  const data = payload.data || payload
+  const clickAction = data.clickAction || data.actionUrl || '/school'
+  const tag = data.tag || `go_to_class-${data.classId || Date.now()}`
+  return self.registration.showNotification(
+    payload.title || payload.notification?.title || data.title || 'Go to class',
+    {
+      body: payload.body || payload.notification?.body || data.body || 'Your class is open',
+      icon: payload.icon || '/icons/notification-icon.png',
+      badge: payload.badge || '/icons/badge-icon.png',
+      data: { ...data, clickAction, type: 'go_to_class' },
+      requireInteraction: true,
+      tag,
+      renotify: true,
+    },
+  )
 }
 
 function showCallInviteNotification(payload) {
@@ -344,7 +345,7 @@ function showDefaultNotification(payload) {
       { action: 'view', title: 'View', icon: '/icons/view-icon.png' }
     ],
     tag: payload.tag || data.tag || 'default',
-    requireInteraction: data.type === 'call_invite',
+    requireInteraction: data.type === 'call_invite' || data.type === 'go_to_class',
   }
   
   return self.registration.showNotification(
@@ -358,6 +359,7 @@ function getActionUrlByType(type) {
   const typeUrls = {
     chat: '/messages',
     call_invite: '/messages',
+    go_to_class: '/school',
     game_request: '/games',
     opportunity: '/opportunities',
     news: '/news',

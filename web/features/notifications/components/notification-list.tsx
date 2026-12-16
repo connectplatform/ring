@@ -16,7 +16,13 @@ import {
   Settings,
   Trash2,
   X,
-  Loader2
+  Loader2,
+  Mail,
+  Target,
+  Building2,
+  Wallet,
+  Gift,
+  Cog,
 } from 'lucide-react';
 import { useNotifications } from '@/hooks/use-notifications';
 import { useNotificationNavigation } from '@/hooks/use-notification-navigation';
@@ -40,10 +46,24 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { davinciGlassSurface } from '@/lib/ui/davinci';
+import { SelectorChip, SelectorToggle } from '@/components/ring-widgets/selector-toggle';
 
 interface NotificationListProps {
   className?: string;
 }
+
+type TypeSelection =
+  | { mode: 'all' }
+  | { mode: 'unread' }
+  | { mode: 'types'; types: NotificationType[] }
+
+const TYPE_CHIPS: Array<{ value: NotificationType; labelKey: 'opportunity' | 'entity' | 'wallet' | 'reward' | 'system'; icon: typeof Target }> = [
+  { value: NotificationType.OPPORTUNITY_CREATED, labelKey: 'opportunity', icon: Target },
+  { value: NotificationType.ENTITY_VERIFIED, labelKey: 'entity', icon: Building2 },
+  { value: NotificationType.WALLET_TRANSACTION, labelKey: 'wallet', icon: Wallet },
+  { value: NotificationType.REWARD_CREDIT_RECEIVED, labelKey: 'reward', icon: Gift },
+  { value: NotificationType.SYSTEM_MAINTENANCE, labelKey: 'system', icon: Cog },
+]
 
 export function NotificationList({ className }: NotificationListProps) {
   // React 19 useTransition for non-blocking filter updates
@@ -51,7 +71,7 @@ export function NotificationList({ className }: NotificationListProps) {
 
   // State
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'unread' | NotificationType>('all');
+  const [typeSelection, setTypeSelection] = useState<TypeSelection>({ mode: 'all' });
   const [selectedPriority, setSelectedPriority] = useState<'all' | NotificationPriority>('all');
   const [selectedNotifications, setSelectedNotifications] = useState<Set<string>>(new Set());
 
@@ -78,31 +98,30 @@ export function NotificationList({ className }: NotificationListProps) {
     updatingPreferences,
     refresh,
   } = useNotifications({
-    unreadOnly: selectedFilter === 'unread',
-    types: selectedFilter !== 'all' && selectedFilter !== 'unread' ? [selectedFilter] : undefined,
+    unreadOnly: typeSelection.mode === 'unread',
+    types: typeSelection.mode === 'types' ? typeSelection.types : undefined,
     autoRefresh: false,
     listEnabled: false,
   });
 
-  const typesParam =
-    selectedFilter !== 'all' && selectedFilter !== 'unread' ? [selectedFilter as NotificationType] : undefined;
+  const typesParam = typeSelection.mode === 'types' ? typeSelection.types : undefined;
 
   const filterFingerprint = useMemo(
     () =>
       buildFilterFingerprint('notifications', {
-        unreadOnly: selectedFilter === 'unread',
+        unreadOnly: typeSelection.mode === 'unread',
         types: typesParam?.join(',') || '',
         search: searchQuery,
         priority: selectedPriority,
       }),
-    [selectedFilter, typesParam, searchQuery, selectedPriority],
+    [typeSelection.mode, typesParam, searchQuery, selectedPriority],
   );
 
   const fetchPage = useCallback(
     async (cursor: string | null) => {
       const params = new URLSearchParams({ limit: '20' });
       if (cursor) params.set('startAfter', cursor);
-      if (selectedFilter === 'unread') params.set('unreadOnly', 'true');
+      if (typeSelection.mode === 'unread') params.set('unreadOnly', 'true');
       if (typesParam?.length) params.set('types', typesParam.join(','));
 
       const response: ApiResponse<NotificationListResponse> = await apiClient.get(
@@ -126,7 +145,7 @@ export function NotificationList({ className }: NotificationListProps) {
         20,
       );
     },
-    [selectedFilter, typesParam, t],
+    [typeSelection.mode, typesParam, t],
   );
 
   const {
@@ -155,7 +174,12 @@ export function NotificationList({ className }: NotificationListProps) {
     channel: 'notifications:inbox',
     enabled: Boolean(session?.user),
     onMessage: (payload) => {
-      setItems((prev) => applyInboxToFeed(prev, payload, selectedFilter))
+      setItems((prev) =>
+        applyInboxToFeed(prev, payload, {
+          unreadOnly: typeSelection.mode === 'unread',
+          types: typeSelection.mode === 'types' ? typeSelection.types : [],
+        }),
+      )
     },
   })
 
@@ -188,9 +212,28 @@ export function NotificationList({ className }: NotificationListProps) {
     });
   }, [startTransition]);
 
-  const handleFilterChange = useCallback((filter: 'all' | 'unread' | NotificationType) => {
+  const handleSelectAllTypes = useCallback(() => {
     startTransition(() => {
-      setSelectedFilter(filter);
+      setTypeSelection({ mode: 'all' });
+    });
+  }, [startTransition]);
+
+  const handleSelectUnread = useCallback(() => {
+    startTransition(() => {
+      setTypeSelection({ mode: 'unread' });
+    });
+  }, [startTransition]);
+
+  const handleToggleType = useCallback((type: NotificationType) => {
+    startTransition(() => {
+      setTypeSelection((prev) => {
+        const current = prev.mode === 'types' ? prev.types : [];
+        const next = current.includes(type)
+          ? current.filter((item) => item !== type)
+          : [...current, type];
+        if (next.length === 0) return { mode: 'all' };
+        return { mode: 'types', types: next };
+      });
     });
   }, [startTransition]);
 
@@ -203,7 +246,7 @@ export function NotificationList({ className }: NotificationListProps) {
   const handleClearFilters = useCallback(() => {
     startTransition(() => {
       setSearchQuery('');
-      setSelectedFilter('all');
+      setTypeSelection({ mode: 'all' });
       setSelectedPriority('all');
     });
   }, [startTransition]);
@@ -338,24 +381,12 @@ export function NotificationList({ className }: NotificationListProps) {
     navigateToSettings();
   };
 
-  // Filter options — labels reuse item.categories i18n keys
-  const filterOptions: Array<{ value: 'all' | 'unread' | NotificationType; label: string; count?: number }> = [
-    { value: 'all', label: t('allTypes'), count: totalCount },
-    { value: 'unread', label: t('unread'), count: unreadCount },
-    { value: NotificationType.OPPORTUNITY_CREATED, label: tItem('categories.opportunity') },
-    { value: NotificationType.ENTITY_VERIFIED, label: tItem('categories.entity') },
-    { value: NotificationType.WALLET_TRANSACTION, label: tItem('categories.wallet') },
-    { value: NotificationType.REWARD_CREDIT_RECEIVED, label: tItem('categories.reward') },
-    { value: NotificationType.SYSTEM_MAINTENANCE, label: tItem('categories.system') },
-  ];
+  const allTypesOn = typeSelection.mode === 'all' || typeSelection.mode === 'unread';
+  const unreadOn = typeSelection.mode === 'unread';
+  const filtersActive = typeSelection.mode !== 'all' || selectedPriority !== 'all';
 
-  const priorityOptions: Array<{ value: 'all' | NotificationPriority; label: string }> = [
-    { value: 'all', label: t('allPriorities') },
-    { value: NotificationPriority.URGENT, label: t('priorities.urgent') },
-    { value: NotificationPriority.HIGH, label: t('priorities.high') },
-    { value: NotificationPriority.NORMAL, label: t('priorities.normal') },
-    { value: NotificationPriority.LOW, label: t('priorities.low') },
-  ];
+  const withCount = (label: string, count?: number) =>
+    typeof count === 'number' && count > 0 ? `${label} (${count})` : label;
 
   return (
     <NotificationErrorBoundary>
@@ -490,36 +521,44 @@ export function NotificationList({ className }: NotificationListProps) {
           )}
         </div>
 
-        {/* Type filter — tappable outlined labels (droplists retired) */}
-        <div className="flex flex-wrap items-center gap-2 mb-2">
-          {filterOptions.map(option => (
-            <Button
-              key={option.value}
-              variant={selectedFilter === option.value ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => handleFilterChange(option.value)}
-              aria-pressed={selectedFilter === option.value}
-            >
-              {option.label}
-              {typeof option.count === 'number' && option.count > 0 ? ` (${option.count})` : ''}
-            </Button>
+        <div className="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label={t('type')}>
+          <SelectorChip
+            selected={allTypesOn}
+            onClick={handleSelectAllTypes}
+            label={withCount(t('allTypes'), totalCount)}
+          />
+          <SelectorChip
+            selected={unreadOn}
+            onClick={handleSelectUnread}
+            icon={Mail}
+            label={withCount(t('unread'), unreadCount)}
+          />
+          {TYPE_CHIPS.map((chip) => (
+            <SelectorChip
+              key={chip.value}
+              selected={typeSelection.mode === 'types' && typeSelection.types.includes(chip.value)}
+              onClick={() => handleToggleType(chip.value)}
+              icon={chip.icon}
+              label={tItem(`categories.${chip.labelKey}`)}
+            />
           ))}
         </div>
 
-        {/* Priority filter — tappable outlined labels */}
-        <div className="flex flex-wrap items-center gap-2">
-          {priorityOptions.map(option => (
-            <Button
-              key={option.value}
-              variant={selectedPriority === option.value ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => handlePriorityChange(option.value)}
-              aria-pressed={selectedPriority === option.value}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </div>
+        <SelectorToggle
+          size="sm"
+          equalWidth
+          className="w-full"
+          ariaLabel={t('priority')}
+          value={selectedPriority}
+          onValueChange={handlePriorityChange}
+          options={[
+            { value: 'all', label: t('allPriorities') },
+            { value: NotificationPriority.URGENT, label: t('priorities.urgent') },
+            { value: NotificationPriority.HIGH, label: t('priorities.high') },
+            { value: NotificationPriority.NORMAL, label: t('priorities.normal') },
+            { value: NotificationPriority.LOW, label: t('priorities.low') },
+          ]}
+        />
       </div>
 
       {/* Actions bar */}
@@ -591,18 +630,18 @@ export function NotificationList({ className }: NotificationListProps) {
           <div className="text-center p-12">
             <Bell className="w-12 h-12 text-muted-foreground/60 mx-auto mb-4" aria-hidden />
             <h3 className="text-lg font-medium text-foreground mb-2">
-              {searchQuery || selectedFilter !== 'all' || selectedPriority !== 'all'
+              {searchQuery || filtersActive
                 ? t('emptyFilteredTitle')
                 : t('emptyTitle')
               }
             </h3>
               <p className="text-muted-foreground">
-              {searchQuery || selectedFilter !== 'all' || selectedPriority !== 'all'
+              {searchQuery || filtersActive
                 ? t('emptyFilteredDescription')
                 : t('emptyDescription')
               }
             </p>
-            {(searchQuery || selectedFilter !== 'all' || selectedPriority !== 'all') && (
+            {(searchQuery || filtersActive) && (
               <Button
                 onClick={handleClearFilters}
                 variant="ghost"

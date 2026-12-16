@@ -44,7 +44,7 @@ import {
   DavinciDroplistItem,
   DavinciDroplistTrigger,
 } from '@/components/ui/davinci-droplist'
-import { DEFAULT_STORE_SETTINGS, quoteFromSettings } from '@/features/store/types/store-settings'
+import { DEFAULT_STORE_SETTINGS, listVendorShippingFees, quoteFromSettings } from '@/features/store/types/store-settings'
 import { priceCartLine, cartLineVendorId } from '@/features/store/lib/cart-pricing'
 
 const FIAT_PRESENTMENT: SupportedCurrencies[] = getSupportedCurrencies()
@@ -753,6 +753,26 @@ export function PrebillingPage({
                             )}
                       </span>
                     </div>
+                    {listVendorShippingFees({
+                      lines: cartItems.map((item) => ({
+                        unitPrice: convertPrice(
+                          item.finalPrice || parseFloat(item.product.price || '0'),
+                          resolveStorePriceCurrency(item.product.currency || MAIN_CURRENCY),
+                          mainCurrency,
+                        ),
+                        quantity: item.quantity,
+                        promotions: item.product.promotions,
+                        vendorEntityId: cartLineVendorId(item.product),
+                        vendorName: item.product.vendorName,
+                      })),
+                      settings,
+                      method: shippingMethod,
+                    }).map((row) => (
+                      <div key={row.vendorEntityId} className="flex justify-between pl-3 text-xs text-muted-foreground">
+                        <span>{t('shippingByVendor', { vendor: row.vendorName })}</span>
+                        <span>{row.fee <= 0 ? t('vendorShippingFree') : formatCurrencyPrice(convertPrice(row.fee, mainKey, displayCode), displayCode)}</span>
+                      </div>
+                    ))}
                     <Separator />
                     <div className="flex items-baseline justify-between gap-3 font-semibold text-lg">
                       <span>{t('total')}</span>

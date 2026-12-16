@@ -113,6 +113,26 @@ export async function POST(req: NextRequest) {
         touchesFromUnknown(payload?.curtainAttribution),
       ),
     )
+    const { stockRefusalMessage } = await import('@/features/store/services/warehouse-fulfillment')
+    const refusal = await stockRefusalMessage(
+      (data.items || []).map((item) => {
+        const product = (item as {
+          product?: { id?: string; digitalProduct?: boolean; instantDelivery?: boolean }
+          isPreorder?: boolean
+        }).product
+        return {
+          productId: item.productId || product?.id || '',
+          quantity: item.quantity || 1,
+          isPreorder: Boolean((item as { isPreorder?: boolean }).isPreorder),
+          digitalProduct: Boolean(product?.digitalProduct),
+          instantDelivery: Boolean(product?.instantDelivery),
+        }
+      }),
+    )
+    if (refusal) {
+      return NextResponse.json({ error: refusal }, { status: 409 })
+    }
+
     const { orderId } = await StoreOrdersService.createOrder(
       session.user.id,
       normalized as never,
@@ -151,7 +171,11 @@ export async function POST(req: NextRequest) {
         }
       }
     } catch (reservationError) {
-      await StoreOrdersService.adminUpdateOrderStatus(orderId, 'canceled')
+      await releaseReservationsForOrder(orderId)
+      const promoCounted = Boolean(isOfflinePayment && quoted.appliedCode && quoted.discount > 0)
+      if (!promoCounted) {
+        await StoreOrdersService.removeUncountedUnpaidOrder(orderId)
+      }
       const message =
         reservationError instanceof Error ? reservationError.message : 'Insufficient stock'
       return NextResponse.json({ error: message }, { status: 409 })

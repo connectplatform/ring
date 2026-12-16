@@ -383,6 +383,7 @@ export const API_TREE_FAMILIES: ApiFamilyNode[] = [
       ep('cron/cleanup-reservations', 'Cleanup reservations', 'Clear stale reservations.', ['GET', 'POST']),
       ep('cron/cleanup-usernames', 'Cleanup usernames', 'Release reserved usernames.', ['GET', 'POST']),
       ep('cron/cleanup-news-deleted', 'Cleanup news', 'Purge soft-deleted news.', ['GET', 'POST']),
+      ep('cron/cleanup-entities-deleted', 'Cleanup entities', 'Purge soft-deleted entities.', ['GET', 'POST']),
       ep('cron/train', 'Train matcher', 'Trigger matcher / model training jobs.', ['GET', 'POST']),
     ],
   },

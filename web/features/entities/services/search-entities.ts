@@ -131,6 +131,8 @@ export const searchEntities = cache(async (params: EntitySearchParams): Promise<
       field: condition.field,
       operator: condition.operator === '==' ? '=' : condition.operator,
       value: condition.value,
+      // Keep null-safe negation for the soft-delete filter (missing key = not deleted).
+      ...(condition.missingMatches ? { missingMatches: true } : {}),
     }))
 
     const filters: Array<{ field: string; operator: string; value: unknown }> = [

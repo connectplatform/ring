@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { canAccessOpportunityCreation } from '@/features/auth/user-role'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
-import { Link } from '@/i18n/routing'
+import { Link, toAppHref } from '@/i18n/routing'
 import type { Locale } from '@/i18n/shared'
 import { ROUTES } from '@/constants/routes'
 import { useTranslations, useLocale } from 'next-intl'
@@ -35,9 +35,9 @@ export function AddOpportunityButton({
     return (
       <Button asChild className={className}>
         <Link
-          href={
-            `${ROUTES.LOGIN(locale)}?callbackUrl=${encodeURIComponent(ROUTES.OPPORTUNITIES(locale))}` as '/login'
-          }
+          href={toAppHref(
+            `${ROUTES.LOGIN(locale)}?callbackUrl=${encodeURIComponent(ROUTES.OPPORTUNITIES(locale))}`,
+          )}
         >
           <Plus className="mr-2 h-4 w-4" />
           {t('addOpportunity')}
@@ -50,9 +50,9 @@ export function AddOpportunityButton({
     return (
       <Button asChild className={className}>
         <Link
-          href={
-            `${ROUTES.MEMBERSHIP(locale)}?returnTo=${encodeURIComponent(ROUTES.ADD_OPPORTUNITY(locale))}` as '/membership'
-          }
+          href={toAppHref(
+            `${ROUTES.MEMBERSHIP(locale)}?returnTo=${encodeURIComponent(ROUTES.ADD_OPPORTUNITY(locale))}`,
+          )}
         >
           <Plus className="mr-2 h-4 w-4" />
           {t('addOpportunity')}
@@ -64,7 +64,7 @@ export function AddOpportunityButton({
   if (mode === 'navigate') {
     return (
       <Button asChild className={className}>
-        <Link href={ROUTES.ADD_OPPORTUNITY(locale) as '/opportunities/add'}>
+        <Link href={toAppHref(ROUTES.ADD_OPPORTUNITY(locale))}>
           <Plus className="mr-2 h-4 w-4" />
           {t('addOpportunity')}
         </Link>

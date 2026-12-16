@@ -3,6 +3,7 @@ import type { MainPageStatus, NewsAiScore } from '@/features/news/types'
 import { scoreNewsForMainPage } from '@/features/news/services/news-scoring-service'
 import { translitSlug } from '@/lib/news/translit-slug'
 import { logger } from '@/lib/logger'
+import { isNewsAutoTranslateEnabled } from '@/features/news/lib/news-auto-translate'
 
 export async function appendStatusHistory(
   articleId: string,
@@ -117,9 +118,19 @@ export async function markPaymentReceived(
   })
 }
 
+export interface ApproveMainPagePublicationOptions {
+  /**
+   * Fan out AI translations to every other supported locale after approval.
+   * Omitted -> falls back to env NEWS_AUTO_TRANSLATE, then ring-config features.news.autoTranslate,
+   * then false (opt-in; Rosetta owns translations by default).
+   */
+  autoTranslate?: boolean
+}
+
 export async function approveMainPagePublication(
   articleId: string,
-  actorId?: string
+  actorId?: string,
+  options: ApproveMainPagePublicationOptions = {}
 ): Promise<void> {
   const found = await db().findDocById<Record<string, unknown>>('news', articleId)
   if (!found.success || !found.data) return
@@ -153,6 +164,8 @@ export async function approveMainPagePublication(
       )
       .catch(() => undefined)
   }
+
+  if (!isNewsAutoTranslateEnabled(options.autoTranslate)) return
 
   void import('@/features/news/services/article-translation')
     .then(({ generateArticleTranslations }) => generateArticleTranslations(articleId, actorId))

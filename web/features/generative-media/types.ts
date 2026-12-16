@@ -5,7 +5,7 @@ import { pickImageSrc, type MediaImageSlot } from '@/lib/file/media-asset'
  * Generative Media SSOT types — gallery items shared across NFT + store product fields.
  */
 
-export type GenerativeMediaScope = 'nft' | 'product' | 'cabinet' | 'editor'
+export type GenerativeMediaScope = 'nft' | 'product' | 'cabinet' | 'editor' | 'entity'
 
 export type GalleryItemSource = 'upload' | 'generated' | 'video'
 

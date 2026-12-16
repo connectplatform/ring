@@ -76,8 +76,7 @@ const CATALOG: readonly PlatformMenuCatalogEntry[] = [
     labelKeys: ['favorites'],
     descriptionKeys: ['menu.favorites.description'],
     icon: 'heart',
-    href: (locale) => `${ROUTES.STORE(locale)}?filter=favorites`,
-    featurePath: 'store',
+    href: (locale) => ROUTES.FAVORITES(locale),
   },
   {
     id: 'tasks',

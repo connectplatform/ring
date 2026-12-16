@@ -13,9 +13,20 @@ import type { VerificationQueueItem } from '@/features/verification/services/get
 import { ROUTES } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
 
-export default function VerificationQueuePanel({ locale }: { locale: Locale }) {
+export default function VerificationQueuePanel({
+  locale,
+  subjectType,
+  entityHref,
+}: {
+  locale: Locale
+  /** Show only procedures for this subject type (e.g. `entity_identity`). */
+  subjectType?: VerificationQueueItem['subjectType']
+  /** Override the entity link (the Entities admin links to its own detail page). */
+  entityHref?: (entityId: string) => string
+}) {
   const t = useTranslations('modules.admin.verificationQueue')
-  const [items, setItems] = useState<VerificationQueueItem[]>([])
+  const [allItems, setAllItems] = useState<VerificationQueueItem[]>([])
+  const items = subjectType ? allItems.filter((item) => item.subjectType === subjectType) : allItems
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [actionNote, setActionNote] = useState<Record<string, string>>({})
@@ -28,7 +39,7 @@ export default function VerificationQueuePanel({ locale }: { locale: Locale }) {
       if (!res.ok) {
         throw new Error(data.error || 'Failed to load verification queue')
       }
-      setItems(data.queue ?? [])
+      setAllItems(data.queue ?? [])
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load verification queue')
     }
@@ -141,7 +152,7 @@ export default function VerificationQueuePanel({ locale }: { locale: Locale }) {
               )}
               {item.subjectType === 'entity_identity' && (
                 <p>
-                  <Link href={ROUTES.ENTITY(item.subjectId, locale)} className="text-primary hover:underline">
+                  <Link href={entityHref ? entityHref(item.subjectId) : ROUTES.ENTITY(item.subjectId, locale)} className="text-primary hover:underline">
                     {t('viewEntity')}
                   </Link>
                 </p>

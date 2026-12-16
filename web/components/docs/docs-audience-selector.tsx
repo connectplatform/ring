@@ -3,8 +3,8 @@
 // Import React and relevant hooks/utilities.
 import React from 'react'
 import { useTranslations } from 'next-intl'
-import { cn } from '@/lib/utils'
 import { useDocsAudienceOptional } from '@/components/docs/docs-audience-context'
+import { SelectorToggle } from '@/components/ring-widgets/selector-toggle'
 import type { DocsAudience } from '@/lib/docs/docs-audience'
 
 // Define possible audience options.
@@ -31,41 +31,18 @@ export default function DocsAudienceSelector() {
   return (
     <div className="space-y-2">
       {/* Tab-style controls for each audience option. */}
-      <div
-        role="tablist"
-        aria-label={t('title')} // Accessible label for the tablist.
-        className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-muted/60"
-      >
-        {AUDIENCE_OPTIONS.map((option) => {
-          // Check if this option is the currently selected audience
-          const active = audience === option
-
-          return (
-            <button
-              key={option} // React key for stable rendering.
-              type="button"
-              role="tab"
-              aria-selected={active}
-              // Update selection to the clicked audience option.
-              // TODO: In React 19, consider using the experimental `useTransition` if `setAudience` triggers significant re-renders.
-              onClick={() => setAudience(option)}
-              // Note: `setAudience` is synchronous + cheap (writes one localStorage
-              // key and updates the parent context). The panel that consumes the
-              // audience already wraps its search filter in `useDeferredValue`
-              // for typing responsiveness, so no `useTransition` is needed here.
-              // See `docs-navigation-panel.tsx` for the deferred-filter pattern.
-              className={cn(
-                'text-xs font-medium rounded-md px-2 py-1.5 transition-colors',
-                active
-                  ? 'bg-background text-foreground shadow-sm' // Styles for active tab
-                  : 'text-muted-foreground hover:text-foreground', // Styles for inactive tab
-              )}
-            >
-              {t(option)} {/* Localized label for the audience option */}
-            </button>
-          )
-        })}
-      </div>
+      <SelectorToggle
+        size="sm"
+        equalWidth
+        className="w-full"
+        ariaLabel={t('title')}
+        value={audience}
+        onValueChange={setAudience}
+        options={AUDIENCE_OPTIONS.map((option) => ({
+          value: option,
+          label: t(option),
+        }))}
+      />
       {/* Display a contextual hint/explanation for the selected audience. */}
       <p className="text-[11px] leading-snug text-muted-foreground pl-3">
         {t(`${audience}Hint`)}

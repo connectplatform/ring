@@ -43,6 +43,16 @@ export default async function VendorOrdersPage({
           (s: any) => s.vendorId === vendorEntity.id || s.vendorEntityId === vendorEntity.id,
         )
       : undefined
+    const items = Array.isArray(order.items)
+      ? order.items.filter((item: { product?: { ownerEntityId?: string; productOwner?: string; vendorId?: string }; vendorId?: string }) => {
+          const owner =
+            item.vendorId ||
+            item.product?.ownerEntityId ||
+            item.product?.productOwner ||
+            item.product?.vendorId
+          return owner === vendorEntity.id
+        })
+      : []
     return {
       id: order.id,
       status: order.status,
@@ -50,6 +60,8 @@ export default async function VendorOrdersPage({
       promoCode: order.promoCode,
       discountAmount: order.discountAmount,
       createdAt: order.createdAt,
+      shippingInfo: order.shippingInfo,
+      items,
       vendorSettlement,
     }
   })
@@ -67,6 +79,13 @@ export default async function VendorOrdersPage({
             total: t('total'),
             net: t('netAmount'),
             date: t('date'),
+            shipping: t('shipping'),
+            items: t('items'),
+            shippingFee: t('shippingFee'),
+            pickup: t('pickup'),
+            novaPost: t('novaPost'),
+            expand: t('expand'),
+            collapse: t('collapse'),
           }}
         />
       </div>

@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useTunnel } from '@/hooks/use-tunnel'
 import { useTunnelChannel } from '@/hooks/use-tunnel-channel'
-import { fetchIceServers } from '@/features/chat/lib/fetch-ice-servers'
+import { fetchIceServers } from '@/features/calls/lib/fetch-ice-servers'
+import { scheduleTurnCredentialRefresh } from '@/features/calls/lib/refresh-turn-credentials'
 import type { TunnelMessage } from '@/lib/tunnel/types'
 
 export type OptimisticMoveEnvelope = {
@@ -41,6 +42,7 @@ export function usePeerGameDataChannel(options: {
 } {
   const { sessionId, selfId, peerId, enabled, onPeerOptimisticMove } = options
   const pcRef = useRef<RTCPeerConnection | null>(null)
+  const cancelTurnRefreshRef = useRef<() => void>(() => {})
   const dcRef = useRef<RTCDataChannel | null>(null)
   const readyRef = useRef(false)
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([])
@@ -88,9 +90,14 @@ export function usePeerGameDataChannel(options: {
     if (!sessionId || !selfId || !peerId || !enabled) return null
     if (pcRef.current) return pcRef.current
 
-    const { iceServers } = await fetchIceServers()
+    const { iceServers, ttl } = await fetchIceServers({ force: true })
     const pc = new RTCPeerConnection({ iceServers })
     pcRef.current = pc
+    cancelTurnRefreshRef.current()
+    cancelTurnRefreshRef.current = scheduleTurnCredentialRefresh(
+      () => pcRef.current,
+      ttl,
+    )
 
     pc.onicecandidate = (ev) => {
       if (!ev.candidate) return
@@ -182,6 +189,8 @@ export function usePeerGameDataChannel(options: {
     if (!enabled || !sessionId || !selfId || !peerId) return
     void ensurePc()
     return () => {
+      cancelTurnRefreshRef.current()
+      cancelTurnRefreshRef.current = () => {}
       try {
         dcRef.current?.close()
       } catch {

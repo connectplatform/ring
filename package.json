@@ -1,6 +1,7 @@
 {
   "name": "ring",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Layer1 Ring Platform root — Next app lives in web/. Empire overlays are sibling kingdom dirs, not npm workspaces of this package.",
   "scripts": {
     "dev": "bash scripts/run-web.sh dev",

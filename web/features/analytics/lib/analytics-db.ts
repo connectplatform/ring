@@ -7,6 +7,7 @@ import 'server-only'
 
 import { z } from 'zod'
 import { db } from '@/lib/database'
+import { countActiveEntities } from '@/features/entities/services/entity-repository'
 import type {
   AnalyticsTimeframe,
   PlatformAnalyticsCoreSummary,
@@ -288,7 +289,7 @@ export async function getPlatformAnalyticsSummary(options: {
     db().countDocs('users', [
       { field: 'created_at', operator: '>=', value: periodStart },
     ]),
-    db().countDocs('entities'),
+    countActiveEntities(),
     db().countDocs('opportunities'),
     db().queryDocs({
       collection: ANALYTICS_EVENTS,

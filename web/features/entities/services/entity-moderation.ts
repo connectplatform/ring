@@ -209,3 +209,41 @@ export async function adminBlockEntity(
   await syncEntityDiscovery({ entityId, event: 'status_changed' })
   return { success: true }
 }
+
+/** Admin-only global unblock — returns the entity to discovery with `moderationStatus: 'active'`. */
+export async function adminUnblockEntity(entityId: string): Promise<{ success: boolean }> {
+  const session = await auth()
+  if (!session?.user?.id) {
+    throw new EntityAuthError('Authentication required')
+  }
+
+  const role = assertKnownUserRole(session.user.role)
+  if (!isPlatformAdmin(role)) {
+    throw new EntityPermissionError('Admin access required')
+  }
+
+  const unblockResult = await db().updateDoc(
+    'entities',
+    entityId,
+    {
+      moderationStatus: 'active',
+      blockedAt: null,
+      blockedReason: null,
+    },
+    { merge: true },
+  )
+
+  if (!unblockResult.success) {
+    throw new Error(unblockResult.error?.message || 'Failed to unblock entity')
+  }
+
+  await notifyMatcherEntityModeration({
+    type: 'entity_unblocked',
+    entityId,
+    actorUserId: session.user.id,
+    reason: 'Unblocked by administrator',
+  })
+
+  await syncEntityDiscovery({ entityId, event: 'status_changed' })
+  return { success: true }
+}

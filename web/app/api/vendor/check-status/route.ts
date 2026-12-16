@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, connection} from 'next/server'
 import { auth } from '@/auth'
 import { db } from '@/lib/database'
+import { notDeletedEntityFilter } from '@/features/entities/lib/entity-lifecycle'
 
 type EntityRow = Record<string, unknown> & { id: string }
 
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
     const vendorResult = await db().queryDocs<EntityRow>({
       collection: 'entities',
       filters: [
+        notDeletedEntityFilter(),
         { field: 'data.addedby', operator: '==', value: session.user.id },
         { field: 'data.entityType', operator: '==', value: 'vendor' }
       ]

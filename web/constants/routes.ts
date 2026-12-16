@@ -51,6 +51,7 @@ const BASE_ROUTES = {
   ADMIN_CRM_ANALYTICS: '/admin/crm/analytics',
   ADMIN_CRM_TASKS: '/admin/crm/tasks',
   ADMIN_CRM_SETTINGS: '/admin/crm/settings',
+  ADMIN_CRM_SUBSCRIPTIONS: '/admin/crm/subscriptions',
   ADMIN_USERS: '/admin/users',
   AUTH_STATUS: '/auth/status/[action]/[status]',
   CALCULATOR: '/calculator',
@@ -346,6 +347,12 @@ export const ROUTES = {
   // Admin routes
   ADMIN: (locale: Locale = defaultLocale) => withLocale(locale, '/admin'),
   ADMIN_USERS: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/users'),
+  ADMIN_ENTITIES: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/entities'),
+  ADMIN_ENTITIES_NEW: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/entities/new'),
+  ADMIN_ENTITY: (id: string, locale: Locale = defaultLocale) =>
+    withLocale(locale, `/admin/entities/${id}`),
+  ADMIN_ENTITY_EDIT: (id: string, locale: Locale = defaultLocale) =>
+    withLocale(locale, `/admin/entities/${id}/edit`),
   ADMIN_ANALYTICS: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/analytics'),
   ADMIN_REWARDS: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/rewards'),
   ADMIN_SECURITY: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/security'),
@@ -381,6 +388,7 @@ export const ROUTES = {
   ADMIN_CRM_ANALYTICS: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/crm/analytics'),
   ADMIN_CRM_TASKS: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/crm/tasks'),
   ADMIN_CRM_SETTINGS: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/crm/settings'),
+  ADMIN_CRM_SUBSCRIPTIONS: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/crm/subscriptions'),
   ADMIN_STORE_STOCK: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/store/stock'),
   ADMIN_STORE_WAREHOUSES: (locale: Locale = defaultLocale) => withLocale(locale, '/admin/store/warehouses'),
   ADMIN_STORE_WAREHOUSE: (id: string, locale: Locale = defaultLocale) =>
@@ -441,6 +449,8 @@ export const API_ROUTES = {
   DELETE_ENTITY: (id: string) => `/api/entities/${id}`,
   VERIFY_ENTITY: (id: string) => `/api/entities/${id}/verify`,
   INVITE_ENTITY_MEMBER: (id: string) => `/api/entities/${id}/invite`,
+  ADMIN_ENTITIES_API: '/api/admin/entities',
+  ADMIN_ENTITY_API: (id: string) => `/api/admin/entities/${id}`,
   ENTITY_ANALYTICS: (id: string) => `/api/entities/${id}/analytics`,
   UPLOAD_ENTITY: '/api/entities/upload',
   UPLOADS: '/api/uploads',

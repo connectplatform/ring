@@ -22,6 +22,8 @@ import { LocalePageProps, LocaleMetadataProps } from '@/utils/page-props'
 import { isValidLocale, defaultLocale } from '@/i18n/shared'
 import { loadTranslations } from '@/i18n/load-translations'
 import { Rss } from 'lucide-react'
+import { NewsletterSubscribeForm } from '@/features/newsletter/components/newsletter-subscribe-form'
+import { getTelegramMiniAppConfig } from '@/features/telegram-mini-app/lib/telegram-mini-app-config'
 
 const categoryInfo = PLATFORM_CATEGORY_INFO
 
@@ -166,6 +168,13 @@ export default async function NewsPage(props: LocalePageProps<NewsParams>) {
 
       {/* Main Content Section */}
       <div className="container mx-auto px-6 max-w-5xl">
+        {/* Newsletter widget: renders nothing unless ring-config newsletter.enabled */}
+        <NewsletterSubscribeForm
+          locale={locale}
+          returnTo={'/' + locale + '/news'}
+          status={typeof searchParams?.newsletter === 'string' ? searchParams.newsletter : null}
+          telegramBotUsername={getTelegramMiniAppConfig().botUsername}
+        />
         {/* Carousel of featured articles (use initialArticles for now) */}
         <FeaturedCarousel
           articles={initialArticles}

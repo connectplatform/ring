@@ -92,15 +92,15 @@ export async function createVendorStore(prevState: any, formData: FormData) {
       return { error: 'You already have a vendor store' }
     }
 
-    // Opening a store is a membership feature (same entitlement as the member AI CRM).
-    const { getMembershipEntitlement } = await import(
-      '@/features/membership/services/membership-entitlement'
+    // Active membership, or a staked vendor deed / store licence.
+    const { canOpenVendorStore } = await import(
+      '@/features/membership/services/vendor-store-access'
     )
-    const entitlement = await getMembershipEntitlement(
+    const access = await canOpenVendorStore(
       session.user.id,
       session.user.role as string | undefined,
     )
-    if (!entitlement.entitled) {
+    if (!access.entitled) {
       const { getTranslations } = await import('next-intl/server')
       const t = await getTranslations({ locale, namespace: 'vendor.startPage.membershipGate' })
       return { error: t('error'), code: 'membership_required' as const }

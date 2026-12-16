@@ -11,6 +11,7 @@ import { ringbaseDerivativeUploadOptions } from '@/lib/file/derivatives-profile'
 import { isFeatureEnabledOnServer } from '@/whitelabel/features'
 import { ConversationService } from '@/features/chat/services/conversation-service'
 import { checkEntityOwnership } from '@/features/entities/utils/entity-utils'
+import { isPlatformAdmin } from '@/features/auth/user-role'
 import {
   getVendorEntity,
   getVendorEntityById,
@@ -254,6 +255,7 @@ async function assertEntityScope(actor: UploadActorContext, scope?: UploadScopeM
   if (!scope?.entityId) {
     throw new Error('entityId is required for entity uploads')
   }
+  if (isPlatformAdmin(actor.role)) return
   const isOwner = await checkEntityOwnership(actor.userId as string, scope.entityId)
   if (!isOwner) {
     throw new Error('Forbidden: user does not own this entity')
@@ -383,14 +385,33 @@ const policies: Record<string, UploadPolicy> = {
       ...getKYCStorageConfig().allowedTypes,
       ...getProfileStorageConfig().allowedTypes,
     ],
-    requireScopeIds: ['entityId'],
     authorize: async ({ actor, scope }) => {
-      await assertEntityScope(actor, scope)
+      if (scope?.entityId) await assertEntityScope(actor, scope)
     },
     keyBuilder: async ({ actor, scope, tenantPrefix, file }) => {
-      const entityId = sanitizeSegment(scope?.entityId || 'entity')
       const ext = sanitizeExtension(file.name)
-      return `${tenantPrefix}/entities/${entityId}/${actor.userId || 'unknown'}_logo.${ext || 'png'}`
+      const suffix = buildObjectId()
+      const owner = sanitizeSegment(scope?.entityId || actor.userId || 'draft')
+      const folder = scope?.entityId ? 'entities' : 'entity-drafts'
+      return `${tenantPrefix}/${folder}/${owner}/${actor.userId || 'unknown'}_logo_${Date.now()}_${suffix}.${ext || 'png'}`
+    },
+  },
+  'entity:media': {
+    purpose: 'entity:media',
+    authMode: 'authenticated',
+    featureKey: 'entities',
+    requiresRole: ['subscriber', 'member', 'confidential', 'admin', 'superadmin'],
+    maxSizeBytes: 12 * 1024 * 1024,
+    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+    authorize: async ({ actor, scope }) => {
+      if (scope?.entityId) await assertEntityScope(actor, scope)
+    },
+    keyBuilder: async ({ actor, scope, tenantPrefix, file }) => {
+      const ext = sanitizeExtension(file.name)
+      const suffix = buildObjectId()
+      const owner = sanitizeSegment(scope?.entityId || actor.userId || 'draft')
+      const folder = scope?.entityId ? 'entities' : 'entity-drafts'
+      return `${tenantPrefix}/${folder}/${owner}/${actor.userId || 'unknown'}_media_${Date.now()}_${suffix}.${ext || 'webp'}`
     },
   },
   'vendor:logo': {
@@ -633,6 +654,11 @@ async function executePolicy(
   if (meta.purpose === 'profile:avatar' && actor.userId && uploadResult.url) {
     try {
       const { db } = await import('@/lib/database')
+      const { deleteReplacedFileUrl } = await import('@/lib/file/delete-replaced-file')
+      const existing = await db().findDocById<{ photoURL?: string; image?: string }>('users', actor.userId)
+      const previousPhoto = existing.success
+        ? existing.data?.photoURL || existing.data?.image
+        : undefined
       const thumb =
         uploadResult.derivatives?.sync_thumb ||
         uploadResult.derivatives?.thumb ||
@@ -648,6 +674,7 @@ async function executePolicy(
         },
         { merge: true },
       )
+      await deleteReplacedFileUrl(previousPhoto, uploadResult.url)
     } catch (persistError) {
       console.error('upload-core: failed to persist avatar on users doc', persistError)
     }

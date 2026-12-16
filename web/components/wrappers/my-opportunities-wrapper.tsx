@@ -91,6 +91,9 @@ export default function MyOpportunitiesWrapper({
         limit: String(initialLimit || 50),
         view,
       })
+      if (urlSearch) params.set('q', urlSearch)
+      if (urlTypesKey) params.set('types', urlTypesKey)
+      if (urlCategoriesKey) params.set('categories', urlCategoriesKey)
       if (cursor) params.set('startAfter', cursor)
 
       const res = await fetch(`/api/opportunities/my?${params.toString()}`, { cache: 'no-store' })
@@ -109,7 +112,7 @@ export default function MyOpportunitiesWrapper({
         initialLimit || 50,
       )
     },
-    [initialLimit, view],
+    [initialLimit, view, urlSearch, urlTypesKey, urlCategoriesKey],
   )
 
   const {
@@ -128,31 +131,7 @@ export default function MyOpportunitiesWrapper({
     fetchPage,
   })
 
-  const filteredOpportunities = useMemo(() => {
-    let filtered = [...feedItems]
-    const urlTypes = urlTypesKey.split(',').filter(Boolean)
-    const urlCategories = urlCategoriesKey.split(',').filter(Boolean)
-
-    if (urlSearch) {
-      const query = urlSearch.toLowerCase()
-      filtered = filtered.filter(
-        (opp) =>
-          opp.title.toLowerCase().includes(query) ||
-          opp.briefDescription.toLowerCase().includes(query) ||
-          opp.tags.some((tag) => tag.toLowerCase().includes(query)),
-      )
-    }
-
-    if (urlTypes.length > 0) {
-      filtered = filtered.filter((opp) => urlTypes.includes(opp.type))
-    }
-
-    if (urlCategories.length > 0) {
-      filtered = filtered.filter((opp) => urlCategories.includes(opp.category))
-    }
-
-    return filtered
-  }, [feedItems, urlSearch, urlTypesKey, urlCategoriesKey])
+  const filteredOpportunities = feedItems
 
   const routerRef = useRef(router)
   routerRef.current = router

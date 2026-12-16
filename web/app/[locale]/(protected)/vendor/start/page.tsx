@@ -1,6 +1,7 @@
 import { auth } from '@/auth'
-import { redirect } from 'next/navigation'
+import { unstable_rethrow } from 'next/navigation'
 import { headers } from 'next/headers'
+import { localizedRedirect } from '@/lib/i18n-server-redirect'
 import { ROUTES } from '@/constants/routes'
 import { routing } from '@/i18n/routing'
 import type { Locale } from '@/i18n/shared'
@@ -46,7 +47,11 @@ export default async function VendorStartPage({
     const session = await auth()
 
     if (!session?.user?.id) {
-      redirect(ROUTES.LOGIN(validLocale))
+      localizedRedirect({
+        locale: validLocale,
+        href: '/login',
+        query: { callbackUrl: '/vendor/start' },
+      })
     }
 
     try {
@@ -61,22 +66,22 @@ export default async function VendorStartPage({
 
     const existingVendor = await getVendorEntity(session.user.id)
     if (existingVendor) {
-      redirect(ROUTES.VENDOR_DASHBOARD(validLocale))
+      localizedRedirect({ locale: validLocale, href: '/vendor/dashboard' })
     }
 
-    // Opening a store is a membership feature (existing stores are never removed).
-    const { getMembershipEntitlement } = await import(
-      '@/features/membership/services/membership-entitlement'
+    // Opening a store needs an active membership or a staked vendor deed / licence.
+    const { canOpenVendorStore } = await import(
+      '@/features/membership/services/vendor-store-access'
     )
-    const entitlement = await getMembershipEntitlement(
+    const access = await canOpenVendorStore(
       session.user.id,
       session.user.role as string | undefined,
     )
-    if (!entitlement.entitled) {
+    if (!access.entitled) {
       return (
         <VendorStartWrapper locale={validLocale} progressPercent={25}>
           <div className="mx-auto w-full max-w-3xl py-6 sm:py-10">
-            <VendorStoreMembershipGate locale={validLocale} />
+            <VendorStoreMembershipGate locale={validLocale} userId={session.user.id} />
           </div>
         </VendorStartWrapper>
       )
@@ -91,6 +96,7 @@ export default async function VendorStartPage({
       </VendorStartWrapper>
     )
   } catch (e) {
+    unstable_rethrow(e)
     logger.error('VendorStartPage: Error:', e)
     return (
       <>

@@ -86,7 +86,6 @@ import { Separator } from '@/components/ui/separator'
 import BioEditModal from './bio-edit-modal'
 import SetUsernameModal from './set-username-modal'
 import { PersonalPageWidget } from './personal-page-widget'
-import { ShareEarnWidget } from './share-earn-widget'
 import {
   acceptsProfileDms,
   normalizePublicProfileFields,
@@ -765,6 +764,21 @@ export default function ProfileContent({
               <div className="min-w-0 flex-1 space-y-2.5 text-left">
                 <h1 className="text-xl font-bold leading-tight sm:text-2xl md:text-3xl">{user.name || 'Anonymous User'}</h1>
 
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">
+                    {user.username ? `@${user.username}` : (t('username') || 'Username')}
+                  </span>
+                  <Button
+                    type="button"
+                    variant={user.username ? 'ghost' : 'default'}
+                    size="sm"
+                    className="h-7 shrink-0 rounded-[99px] text-xs"
+                    onClick={() => setSetUsernameModalOpen(true)}
+                  >
+                    {user.username ? (t('edit') || 'Edit') : (t('setUsername') || 'Set username')}
+                  </Button>
+                </div>
+
                 {/* Organization / country (context row — no action) */}
                 {((user as any)?.organization || (user as any)?.cultural?.country) && (
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -883,19 +897,55 @@ export default function ProfileContent({
             {mounted ? <ProfileHeroBalances locale={locale.toLowerCase()} className="mt-4" /> : null}
           </div>
 
-          {/* Reward quests — hidden when credit.rewards.enabled is false */}
-          {mounted && isClientCreditRewardsEnabled() && (
-            <UserProgressWidget
-              usernameSet={!!user.username}
-              bioSet={!!((user as any)?.bio)}
-              telegramSet={isTelegramLinked((user as any)?.communication)}
-              kycApproved={kycStatus === KYCStatus.APPROVED}
-              locale={locale.toLowerCase()}
-              onNavigateTab={setActiveTab}
-              onOpenUsernameModal={() => setSetUsernameModalOpen(true)}
-              onOpenBioModal={() => setBioEditModalOpen(true)}
-            />
-          )}
+          {/* Personal page (left) shares a row with reward quests. */}
+          {mounted ? (
+            <div
+              className={cn(
+                'grid items-start gap-3',
+                isClientCreditRewardsEnabled() && 'sm:grid-cols-2',
+              )}
+            >
+              <PersonalPageWidget
+                username={user?.username || null}
+                publicProfile={readPublicProfile(user)}
+                publicProfileSections={readPublicProfileSections(user)}
+                publicProfileFields={readPublicProfileFields(user)}
+                acceptProfileDms={readAcceptProfileDms(user)}
+                publicProfileNftListings={readNftListings(user)}
+                publicProfileMedia={readPublicProfileMedia(user)}
+                onOpenUsernameModal={() => setSetUsernameModalOpen(true)}
+                onPublicProfileChange={(
+                  enabled,
+                  sections,
+                  fields,
+                  acceptDms,
+                  nft,
+                  media,
+                ) => {
+                  if (initialUser) {
+                    ;(initialUser as AuthUser).publicProfile = enabled
+                    ;(initialUser as AuthUser).publicProfileSections = sections
+                    ;(initialUser as AuthUser).publicProfileFields = fields
+                    ;(initialUser as AuthUser).acceptProfileDms = acceptDms
+                    ;(initialUser as AuthUser).publicProfileNftListings = nft
+                    ;(initialUser as AuthUser).publicProfileMedia = media
+                  }
+                }}
+              />
+              {isClientCreditRewardsEnabled() ? (
+                <UserProgressWidget
+                  usernameSet={!!user.username}
+                  bioSet={!!((user as any)?.bio)}
+                  telegramSet={isTelegramLinked((user as any)?.communication)}
+                  kycApproved={kycStatus === KYCStatus.APPROVED}
+                  locale={locale.toLowerCase()}
+                  onNavigateTab={setActiveTab}
+                  onOpenUsernameModal={() => setSetUsernameModalOpen(true)}
+                  onOpenBioModal={() => setBioEditModalOpen(true)}
+                />
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Main Content Section: varies by activeTab. All logic below is conditional UI. */}
           {mounted && (
@@ -944,38 +994,6 @@ export default function ProfileContent({
                       onAvatarFile={(file) => void handleAvatarUpload(file)}
                     />
                   ) : null}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <PersonalPageWidget
-                      username={user?.username || null}
-                      publicProfile={readPublicProfile(user)}
-                      publicProfileSections={readPublicProfileSections(user)}
-                      publicProfileFields={readPublicProfileFields(user)}
-                      acceptProfileDms={readAcceptProfileDms(user)}
-                      publicProfileNftListings={readNftListings(user)}
-                      publicProfileMedia={readPublicProfileMedia(user)}
-                      onOpenUsernameModal={() => setSetUsernameModalOpen(true)}
-                      onPublicProfileChange={(
-                        enabled,
-                        sections,
-                        fields,
-                        acceptDms,
-                        nft,
-                        media,
-                      ) => {
-                        if (initialUser) {
-                          ;(initialUser as AuthUser).publicProfile = enabled
-                          ;(initialUser as AuthUser).publicProfileSections = sections
-                          ;(initialUser as AuthUser).publicProfileFields = fields
-                          ;(initialUser as AuthUser).acceptProfileDms = acceptDms
-                          ;(initialUser as AuthUser).publicProfileNftListings = nft
-                          ;(initialUser as AuthUser).publicProfileMedia = media
-                        }
-                      }}
-                    />
-                    <ShareEarnWidget
-                      username={user?.username || null}
-                    />
-                  </div>
                 </div>
               )}
 

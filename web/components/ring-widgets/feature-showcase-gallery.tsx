@@ -42,6 +42,7 @@ import {
   davinciAuthButtonLift,
 } from '@/lib/ui/davinci/glass-surface'
 import { cn } from '@/lib/utils'
+import { SelectorToggle } from '@/components/ring-widgets/selector-toggle'
 
 /* ─── Feature card palette — tone-matched border/gradient/label colours ─── */
 
@@ -271,7 +272,7 @@ function useColumnCount(): number {
 
 /* ─── Sub-components ─── */
 
-/** Audience tab bar — styled consistently with DocsAudienceSelector */
+/** Audience selector — shared SelectorToggle (founder / developer). */
 function AudienceTabs({
   active,
   onChange,
@@ -284,37 +285,16 @@ function AudienceTabs({
   developerLabel: string
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label="Feature audience"
-      className="inline-flex items-center gap-1 rounded-lg bg-muted/60 p-0.5"
-    >
-      {(
-        [
-          { value: 'founder' as const, label: founderLabel },
-          { value: 'developer' as const, label: developerLabel },
-        ] as const
-      ).map(({ value, label }) => {
-        const activeTab = active === value
-        return (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={activeTab}
-            onClick={() => onChange(value)}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-medium transition-all duration-200',
-              activeTab
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {label}
-          </button>
-        )
-      })}
-    </div>
+    <SelectorToggle
+      size="sm"
+      ariaLabel="Feature audience"
+      value={active}
+      onValueChange={onChange}
+      options={[
+        { value: 'founder', label: founderLabel },
+        { value: 'developer', label: developerLabel },
+      ]}
+    />
   )
 }
 

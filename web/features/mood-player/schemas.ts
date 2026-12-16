@@ -8,7 +8,7 @@ export const moodTrackMetaSchema = z.object({
   videoUrl: z.string().optional(),
   lyrics: z.string().optional(),
   moodName: z.string().optional(),
-  /** upload | generated | url (url = future import stub) */
+  /** upload | generated | url */
   source: z.enum(['upload', 'generated', 'url']).optional(),
   provider: z.string().optional(),
   externalId: z.string().optional(),
@@ -32,6 +32,13 @@ export const playlistSongSchema = z.object({
   moods: z.array(moodVariantSchema).optional(),
 })
 
+// SELECT * maps created_at/updated_at onto createdAt/updatedAt as Date objects
+// and overwrites the ISO strings stored inside the JSONB document.
+const isoTimestamp = z.preprocess(
+  (value) => (value instanceof Date ? value.toISOString() : value),
+  z.string()
+)
+
 export const moodPlaylistSchema = z.object({
   id: z.string().min(1),
   ownerId: z.string().min(1),
@@ -40,9 +47,12 @@ export const moodPlaylistSchema = z.object({
   description: z.string().optional(),
   visibility: z.enum(['public', 'private', 'unlisted']).default('private'),
   songs: z.array(playlistSongSchema).default([]),
+  /** Public + true: list this playlist on the owner's public profile. */
+  showOnPage: z.boolean().optional(),
+  /** Player opens this listed playlist first. UI sets it when Show on page turns Yes. */
   isPrimary: z.boolean().optional(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
+  createdAt: isoTimestamp,
+  updatedAt: isoTimestamp,
 })
 
 export const moodPlaylistCreateSchema = moodPlaylistSchema.omit({
@@ -59,6 +69,7 @@ export const moodPlaylistUpdateSchema = z.object({
   description: z.string().optional(),
   visibility: z.enum(['public', 'private', 'unlisted']).optional(),
   songs: z.array(playlistSongSchema).optional(),
+  showOnPage: z.boolean().optional(),
   isPrimary: z.boolean().optional(),
   username: z.string().optional(),
 })

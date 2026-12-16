@@ -18,5 +18,13 @@
   "noPlaylists": "No playlists yet. Create one to start healing through music.",
   "embedHint": "Embed with <ring-mood-player playlist=\"…\">",
   "publicSongsTitle": "{name} — Songs",
-  "publicSongsSubtitle": "Same lyrics, shifting moods. Use Next/Previous for songs and Mood to change arrangement."
+  "publicSongsSubtitle": "Same lyrics, shifting moods. Use Next/Previous for songs and Mood to change arrangement.",
+  "visibility": "Sichtbarkeit der Playlist",
+  "visibilityPrivate": "Privat",
+  "visibilityUnlisted": "Nicht gelistet",
+  "visibilityPublic": "Öffentlich",
+  "showOnPage": "Liste auf meiner Seite zeigen",
+  "showOnPageNo": "Nein",
+  "showOnPageYes": "Ja",
+  "onPage": "Auf der Seite"
 }

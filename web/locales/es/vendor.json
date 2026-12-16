@@ -354,6 +354,15 @@
     "poweredBy": "Operado con",
     "metadataTitle": "{name} - Ring Platform",
     "metadataDescription": "Compra en {name} en Ring Platform",
+    "promo": {
+      "alwaysFree": "El envío de esta tienda siempre es gratis",
+      "freeOver": "Envío gratis desde {amount}",
+      "apply": "Aplicar",
+      "applied": "Aplicado"
+    },
+    "emptyProducts": "Aún no hay productos",
+    "addToCart": "Añadir",
+    "reviewsEmpty": "Aún no hay reseñas.",
     "tabs": {
       "products": "Ofertas",
       "about": "Sobre nosotros",
@@ -362,6 +371,7 @@
     },
     "about": {
       "story": "Nuestro perfil",
+      "categories": "Categorías",
       "location": "Ubicación",
       "shipping": "Reglas de entrega e implementación",
       "returns": "Cancelación y reembolso",
@@ -384,7 +394,14 @@
     "status": "Estado",
     "total": "Total del pedido",
     "netAmount": "Tu neto",
-    "date": "Fecha"
+    "date": "Fecha",
+    "shipping": "Envío",
+    "items": "Artículos",
+    "shippingFee": "Tu envío",
+    "pickup": "Recogida",
+    "novaPost": "Nova Post",
+    "expand": "Detalles",
+    "collapse": "Ocultar"
   },
   "earnings": {
     "title": "Ingresos y pagos",
@@ -511,7 +528,17 @@
       "title": "Se requiere membresía para abrir una tienda",
       "body": "Abrir una tienda de vendedor es una función de la membresía Ring. Activa tu membresía para configurar tu tienda, vender productos y usar el AI CRM.",
       "cta": "Activar membresía",
-      "error": "Se requiere una membresía Ring activa para abrir una tienda de vendedor."
+      "error": "Para abrir una tienda hace falta una membresía Ring activa o una licencia o escritura de tienda en stake.",
+      "benefits": {
+        "store": "Abre tu tienda en este Ring",
+        "products": "Publica productos y recibe pedidos",
+        "crm": "Usa el CRM de IA para miembros"
+      },
+      "continue": "Ahora no",
+      "stakeTitle": "Pon en stake una llave de vendedor que ya tienes",
+      "stakeBody": "Una escritura o licencia de tienda en stake abre la tienda sin una membresía aparte.",
+      "stakeAction": "Poner en stake y abrir el formulario",
+      "stakeError": "No se pudo poner esta llave en stake."
     }
   }
 }
