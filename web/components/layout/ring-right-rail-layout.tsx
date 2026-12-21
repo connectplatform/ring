@@ -86,6 +86,9 @@ interface RingRightRailLayoutProps {
     showFloatingButton?: boolean
     showControls?: boolean
     closeOnNavigate?: boolean
+    /** center keeps docs/news/home. corner matches the cart cluster. */
+    placement?: 'center' | 'corner'
+    ariaLabel?: string
   }
 }
 
@@ -179,6 +182,8 @@ export default function RingRightRailLayout({
                 tabletWidth={tabletW}
                 showFloatingButton={toggleOptions?.showFloatingButton ?? true}
                 showControls={toggleOptions?.showControls ?? true}
+                placement={toggleOptions?.placement}
+                ariaLabel={toggleOptions?.ariaLabel}
               >
                 {rail}
               </FloatingSidebarToggle>

@@ -134,7 +134,7 @@ describe('scoped keys are denied outside email routes', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
-  it('only /api/mcp/v1/email/* routes opt in to scoped keys', () => {
+  it('only email and store:vendor routes opt in to scoped keys', () => {
     const root = path.join(process.cwd(), 'app/api/mcp/v1')
     const files: string[] = []
     const walk = (dir: string) => {
@@ -151,7 +151,11 @@ describe('scoped keys are denied outside email routes', () => {
     })
     expect(optedIn.length).toBeGreaterThanOrEqual(5)
     for (const f of optedIn) {
-      expect(path.relative(root, f).split(path.sep)[0]).toBe('email')
+      const top = path.relative(root, f).split(path.sep)[0]
+      expect(['email', 'store']).toContain(top)
+      if (top === 'store') {
+        expect(fs.readFileSync(f, 'utf8')).toMatch(/store:vendor|STORE_VENDOR_SCOPE/)
+      }
     }
     // Every email route handler opts in (otherwise members could not read their CRM).
     const emailRoutes = files.filter(

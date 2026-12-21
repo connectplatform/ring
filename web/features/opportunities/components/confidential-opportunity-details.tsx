@@ -9,14 +9,9 @@ import { Button } from '@/components/ui/button'
 import { ContactForm } from '@/components/common/widgets/contact-form'
 import { Opportunity } from '@/types'
 import { Lock, Building, Calendar, MapPin, DollarSign, Clock, Tag, FileText, User } from 'lucide-react'
-import { Timestamp, FieldValue } from 'firebase/firestore'
+import { formatDateValue } from '@/lib/utils'
 
-const formatDate = (date: Timestamp | FieldValue | undefined) => {
-  if (date instanceof Timestamp) {
-    return new Date(date.seconds * 1000).toLocaleDateString()
-  }
-  return 'N/A'
-}
+const formatDate = (date: unknown) => formatDateValue(date)
 
 function ConfidentialOpportunityDetailsContent({ initialOpportunity }: { initialOpportunity: Opportunity }) {
   const { data: session } = useSession()

@@ -12,6 +12,8 @@ interface RightSidebarProps {
   /** @deprecated Bottom theme/lang bar removed — pass controls via `actions` (docs sidebar). */
   showControls?: boolean
   onLinkClick?: () => void
+  /** Skip inner padding so a full-height chat rail can fill the column. */
+  flush?: boolean
 }
 
 export default function RightSidebar({
@@ -21,6 +23,7 @@ export default function RightSidebar({
   className,
   sticky = true,
   onLinkClick,
+  flush = false,
 }: RightSidebarProps) {
   useEffect(() => {
     if (!onLinkClick) return
@@ -66,8 +69,8 @@ export default function RightSidebar({
       )}
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="p-4">
+      <div className={cn('flex-1 min-h-0', flush ? 'overflow-hidden' : 'overflow-y-auto')}>
+        <div className={flush ? 'flex h-full min-h-0 flex-col' : 'p-4'}>
           {children}
         </div>
       </div>

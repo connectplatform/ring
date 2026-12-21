@@ -41,6 +41,7 @@ export interface FulfillmentWarehouse {
   novaPostSenderAddress?: string
   senderPhone?: string
   canShip?: boolean
+  priority?: number
 }
 
 const syntheticDefault = (): FulfillmentWarehouse => ({
@@ -73,6 +74,7 @@ function asWarehouse(row: { id: string } & Record<string, unknown>): Fulfillment
       typeof row.novaPostSenderAddress === 'string' ? row.novaPostSenderAddress : undefined,
     senderPhone: typeof row.senderPhone === 'string' ? row.senderPhone : undefined,
     canShip: row.canShip === true,
+    priority: typeof row.priority === 'number' && Number.isFinite(row.priority) ? row.priority : undefined,
   }
 }
 
@@ -137,6 +139,7 @@ function toAvailability(
       active: warehouse.active,
       isDefault: warehouse.isDefault,
       available: Number(level?.available ?? 0),
+      priority: warehouse.priority,
     }
   })
 }

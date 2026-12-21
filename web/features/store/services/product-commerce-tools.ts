@@ -11,6 +11,8 @@ import {
   summarizeServerCart,
 } from '@/features/store/services/server-cart'
 import { syncCartSoftHolds } from '@/features/store/services/inventory-sync'
+import { maxShippableQuantity } from '@/features/store/services/warehouse-fulfillment'
+import { formatFulfillmentShortfall } from '@/features/store/services/fulfillment-ledger'
 import { PostgreSQLStoreAdapter } from '@/features/store/postgresql-adapter'
 import type { Tool } from '@anthropic-ai/sdk/resources/messages'
 import { ROUTES } from '@/constants/routes'
@@ -21,6 +23,9 @@ export const PRODUCT_COMMERCE_TOOL_NAMES = [
   'cart_summary',
   'checkout_redirect',
 ] as const
+
+/** Listing assistant may read the cart and open checkout. It cannot add a product. */
+export const STORE_ASSISTANT_TOOL_NAMES = ['cart_summary', 'checkout_redirect'] as const
 
 export type ProductCommerceToolName = (typeof PRODUCT_COMMERCE_TOOL_NAMES)[number]
 
@@ -129,13 +134,17 @@ export async function runProductCommerceTool(input: {
       if (!product) {
         return { ok: false, tool, error: 'Product not found' }
       }
-      if (!product.inStock && !product.allowPreorder) {
-        return { ok: false, tool, error: 'Product is out of stock' }
+      const shippable = product.digitalProduct || product.instantDelivery || product.allowPreorder
+        ? null
+        : await maxShippableQuantity(productId)
+      const stockCap = shippable ? shippable.max : 99
+      if (shippable && requested > shippable.max) {
+        return {
+          ok: false,
+          tool,
+          error: formatFulfillmentShortfall({ requested, rows: shippable.warehouses }).message,
+        }
       }
-      const stockCap =
-        typeof product.stock === 'number' && !product.allowPreorder
-          ? Math.max(0, Math.floor(product.stock))
-          : 99
       const qty = Math.min(99, stockCap, Math.max(1, requested))
       if (!Number.isFinite(qty) || qty < 1) {
         return { ok: false, tool, error: 'Product is out of stock' }

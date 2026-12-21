@@ -5,6 +5,8 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 type CallRoundButtonProps = {
   tone: 'end' | 'answer' | 'neutral'
   label: string
+  size?: 'md' | 'sm'
+  pressed?: boolean
   children: ReactNode
 } & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'disabled'>
 
@@ -22,21 +24,25 @@ const TONE_BACKGROUND = {
 export function CallRoundButton({
   tone,
   label,
+  size = 'md',
+  pressed,
   children,
   disabled,
   onClick,
 }: CallRoundButtonProps) {
+  const px = size === 'sm' ? 36 : 56
   return (
     <button
       type="button"
       aria-label={label}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
       style={{
-        width: 56,
-        height: 56,
-        minWidth: 56,
-        minHeight: 56,
+        width: px,
+        height: px,
+        minWidth: px,
+        minHeight: px,
         padding: 0,
         border: 0,
         borderRadius: 9999,

@@ -19,6 +19,7 @@ import type { Locale } from '@/lib/locale-config'
 import {
   STORE_AGENT_SENDER_ID,
   STORE_AGENT_SENDER_NAME,
+  STORE_ASSISTANT_KIND,
 } from '@/features/store/lib/product-agent-constants'
 import { resolveModel } from '@/lib/ai/model-router'
 
@@ -59,6 +60,18 @@ Security / scope rules (non-negotiable):
 - Keep replies under 120 words unless the customer asks for detail.
 - When recommending this product, emit a product card marker on its own line: [product=${product.id}]. The server hydrates a product_card widget from CRM (never invent price).
 - If unsure, say so and suggest checking product details or contacting the vendor.`
+}
+
+function buildStoreAssistantSystemPrompt(): string {
+  return `You are the Ring Store shop assistant for the whole catalog, not one product.
+
+You can inspect the signed-in shopper's cart and send them to checkout. You cannot add a product to the cart and you cannot place an order.
+
+Security / scope rules (non-negotiable):
+- You do NOT know the buyer's user id and MUST NOT request, echo, or supply a uid. Tools bind the session on the server.
+- Tools available: cart_summary, checkout_redirect. checkout_redirect opens the checkout page. Do not claim an order was placed.
+- If they ask to add a specific product, tell them to open that product page.
+- Keep replies under 120 words.`
 }
 
 export function historyToStreamMessages(history: Message[]): LLMStreamMessage[] {
@@ -293,6 +306,8 @@ export class ProductAgentService {
     systemPrompt: string
     historyMessages: LLMStreamMessage[]
     userContent: string
+    /** Omit cart_add for the listing assistant. */
+    allowedTools?: readonly string[]
   }): Promise<{
     text: string
     redirectTo?: string
@@ -308,6 +323,9 @@ export class ProductAgentService {
     } = await import('@/features/store/services/product-commerce-tools')
 
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+    const tools = input.allowedTools
+      ? PRODUCT_COMMERCE_TOOLS.filter((tool) => input.allowedTools!.includes(tool.name))
+      : PRODUCT_COMMERCE_TOOLS
     const handlers = buildProductCommerceToolHandlers({
       sessionUserId: input.sessionUserId,
       productId: input.productId,
@@ -346,7 +364,7 @@ export class ProductAgentService {
       max_tokens: 600,
       system: input.systemPrompt,
       messages: messages as never,
-      tools: PRODUCT_COMMERCE_TOOLS,
+      tools,
     })
 
     let redirectTo: string | undefined
@@ -397,7 +415,7 @@ export class ProductAgentService {
         max_tokens: 600,
         system: input.systemPrompt,
         messages: messages as never,
-        tools: PRODUCT_COMMERCE_TOOLS,
+        tools,
       })
     }
 
@@ -519,5 +537,87 @@ GUEST MODE (extra rules):
       redirectTo: toolTurn?.redirectTo,
       cartUpdated: toolTurn?.cartUpdated === true,
     }
+  }
+
+  async findStoreAssistantConversation(userId: string): Promise<Conversation | null> {
+    const existing = await this.conversationService.findStoreAssistantConversation(userId)
+    if (!existing) return null
+    const unreadCount = await this.conversationService
+      .getConversationUnread(existing.id, userId)
+      .catch(() => 0)
+    return { ...existing, unreadCount }
+  }
+
+  async beginStoreSendMessage(
+    userId: string,
+    userName: string,
+    content: string,
+    locale: Locale,
+  ): Promise<{
+    conversation: Conversation
+    userMessage: Message
+    streamMessages: LLMStreamMessage[]
+    systemPrompt: string
+    fallbackReply: string
+  }> {
+    const trimmed = content.trim()
+    if (!trimmed) throw new Error('Message content is required')
+
+    let conversation = await this.conversationService.findStoreAssistantConversation(userId)
+    if (!conversation) {
+      conversation = await this.conversationService.createConversation({
+        type: 'product',
+        participantIds: [userId],
+        metadata: {
+          kind: STORE_ASSISTANT_KIND,
+          subject: 'Shop assistant',
+        },
+      })
+    }
+
+    const userMessage = await this.messageService.sendMessage(
+      { conversationId: conversation.id, content: trimmed, type: 'text' },
+      userId,
+      userName,
+    )
+
+    if (conversation.metadata?.buyerEngaged !== true) {
+      await this.conversationService.updateConversation(conversation.id, userId, {
+        metadata: { ...conversation.metadata, buyerEngaged: true },
+      })
+      conversation.metadata = { ...conversation.metadata, buyerEngaged: true }
+      const { publishToChannel } = await import('@/lib/tunnel/publisher')
+      await publishToChannel(`user:${userId}`, 'conversation:new', conversation).catch(() => undefined)
+    }
+
+    const history = await this.messageService.getMessages(conversation.id, userId, { limit: 20 })
+    const fallbackReply = await getProductAgentFallbackReply(locale)
+    return {
+      conversation,
+      userMessage,
+      streamMessages: historyToStreamMessages(history),
+      systemPrompt: buildStoreAssistantSystemPrompt(),
+      fallbackReply,
+    }
+  }
+
+  async answerStoreGuestQuestion(
+    content: string,
+    locale: Locale,
+  ): Promise<{ reply: string }> {
+    const trimmed = content.trim()
+    if (!trimmed) throw new Error('Message content is required')
+    const llm = await this.createStreamingClient()
+    const llmResponse = await llm.complete(
+      `${buildStoreAssistantSystemPrompt()}
+
+GUEST MODE: no cart tools. Suggest signing in to see the cart and checkout.
+
+Customer: ${trimmed.slice(0, 500)}
+Assistant:`,
+      { maxTokens: 180, temperature: 0.2 },
+    )
+    const fallback = await getProductAgentFallbackReply(locale)
+    return { reply: (llmResponse.content || '').trim() || fallback }
   }
 }

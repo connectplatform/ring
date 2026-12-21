@@ -750,6 +750,7 @@ export interface RingConfig {
     address?: string            // Physical address
     phone?: string              // Phone number
     email?: string              // Contact email
+    hours?: string              // Public hours line, rendered only when configured
     partners?: Array<{ name: string; logo: string; url?: string }> // Partner logos/links
   }
   /**

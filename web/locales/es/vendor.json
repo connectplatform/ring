@@ -206,6 +206,16 @@
     "addProduct": "Añadir oferta",
     "editProduct": "Editar oferta",
     "createSubtitle": "Añade un nuevo producto a tu store",
+    "draftChat": {
+      "title": "Asistente de producto",
+      "hint": "Pide nombre, categoría, precio y descripción. Las fotos siguen en el formulario hasta que las subas.",
+      "placeholder": "Describe el producto…",
+      "send": "Enviar",
+      "loading": "Redactando…",
+      "applied": "Formulario actualizado. Revísalo y guárdalo.",
+      "unavailable": "El asistente no está disponible. Completa el formulario tú.",
+      "error": "El asistente no pudo responder."
+    },
     "editSubtitle": "Actualizar detalles del producto",
     "noProducts": "Aún no hay ofertas",
     "addFirstProduct": "Crea tu primer anuncio para que sea visible en Marketplace",

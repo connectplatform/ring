@@ -5,6 +5,7 @@ import type { Locale } from '@/i18n/shared'
 import { routing } from '@/i18n/routing'
 import StoreScreen from './store-screen'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
+import { getSiteBaseUrl } from '@/lib/ring-config-core'
 
 // Generates localized metadata for the store page, including canonical URLs and dynamic variables
 export async function generateMetadata({
@@ -23,14 +24,12 @@ export async function generateMetadata({
   // Set the request locale for SSR and client hydration
   setRequestLocale(locale)
 
-  // Determine base URL (fall back to prod URL if env not set)
-  const base = process.env.NEXT_PUBLIC_API_URL || 'https://ring-platform.org'
+  const base = getSiteBaseUrl()
 
-  // Build metadata, allowing for localized SEO and canonical URLs
   return buildLocalizedMetadata({
     locale,
     path: 'store',
-    variables: { count: '20' }, // Can be used for dynamic metadata, e.g. "20 products"
+    variables: { count: '20' },
     pathname: '/store',
     canonicalUrl: `${base}${ROUTES.STORE(locale)}`,
   })

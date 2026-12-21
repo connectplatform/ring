@@ -251,6 +251,8 @@
     "live": {
       "title": "Live session",
       "lead": "The class meets in chat. A private office hour uses the existing one to one call.",
+      "class": "Klasse",
+      "classFallback": "Klasse",
       "minutes": "minutes",
       "recording": "Recording",
       "office": "Office hour with the teacher",

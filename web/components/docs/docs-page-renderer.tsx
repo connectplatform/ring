@@ -14,7 +14,10 @@ import type { Locale } from '@/i18n/shared'
 import { docsMdxComponents, getDocsMdxRemoteOptions } from '@/components/docs/mdx-docs-shared'
 import { DocsNotFound } from '@/components/docs/docs-not-found'
 import { recordDocsPageView } from '@/features/analytics/lib/docs-analytics'
-import { getRingSeoBranding } from '@/lib/ring-config-core'
+import { getRingSeoBranding, getSiteBaseUrl } from '@/lib/ring-config-core'
+import { withLocalePath } from '@/lib/hreflang'
+import { openGraphAlternateLocaleTags, openGraphLocaleTag } from '@/lib/locale-config'
+import { buildDocsLinkPath } from '@/lib/docs/docs-path-url'
 
 type RenderArgs = {
   locale: Locale
@@ -69,6 +72,7 @@ export async function generateDocsMetadata({
       typeof data.ogImage === 'string' && data.ogImage.trim()
         ? data.ogImage.trim()
         : branding.ogImage
+    const canonical = `${getSiteBaseUrl()}${withLocalePath(locale, buildDocsLinkPath(slug))}`
 
     return {
       title: data.title || titlePrefix,
@@ -76,10 +80,15 @@ export async function generateDocsMetadata({
       keywords: data.keywords || (confidential
         ? ['Ring Platform', 'documentation', 'confidential']
         : ['Ring Platform', 'documentation', 'AI orchestration', 'open-source']),
+      robots: confidential ? { index: false, follow: false } : { index: true, follow: true },
+      alternates: { canonical },
       openGraph: {
         title: data.title || titlePrefix,
         description: data.description || defaultDescription,
+        url: canonical,
         type: 'article',
+        locale: openGraphLocaleTag(locale),
+        alternateLocale: openGraphAlternateLocaleTags(locale),
         images: ogImage ? [{ url: ogImage, width: 1200, height: 630 }] : undefined,
       },
       twitter: {

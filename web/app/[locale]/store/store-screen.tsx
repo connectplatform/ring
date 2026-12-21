@@ -12,7 +12,7 @@ import StorePageClient from './store-page-client'
  */
 export default function StoreScreen({ locale }: { locale: Locale }) {
   return (
-    <StoreWrapper key={locale} locale={locale}>
+    <StoreWrapper key={locale} locale={locale} catalog>
       <StorePageClient locale={locale} />
     </StoreWrapper>
   )

@@ -32,7 +32,13 @@ type IncomingGameBannerProps = {
   className?: string
 }
 
-export function IncomingGameBanner({
+export function IncomingGameBanner(props: IncomingGameBannerProps) {
+  const { data: session } = useSession()
+  if (!session?.user?.id) return null
+  return <IncomingGameBannerInner {...props} />
+}
+
+function IncomingGameBannerInner({
   callBusy: callBusyProp,
   gameBusy = false,
   onAcceptedAction,

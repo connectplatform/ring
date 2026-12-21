@@ -12,6 +12,7 @@
  */
 
 import { db } from '@/lib/database'
+import { getSharedPgPool } from '@/lib/database/shared-pg-pool'
 import { logger } from '@/lib/logger'
 import { StoreProduct, CartItem } from '@/features/store/types'
 import { InventorySyncStrategy, StoreEvent } from '@/constants/store'
@@ -1376,6 +1377,9 @@ export type InventoryDriftSample = {
   storeId?: string
   reservationQuantity?: number
   reservationDelta?: number
+  warehouseId?: string
+  movementQuantity?: number
+  movementDelta?: number
 }
 
 /**
@@ -1461,6 +1465,42 @@ export async function detectInventoryDrift(limit: number = 500): Promise<{
       reservationDelta: reserved - reservationQuantity,
     })
   }
+  }
+
+  try {
+    const pool = await getSharedPgPool()
+    const summed = await pool.query<{ product_id: string; warehouse_id: string; qty: string }>(
+      `SELECT data->>'productId' AS product_id,
+              data->>'warehouseId' AS warehouse_id,
+              COALESCE(SUM((data->>'quantityChange')::numeric), 0)::text AS qty
+       FROM stock_movements
+       WHERE COALESCE(data->>'productId', '') <> ''
+         AND COALESCE(data->>'warehouseId', '') <> ''
+       GROUP BY 1, 2
+       LIMIT 500`,
+    )
+    for (const row of summed.rows) {
+      const storeId = row.warehouse_id === ZERO_WAREHOUSE_ID ? DEFAULT_INVENTORY_STORE_ID : row.warehouse_id
+      const level = levels.find((item) => item.productId === row.product_id && item.storeId === storeId)
+      if (!level) continue
+      const onHand = Number(level.available || 0) + Number(level.reserved || 0)
+      const movementQuantity = Number(row.qty)
+      if (!Number.isFinite(movementQuantity) || movementQuantity === onHand) continue
+      samples.push({
+        productId: row.product_id,
+        storeId,
+        warehouseId: row.warehouse_id,
+        stock: onHand,
+        available: Number(level.available || 0),
+        reserved: Number(level.reserved || 0),
+        expectedStock: movementQuantity,
+        delta: onHand - movementQuantity,
+        movementQuantity,
+        movementDelta: onHand - movementQuantity,
+      })
+    }
+  } catch (error) {
+    logger.warn('[InventorySync] movement drift sample skipped', { error })
   }
 
   if (samples.length > 0) {

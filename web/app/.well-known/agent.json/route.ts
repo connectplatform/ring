@@ -1,29 +1,22 @@
 import { NextResponse } from 'next/server'
-
-function siteOrigin(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.AUTH_URL ||
-    process.env.NEXTAUTH_URL ||
-    'https://ring-platform.org'
-  return raw.replace(/\/$/, '')
-}
+import { getRingSeoBranding, getSiteBaseUrl } from '@/lib/ring-config-core'
 
 /**
  * Thin Agent Handshake discovery → /llms.txt (docs agent index).
+ * Origin and brand follow robots.txt / sitemap.xml clone SSOT.
  * @see https://agenthandshake.dev/spec (MODE1 content endpoint)
  */
 export async function GET() {
-  const origin = siteOrigin()
+  const origin = getSiteBaseUrl()
+  const branding = getRingSeoBranding()
   const body = {
     schema_version: '1.0',
-    name: 'Ring Platform',
-    description:
-      'Open-source collaboration platform docs — markdown twins and NODUS JSON for agents.',
+    name: branding.siteName,
+    description: `${branding.siteName} docs — markdown twins and NODUS JSON for agents.`,
     endpoints: {
       content: `${origin}/llms.txt`,
       documentation: `${origin}/docs`,
+      sitemap: `${origin}/sitemap.xml`,
     },
     content_types: ['text/markdown', 'application/json', 'text/plain'],
   }

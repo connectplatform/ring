@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, type ComponentType } from 'react'
 import { getSystemConfigSnapshot } from '@/lib/ring-config-core'
-import AnimatedLogoInner from './animated-logo-content'
+import type { AnimatedLogoContentProps } from './animated-logo-content'
 
 export interface AnimatedLogoProps {
   size?: number
@@ -34,11 +34,18 @@ function brandLogoUrl(): string | null {
  */
 export default function AnimatedLogo({ size = 77, className, vibrant, canvas }: AnimatedLogoProps) {
   const logoUrl = !vibrant && !canvas ? brandLogoUrl() : null
-  const [isMounted, setIsMounted] = useState(false)
+  const [Inner, setInner] = useState<ComponentType<AnimatedLogoContentProps> | null>(null)
 
   useEffect(() => {
-    setIsMounted(true)
-  }, [])
+    if (logoUrl) return
+    let cancelled = false
+    void import('./animated-logo-content').then((mod) => {
+      if (!cancelled) setInner(() => mod.default)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [logoUrl])
 
   if (logoUrl) {
     return (
@@ -53,13 +60,13 @@ export default function AnimatedLogo({ size = 77, className, vibrant, canvas }: 
     )
   }
 
-  if (!isMounted) {
+  if (!Inner) {
     return null
   }
 
   return (
     <div className={className}>
-      <AnimatedLogoInner size={size} vibrant={vibrant} />
+      <Inner size={size} vibrant={vibrant} />
     </div>
   )
 }

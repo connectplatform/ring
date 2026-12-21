@@ -73,6 +73,7 @@ export type UseWebRtcCallReturn = {
   shareScreen: () => Promise<{ ok: boolean; error?: string }>
   stopScreenShare: () => Promise<void>
   listMediaDevices: () => Promise<MediaDeviceInfo[]>
+  selectInputDevice: (kind: 'audioinput' | 'videoinput', deviceId: string) => Promise<void>
 }
 
 const DISCONNECT_GRACE_MS = 8000
@@ -207,6 +208,7 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
 
   const resetIdle = useCallback(() => {
     pendingLiveKitRef.current = null
+    callSession?.setLiveKit(null)
     cleanupMedia()
     setCallId(null)
     callIdRef.current = null
@@ -214,7 +216,7 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
     setError(null)
     setAudioEnabled(true)
     setVideoEnabled(true)
-  }, [cleanupMedia])
+  }, [callSession, cleanupMedia])
 
   /** Best-effort pending-invite clear (banner/deep-link replay idempotency). */
   const clearPendingInviteKey = useCallback((cid: string | null) => {
@@ -461,6 +463,9 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
         if (!inviteRes.success) {
           throw new Error(inviteRes.error || 'Invite failed')
         }
+        if (chosen === 'livekit' && pendingLiveKitRef.current) {
+          callSession?.setLiveKit(pendingLiveKitRef.current)
+        }
         const systemMessage = (inviteRes.data as { message?: Message } | undefined)?.message
         if (systemMessage?.id) {
           emitConversationMessage(conversationId, systemMessage)
@@ -666,6 +671,30 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
   const listMediaDevices = useCallback(async () => {
     if (!navigator.mediaDevices?.enumerateDevices) return []
     return navigator.mediaDevices.enumerateDevices()
+  }, [])
+
+  const selectInputDevice = useCallback(async (kind: 'audioinput' | 'videoinput', deviceId: string) => {
+    const stream = await navigator.mediaDevices.getUserMedia(
+      kind === 'audioinput'
+        ? { audio: { deviceId: { exact: deviceId } }, video: false }
+        : { audio: false, video: { deviceId: { exact: deviceId } } },
+    )
+    const track = stream.getTracks()[0]
+    if (!track) return
+    const pc = pcRef.current
+    const sender = pc?.getSenders().find((item) => item.track?.kind === track.kind)
+    if (sender) await sender.replaceTrack(track)
+    else if (pc && localRef.current) pc.addTrack(track, localRef.current)
+    const local = localRef.current
+    if (local) {
+      local.getTracks().filter((item) => item.kind === track.kind && item !== track).forEach((item) => {
+        item.stop()
+        local.removeTrack(item)
+      })
+      if (!local.getTracks().includes(track)) local.addTrack(track)
+      setLocalStream(local)
+    }
+    if (kind === 'videoinput') cameraTrackRef.current = track
   }, [])
 
   const stopScreenShare = useCallback(async () => {
@@ -899,6 +928,17 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
 
   useEffect(() => {
     if (!callSession) return
+    callSession.liveKitMediaSyncRef.current = {
+      audio: setAudioEnabled,
+      video: setVideoEnabled,
+    }
+    return () => {
+      callSession.liveKitMediaSyncRef.current = null
+    }
+  }, [callSession])
+
+  useEffect(() => {
+    if (!callSession) return
     callSession.liveKitConnectionRef.current = (state) => {
       if (state === 'reconnecting') setCallPhase('reconnecting')
       if (state === 'connected' && phaseRef.current === 'reconnecting') setCallPhase('connected')
@@ -911,43 +951,7 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
     }
   }, [callSession, hangup])
 
-  useEffect(() => {
-    if (phase !== 'connected' && phase !== 'reconnecting') return
-    const call = callIdRef.current
-    if (!call) return
-    let stopped = false
-    const beat = async () => {
-      const res = await apiClient
-        .post<{ peerSeen: boolean; peerStale: boolean }>('/api/calls/live', { callId: call })
-        .catch(() => null)
-      if (stopped || !res?.success || !res.data) return
-      if (res.data.peerStale) void hangup()
-    }
-    void beat()
-    const timer = window.setInterval(() => void beat(), 8000)
-    return () => {
-      stopped = true
-      window.clearInterval(timer)
-    }
-  }, [hangup, phase])
-
-  useEffect(() => {
-    const onHide = () => {
-      if (phaseRef.current === 'idle' || phaseRef.current === 'ended') return
-      const cid = conversationIdRef.current
-      const call = callIdRef.current
-      if (!cid || !call) return
-      void fetch(`/api/conversations/${cid}/call-event`, {
-        method: 'POST',
-        credentials: 'include',
-        keepalive: true,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ callId: call, event: 'ended', media: mediaRef.current }),
-      }).catch(() => {})
-    }
-    window.addEventListener('pagehide', onHide)
-    return () => window.removeEventListener('pagehide', onHide)
-  }, [])
+  // Heartbeat and pagehide live on CallSessionLease so they survive leaving Messages.
 
   // Apply global incoming invite after navigating to the conversation.
   useEffect(() => {
@@ -971,11 +975,14 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
     const onLeft = () => {
       if (phaseRef.current === 'ended' || phaseRef.current === 'idle') return
       if (pcRef.current) return
-      void hangup()
+      // The session lease already wrote the call-event row.
+      pendingLiveKitRef.current = null
+      setCallPhase('ended')
+      window.setTimeout(() => resetIdle(), 600)
     }
     window.addEventListener('ring:livekit-left', onLeft)
     return () => window.removeEventListener('ring:livekit-left', onLeft)
-  }, [hangup])
+  }, [resetIdle])
 
   // Switching threads mid-call must hang up — PC/signaling are conversation-scoped.
   // CallSessionProvider can keepAlive for same-conversation soft-nav; cross-thread still hangs up.
@@ -1035,5 +1042,6 @@ export function useWebRtcCall(options: UseWebRtcCallOptions): UseWebRtcCallRetur
     shareScreen,
     stopScreenShare,
     listMediaDevices,
+    selectInputDevice,
   }
 }

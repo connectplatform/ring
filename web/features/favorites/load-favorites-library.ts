@@ -5,6 +5,7 @@ import { ROUTES } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
 import { getCurrentProjectUserDataService } from '@/features/auth/services/project-user-data-service'
 import type { UserFavorite } from '@/features/auth/types'
+import { getPlatformIdentity } from '@/lib/ring-config-core'
 
 export type FavoriteSource = 'liked' | 'saved'
 export type FavoriteObjectType =
@@ -139,7 +140,7 @@ export async function loadFavoritesLibrary(
   userId: string,
   locale: Locale,
 ): Promise<FavoriteLibraryItem[]> {
-  const projectSlug = process.env.NEXT_PUBLIC_PROJECT_SLUG || 'ring-platform.org'
+  const projectSlug = process.env.NEXT_PUBLIC_PROJECT_SLUG || getPlatformIdentity().domain
   const service = getCurrentProjectUserDataService()
 
   let saved: UserFavorite[] = []

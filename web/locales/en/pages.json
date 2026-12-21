@@ -64,7 +64,7 @@
       "pitch": "Every Ring clone has verified Entities, tiered Opportunities, a multi-vendor Store, integrated wallet and payments, Messenger, News, and AI opportunity matching. Ring is built on React 19, Next.js 16, Auth.js v5, uses a data abstraction layer supporting PostgreSQL, Vercel and Firebase, modular i18n, and a RESTful API. All rings are powered by own native SPL tokens with card payments and ERP settlements.",
       "ringdomCta": "View on GitHub",
       "ringdomUrl": "https://github.com/connectplatform/ring",
-      "appPublisher": "Published by Sonoratek LLC (Arizona) 🇺🇦 — our gift to the world, with gratitude to everyone who helped Ukraine prove its right to independence",
+      "appPublisher": "Published by Andriy Sorokin from Cherkasy, Ukraine — a free Ring Platform for every community network",
       "description": "",
       "features": [
         "Store System — multi-vendor e-commerce with WayForPay, wallet rails, orders, and settlements",
@@ -237,8 +237,8 @@
     },
     "appPublisher": {
       "title": "Connect Sofrware publisher",
-      "heroLegalName": "Sonoratek LLC",
-      "subtitle": "Sonoratek LLC (Tempe, Arizona) publishes Ring Platform — with gratitude for everyone who helped Ukraine prove its right to independence 🇺🇦",
+      "heroLegalName": "Andriy Sorokin",
+      "subtitle": "Andriy Sorokin from Cherkasy, Ukraine, publishes the free Ring Platform — with gratitude for everyone who helped Ukraine prove its right to independence 🇺🇦",
       "impactStats": {
         "globalDeployments": "Global deployments",
         "peopleServed": "People served",

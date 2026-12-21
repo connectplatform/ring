@@ -258,18 +258,18 @@
     ]
   },
   "about-publisher": {
-    "title": "Sonoratek LLC — Herausgeber von Connect Platform & Ring",
-    "description": "Sonoratek LLC (Tempe, Arizona) veröffentlicht Connect Platform — Enterprise-Erlang ASN.1/BERT Realtime — und Ring, das Open-Source-webOS für Gründer auf Connect, Firebase, Supabase, Vercel und k8s/Postgres.",
-    "ogTitle": "Sonoratek LLC — Herausgeber von Connect Platform & Ring",
-    "ogDescription": "Herausgeber von Connect Platform und Ring Open-Source-webOS — Enterprise-Klasse für jeden Gründer.",
+    "title": "Andriy Sorokin — Herausgeber von Ring",
+    "description": "Andriy Sorokin aus Tscherkassy, Ukraine, erfand NODUS, schuf LegioX und schrieb Ring: ein freies webOS für jede Gemeinschaft, jeden Ort, jede Stadt, Schule oder Bewegung.",
+    "ogTitle": "Andriy Sorokin — Herausgeber von Ring",
+    "ogDescription": "Privater Herausgeber der freien Ring-Plattform — ein modernes React-webOS für das Netz jeder Gemeinschaft.",
     "keywords": [
-      "Sonoratek LLC",
-      "Connect Platform",
+      "Andriy Sorokin",
+      "NODUS",
+      "LegioX",
       "Ring",
-      "Erlang",
       "webOS",
-      "Tempe",
-      "open source"
+      "Tscherkassy",
+      "Open Source"
     ]
   },
   "token-economy": {
@@ -518,6 +518,16 @@
   "fileCabinet": {
     "title": "Akten-Schrank",
     "description": "Ihr persönlicher Ring-Dateimanager."
+  },
+  "intro": {
+    "title": "Intro — Ring Platform",
+    "description": "Kurze Vorstellung der Ring-Platform-Funktionen",
+    "keywords": [
+      "Ring Platform",
+      "Intro",
+      "Funktionen",
+      "Open Source"
+    ]
   },
   "support": {
     "title": "Ring Platform unterstützen",

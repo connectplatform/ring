@@ -321,7 +321,7 @@ function sleep(ms: number): Promise<void> {
 type NovaPostRaw = { status: number; contentType: string; body: Buffer }
 
 function novaPostRequest(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   headers: Record<string, string>,
   body?: string,
@@ -366,7 +366,7 @@ function novaPostRequest(
 }
 
 async function novaPostCall(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   headers: Record<string, string>,
   body?: string,
@@ -406,7 +406,7 @@ export async function getNovaPostJwt(apiKey: string): Promise<string> {
 }
 
 export async function novaPostSend(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   jwt: string,
   body?: unknown,
@@ -415,7 +415,7 @@ export async function novaPostSend(
   const payload = body !== undefined ? JSON.stringify(body) : undefined
   if (payload !== undefined) headers['Content-Type'] = 'application/json'
   let res = await novaPostCall(method, path, headers, payload)
-  if (res.status === 401 && method === 'POST') {
+  if (res.status === 401 && (method === 'POST' || method === 'DELETE')) {
     res = await novaPostCall(method, path, { ...headers, Authorization: `Bearer ${jwt}` }, payload)
   }
   if (res.contentType.includes('pdf') || res.contentType.includes('octet-stream')) {

@@ -20,6 +20,8 @@ import {
   redactCarrierError,
   redactShipmentFixture,
   shipmentDocumentMap,
+  shipmentIsBeforePickup,
+  carrierReturnMode,
   warehouseIdsForShipment,
   type ShipmentLineRef,
   type StoredWarehouseShipment,
@@ -350,8 +352,72 @@ export async function refreshNovaPostTracking(orderId: string): Promise<Shipment
       }
     })
     updated.push({ id: record.id, number, status, history, warehouseId: record.warehouseId })
+    const mode = carrierReturnMode(status)
+    if (mode) await restoreCarrierLines(orderId, record.warehouseId, mode)
   }
   return updated
+}
+
+async function restoreCarrierLines(
+  orderId: string,
+  warehouseId: string,
+  mode: 'resellable' | 'damaged',
+): Promise<void> {
+  const sales = await db().queryDocs<Record<string, unknown> & { id: string }>({
+    collection: 'stock_movements',
+    filters: [
+      { field: 'orderId', operator: '=', value: orderId },
+      { field: 'movementType', operator: '=', value: 'sale' },
+      { field: 'warehouseId', operator: '=', value: warehouseId },
+    ],
+    pagination: { limit: 50 },
+  })
+  const rows = sales.success && sales.data ? sales.data : []
+  const { restoreSaleQuantity } = await import('@/features/store/services/inventory-sync')
+  for (const sale of rows) {
+    const quantity = Math.abs(Number(sale.quantityChange || 0))
+    if (quantity < 1) continue
+    try {
+      await restoreSaleQuantity({
+        saleMovementId: sale.id,
+        quantity,
+        idempotencyKey: `carrier-${orderId}-${warehouseId}-${sale.id}-${mode}`,
+        mode,
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      if (!message.includes('left to return')) throw error
+    }
+  }
+}
+
+export async function cancelNovaPostShipments(orderId: string): Promise<void> {
+  const order = await loadOrder(orderId)
+  const records = readOrderShipments(order).filter((record) => record.number || record.id)
+  if (records.length === 0) return
+  const apiKey = novaPostApiKey()
+  if (!apiKey) throw new Error('Nova Post API key is not configured')
+  const jwt = await getNovaPostJwt(apiKey)
+  for (const record of records) {
+    if (!shipmentIsBeforePickup(record.status)) continue
+    if (!record.id) {
+      throw new Error('This shipment has no carrier id. Leave the status unchanged.')
+    }
+    const response = await novaPostSend('DELETE', `/shipments/${encodeURIComponent(record.id)}`, jwt)
+    if (!response.ok) {
+      throw new Error('Nova Post refused to cancel the shipment. Leave the status unchanged.')
+    }
+    await writeShipmentMap(orderId, (map) => {
+      const current = asRecord(map[record.warehouseId])
+      map[record.warehouseId] = {
+        ...current,
+        warehouseId: record.warehouseId,
+        id: record.id,
+        number: record.number,
+        status: 'cancelled',
+      }
+    })
+  }
 }
 
 export async function scanShipmentAlerts(now = Date.now()): Promise<ShipmentAlertSummary> {

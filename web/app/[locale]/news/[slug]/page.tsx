@@ -22,13 +22,13 @@ import { LocalePageProps } from '@/utils/page-props';
 import type { Locale } from '@/i18n/shared';
 import { routing } from '@/i18n/routing';
 import { defaultLocale } from '@/i18n/shared';
+import { openGraphAlternateLocaleTags, openGraphLocaleTag } from '@/lib/locale-config';
 import { getTranslations } from 'next-intl/server';
 import NewsArticleWrapper from '@/components/wrappers/news-article-wrapper';
 import { NewsLikeButton } from '@/features/interactions/components/like-button';
 import { AuthorBioCard } from '@/features/news/components/author-bio-card';
 import { SocialShare } from '@/features/news/components/social-share';
 import { CommentsOverlayButton } from '@/components/comments/comments-overlay-button';
-import { TableOfContents } from '@/features/news/components/table-of-contents';
 import { NewsArticleHeader } from '@/features/news/components/news-article-header';
 import { calculateReadingTimeWithImages } from '@/features/news/utils/reading-time';
 import { auth } from '@/auth';
@@ -119,7 +119,7 @@ async function getRelatedArticles(
         ...buildNewsVisibilityFilters(userRole), // Handles extra visibility logic
       ],
       orderBy: [{ field: 'publishedAt', direction: 'desc' }],
-      pagination: { limit: 4 },
+      pagination: { limit: 6 },
     });
 
     if (!result.success) {
@@ -130,7 +130,7 @@ async function getRelatedArticles(
       .map((row) => mapNewsDocument(row))
       .filter((article) => article.id !== currentArticle.id)
       .filter((article) => canViewNewsArticle(article, { userRole, userId }))
-      .slice(0, 3);
+      .slice(0, 5);
   } catch (error) {
     console.error('Error fetching related articles:', error);
     return [];
@@ -163,6 +163,7 @@ export async function generateMetadata({
   if (!article) {
     return {
       title: `Article Not Found | ${newsBrand}`,
+      robots: { index: false, follow: false },
     };
   }
 
@@ -196,7 +197,8 @@ export async function generateMetadata({
       description,
       url: canonicalUrl,
       type: 'article',
-      locale: validLocale === 'uk' ? 'uk_UA' : 'en_US',
+      locale: openGraphLocaleTag(validLocale),
+      alternateLocale: openGraphAlternateLocaleTags(validLocale),
       images: ogImage
         ? [{ url: ogImage, alt: article.title }]
         : [],
@@ -381,6 +383,17 @@ export default async function NewsArticlePage(
       <NewsArticleWrapper
         locale={locale as Locale}
         articleSlug={slug}
+        tocContent={bodyHtmlForChrome}
+        relatedArticles={relatedArticles.map((related) => ({
+          id: related.id,
+          title: related.title,
+          slug: related.slug,
+          category: related.category,
+          featuredImage: related.featuredImage,
+          featuredImageAsset: related.featuredImageAsset,
+          publishedAt: related.publishedAt ?? related.createdAt,
+          views: related.views,
+        }))}
         articleData={{
           id: article.id,
           title: article.title,
@@ -389,6 +402,8 @@ export default async function NewsArticlePage(
           tags: article.tags,
           views: article.views,
           likes: article.likes,
+          authorName: article.authorName,
+          publishedAt: publishedDate,
         }}
       >
         <div className="container mx-auto px-0 py-0">
@@ -427,8 +442,8 @@ export default async function NewsArticlePage(
             Layout: Main content with sidebar TOC in desktop.
             Uses CSS grid for responsive adaptive structure.
           */}
-          <div className="max-w-7xl mx-auto mt-8">
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-8">
+          <div className="max-w-4xl mx-auto mt-8 px-4 md:px-6">
+            <div>
               {/* --------- MAIN ARTICLE COLUMN --------- */}
               <article className="min-w-0">
                 {/* 
@@ -587,20 +602,11 @@ export default async function NewsArticlePage(
                   />
                 </div>
               </article>
-
-              {/* --------- SIDEBAR TABLE OF CONTENTS COLUMN --------- */}
-              <aside className="hidden lg:block">
-                {/* Table of Contents widget (autogenerate from HTML headings) */}
-                <TableOfContents content={bodyHtmlForChrome} />
-              </aside>
             </div>
 
-            {/* 
-              Related Articles: 
-              Shown if relatedArticles is non-empty array. Uses Card UI for each.
-            */}
+            {/* Related articles on small screens; desktop uses the right rail. */}
             {relatedArticles.length > 0 && (
-              <div className="max-w-6xl mx-auto mt-16">
+              <div className="lg:hidden max-w-6xl mx-auto mt-16">
                 <h2 className="text-2xl font-semibold mb-6">
                   {tr('relatedArticles', 'Related Articles')}
                 </h2>

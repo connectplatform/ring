@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { ConversationService } from '@/features/chat/services/conversation-service'
 import { publishToChannel, publishToUserTunnel } from '@/lib/tunnel/publisher'
 import { setNxPx } from '@/lib/redis/set-nx'
+import { readUserVisibility } from '@/lib/redis/user-visible'
 
 /**
  * POST /api/conversations/[id]/call-invite
@@ -94,13 +95,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
       payload,
     )
 
-    // Offline fallback: CALL_INVITE on NotificationChannel.PUSH (FCM tokens + RFC
-    // push_subscriptions). Chrome stays FCM-primary; RFC is empty-PushManager only.
-    if (!tunnelDelivery.deliveredLive) {
-      await new Promise((r) => setTimeout(r, 500))
+    // A hidden tab keeps the socket, so "delivered live" is not the same as seen.
+    // unknown+connected is an older tab that does not report visibility: leave it on the banner.
+    const visibility = await readUserVisibility(parsed.peerUserId)
+    const hidden = visibility === 'hidden'
+    if (!tunnelDelivery.deliveredLive || hidden) {
+      if (!hidden && !tunnelDelivery.deliveredLive) {
+        await new Promise((r) => setTimeout(r, 500))
+      }
       const { getTunnelHub } = await import('@/lib/tunnel/hub')
       const stillOffline = !getTunnelHub().isUserConnected(parsed.peerUserId)
-      if (stillOffline) {
+      if (hidden || stillOffline) {
         try {
           const { createNotification } = await import(
             '@/features/notifications/services/notification-service'

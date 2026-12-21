@@ -63,7 +63,7 @@ export const adminEntityCreateSchema = adminEntityProfileSchema
     /** Content locale of the entity (defaults to the admin console locale). */
     locale: z.string().trim().min(2).max(10).optional(),
     representatives: z
-      .array(z.object({ userId: z.string().trim().min(1), role: z.enum(['ADMIN', 'MEMBER']) }).strict())
+      .array(z.object({ userId: z.string().trim().min(1), role: z.enum(['ADMIN', 'MEMBER', 'warehouse-manager']) }).strict())
       .max(50)
       .optional(),
   })
@@ -71,7 +71,7 @@ export const adminEntityCreateSchema = adminEntityProfileSchema
 
 export type AdminEntityCreateInput = z.infer<typeof adminEntityCreateSchema>
 
-export type EntityMemberRoleValue = 'OWNER' | 'ADMIN' | 'MEMBER'
+export type EntityMemberRoleValue = 'OWNER' | 'ADMIN' | 'MEMBER' | 'warehouse-manager'
 
 type EntityRow = Record<string, unknown> & { id: string }
 
@@ -226,6 +226,14 @@ export async function updateAdminEntity(entityId: string, body: unknown): Promis
   if (replacedLogo) {
     const { deleteReplacedFileUrl } = await import('@/lib/file/delete-replaced-file')
     await deleteReplacedFileUrl(replacedLogo, input.logo ?? '')
+  }
+  if (input.gallery !== undefined) {
+    const { deleteRemovedGalleryFiles } = await import('@/lib/file/delete-replaced-file')
+    const savedLogo = input.logo !== undefined ? input.logo ?? '' : row.logo
+    await deleteRemovedGalleryFiles(row.gallery, input.gallery, [
+      typeof savedLogo === 'string' ? savedLogo : '',
+      typeof row.storeLogo === 'string' ? row.storeLogo : '',
+    ])
   }
 
   const fresh = await db().findDocById<EntityRow>('entities', entityId)

@@ -12,7 +12,7 @@
 import { cache } from 'react'  // React19+ for stateless caching
 import template from '@/ring-config.template.json'
 import concrete from '@/ring-config.json'
-import { SUPPORTED_LOCALES } from '@/lib/locale-config'
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, isValidLocale } from '@/lib/locale-config'
 import { parseCurtainPolicy } from '@/features/curtain/lib/policy'
 
 import type {
@@ -258,6 +258,15 @@ export const getEnabledLocales = cache((): string[] => {
     : []
   if (list.length === 0) return [...SUPPORTED_LOCALES]
   return list
+})
+
+/** Clone default locale from ring-config, else the env/L1 default. */
+export const getCloneDefaultLocale = cache((): string => {
+  const config = getSystemConfigSnapshot() as unknown as Record<string, unknown>
+  const loc = config.localization as { defaultLocale?: unknown } | undefined
+  const raw = typeof loc?.defaultLocale === 'string' ? loc.defaultLocale.trim().toLowerCase() : ''
+  if (raw && isValidLocale(raw)) return raw
+  return DEFAULT_LOCALE
 })
 
 /**
@@ -664,6 +673,21 @@ export const getSiteBaseUrl = cache((): string => {
     config.platform?.baseUrl ||
     'https://ring-platform.org'
   ).replace(/\/$/, '')
+})
+
+/** Cross-origin allowlist for public JSON APIs. Empty means same-origin only. */
+export const getCorsAllowedOrigins = cache((): string[] => {
+  const security = getSystemConfigSnapshot().security
+  const cors =
+    security && typeof security === 'object'
+      ? (security as { cors?: { allowedOrigins?: unknown } }).cors
+      : undefined
+  const raw = cors?.allowedOrigins
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((origin): origin is string => typeof origin === 'string')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
 })
 
 /**

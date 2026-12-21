@@ -494,7 +494,7 @@ export default function ProductDetailsClient({
       ) : null}
 
       {/* Cart FAB after add-to-cart (no sort on PDP) */}
-      <FloatingButtons locale={locale} showSort={false} />
+      <FloatingButtons locale={locale} showSort={false} showAgent />
     </div>
   )
 }

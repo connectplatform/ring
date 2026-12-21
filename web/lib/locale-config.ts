@@ -20,6 +20,7 @@ export type LegacyBrowserGateCopy = {
   firefox: string
   downloadChrome: string
   downloadFirefox: string
+  dismiss: string
 }
 
 const SITE_NAME = process.env.NEXT_PUBLIC_LEGACY_BROWSER_SITE_NAME?.trim() || 'Ring Platform'
@@ -142,54 +143,59 @@ export const LOCALE_PAYMENT_DISPLAY: Readonly<Record<string, string>> = {
 
 export const LEGACY_BROWSER_GATE: Readonly<Record<string, LegacyBrowserGateCopy>> = {
   en: {
-    title: 'Browser Update Required',
-    description: `${SITE_NAME} requires a modern browser to provide you with the best experience.`,
-    minimumRequirements: 'Minimum Requirements:',
+    title: 'Browser upgrade recommended',
+    description: `Upgrade for the full ${SITE_NAME} experience.`,
+    minimumRequirements: 'Full interactive support:',
     chrome: 'Chrome/Edge 111+ (March 2023)',
     safari: 'Safari 16.4+ (March 2023)',
-    firefox: 'Firefox 109+ (January 2023)',
+    firefox: 'Firefox 111+ (March 2023)',
     downloadChrome: 'Download Chrome',
     downloadFirefox: 'Download Firefox',
+    dismiss: 'Dismiss',
   },
   uk: {
-    title: 'Потрібне оновлення браузера',
-    description: `${SITE_NAME} потребує сучасного браузера для найкращого досвіду використання.`,
-    minimumRequirements: 'Мінімальні вимоги:',
+    title: 'Рекомендуємо оновити браузер',
+    description: `Оновіть браузер для повної роботи ${SITE_NAME}.`,
+    minimumRequirements: 'Повна інтерактивна підтримка:',
     chrome: 'Chrome/Edge 111+ (березень 2023)',
     safari: 'Safari 16.4+ (березень 2023)',
-    firefox: 'Firefox 109+ (січень 2023)',
+    firefox: 'Firefox 111+ (березень 2023)',
     downloadChrome: 'Завантажити Chrome',
     downloadFirefox: 'Завантажити Firefox',
+    dismiss: 'Закрити',
   },
   ru: {
-    title: 'Требуется обновление браузера',
-    description: `${SITE_NAME} требует современного браузера для наилучшего опыта использования.`,
-    minimumRequirements: 'Минимальные требования:',
+    title: 'Рекомендуем обновить браузер',
+    description: `Обновите браузер для полной работы ${SITE_NAME}.`,
+    minimumRequirements: 'Полная интерактивная поддержка:',
     chrome: 'Chrome/Edge 111+ (март 2023)',
     safari: 'Safari 16.4+ (март 2023)',
-    firefox: 'Firefox 109+ (январь 2023)',
+    firefox: 'Firefox 111+ (март 2023)',
     downloadChrome: 'Скачать Chrome',
     downloadFirefox: 'Скачать Firefox',
+    dismiss: 'Закрыть',
   },
   es: {
-    title: 'Se requiere actualizar el navegador',
-    description: `${SITE_NAME} necesita un navegador moderno para ofrecerte la mejor experiencia.`,
-    minimumRequirements: 'Requisitos mínimos:',
+    title: 'Se recomienda actualizar el navegador',
+    description: `Actualiza el navegador para usar ${SITE_NAME} por completo.`,
+    minimumRequirements: 'Soporte interactivo completo:',
     chrome: 'Chrome/Edge 111+ (marzo 2023)',
     safari: 'Safari 16.4+ (marzo 2023)',
-    firefox: 'Firefox 109+ (enero 2023)',
+    firefox: 'Firefox 111+ (marzo 2023)',
     downloadChrome: 'Descargar Chrome',
     downloadFirefox: 'Descargar Firefox',
+    dismiss: 'Cerrar',
   },
   de: {
-    title: 'Browser-Update erforderlich',
-    description: `${SITE_NAME} benötigt einen modernen Browser für die beste Nutzungserfahrung.`,
-    minimumRequirements: 'Mindestanforderungen:',
+    title: 'Browser-Update empfohlen',
+    description: `Aktualisieren Sie den Browser für die volle ${SITE_NAME}-Erfahrung.`,
+    minimumRequirements: 'Volle interaktive Unterstützung:',
     chrome: 'Chrome/Edge 111+ (März 2023)',
     safari: 'Safari 16.4+ (März 2023)',
-    firefox: 'Firefox 109+ (Januar 2023)',
+    firefox: 'Firefox 111+ (März 2023)',
     downloadChrome: 'Chrome herunterladen',
     downloadFirefox: 'Firefox herunterladen',
+    dismiss: 'Schließen',
   },
 }
 

@@ -26,6 +26,8 @@ interface ContactFormProps {
   deliveryMode?: ContactFormDeliveryMode
   /** Required when deliveryMode is direct_message — profile/page owner. */
   recipientUserId?: string
+  /** Native POST /api/contact so /contact still submits when JavaScript is off. */
+  htmlPost?: boolean
 }
 
 function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
@@ -44,6 +46,7 @@ export function ContactForm({
   initialUserInfo,
   deliveryMode = 'crm',
   recipientUserId,
+  htmlPost = false,
 }: ContactFormProps) {
   const t = useTranslations('contact.form')
   const locale = useLocale() as Locale
@@ -78,10 +81,15 @@ export function ContactForm({
   }
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form
+      action={htmlPost ? '/api/contact' : formAction}
+      method={htmlPost ? 'post' : undefined}
+      className="space-y-4"
+    >
       <input type="hidden" name="entityId" value={entityId} />
       <input type="hidden" name="entityName" value={entityName} />
       <input type="hidden" name="deliveryMode" value={deliveryMode} />
+      {htmlPost ? <input type="hidden" name="locale" value={locale} /> : null}
       {recipientUserId ? (
         <input type="hidden" name="recipientUserId" value={recipientUserId} />
       ) : null}

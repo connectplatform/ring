@@ -17,7 +17,10 @@
       "description": "Находите проекты и возможности для сотрудничества"
     },
     "docs": {
-      "description": "Узнайте о функциях Ring Platform"
+      "description": "Официальная библиотека документации Ring"
+    },
+    "features": {
+      "description": "Узнайте о функциях Ring"
     },
     "nft": {
       "description": "Смотрите и выпускайте NFT сообщества"
@@ -134,13 +137,14 @@
   "sidebar": {
     "brandTagline": "Децентрализованное самостроящееся будущее",
     "globalImpact": "Глобальное влияние",
-    "appPublisher": "Sonoratek LLC",
+    "appPublisher": "Андрей Сорокин",
     "ringEconomy": "Экономика RING",
     "aiMeetsWeb3": "AI встречает Web3",
     "platformFeatures": "Функции платформы",
     "getStarted": "Начать",
     "systems": "Системы",
     "documentation": "Документация",
+    "features": "Функции",
     "quickStart": "Быстрый старт",
     "deploymentCalculator": "Планировщик проекта",
     "roadmap": "Дорожная карта",
@@ -178,6 +182,9 @@
     "calculateYourProjectDesc": "Выберите опции для AI-клона проекта, оплата {token} или картой.",
     "calculatorCta": "Планировщик",
     "support": "Поддержка",
+    "sponsor": "Спонсор",
+    "intro": "Интро",
+    "introDescription": "Краткий обзор функций Ring Platform",
     "hostingUpsell": "Хостинг вашего проекта на Ringdom"
   },
   "userRole": {

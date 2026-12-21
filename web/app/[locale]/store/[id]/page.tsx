@@ -12,6 +12,9 @@ import { loadProductDetailsRailData } from '@/features/store/services/product-de
 import { notFound } from 'next/navigation'
 import { shouldSkipPhysicalStock } from '@/features/store/constants/stock'
 import { maxShippableQuantity } from '@/features/store/services/warehouse-fulfillment'
+import { JsonLd } from '@/components/seo/json-ld'
+import { getSiteBaseUrl } from '@/lib/ring-config-core'
+import { withLocalePath } from '@/lib/hreflang'
 
 async function loadProduct(id: string) {
   try {
@@ -110,7 +113,28 @@ export default async function ProductDetailsPage({
     reviews: reviewsResult,
   })
 
+  const productUrl = `${getSiteBaseUrl()}${withLocalePath(validLocale, `/store/${id}`)}`
+  const productJsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: currentProduct.name,
+    description: currentProduct.description || currentProduct.name,
+    sku: currentProduct.sku || currentProduct.id,
+    image: currentProduct.images?.[0],
+    offers: {
+      '@type': 'Offer',
+      url: productUrl,
+      priceCurrency: currentProduct.currency,
+      price: currentProduct.price,
+      availability: currentProduct.inStock
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+    },
+  }
+
   return (
+    <>
+    <JsonLd id={`ring-store-product-jsonld-${id}`} data={productJsonLd} />
     <ProductDetailsWrapper
       locale={validLocale}
       productId={id}
@@ -126,5 +150,6 @@ export default async function ProductDetailsPage({
         maxShippable={shippable?.max}
       />
     </ProductDetailsWrapper>
+    </>
   )
 }

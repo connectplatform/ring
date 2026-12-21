@@ -13,6 +13,7 @@ import WalletWrapper from '@/components/wrappers/wallet-wrapper'
 import { RingContactList } from '@/features/contacts/components'
 import { connection } from 'next/server'
 import { logger } from '@/lib/logger'
+import { getRingSeoBranding, getSiteBaseUrl } from '@/lib/ring-config-core'
 
 
 // Define the type for the contacts route params
@@ -65,9 +66,10 @@ export default async function ContactsPage(props: LocalePageProps<ContactsParams
 
   // Basic metadata for authenticated page
   const translations = await getTranslations('modules.contacts');
-  const title = `${translations('title')} | Ring Platform`;
+  const siteName = getRingSeoBranding().siteName
+  const title = `${translations('title')} | ${siteName}`;
   const description = translations('description');
-  const canonicalUrl = `${process.env.NEXT_PUBLIC_API_URL || "https://zemna.ai"}${ROUTES.CONTACTS(validLocale)}`;
+  const canonicalUrl = `${getSiteBaseUrl()}${ROUTES.CONTACTS(validLocale)}`;
 
   const headersList = await headers()
 
@@ -130,7 +132,7 @@ export default async function ContactsPage(props: LocalePageProps<ContactsParams
 
     return (
       <>
-        <title>Contacts Error | Zemna AI</title>
+        <title>{`Contacts Error | ${getRingSeoBranding().siteName}`}</title>
         <meta name="robots" content="noindex, nofollow" />
 
         <div className="container mx-auto px-0 py-0">

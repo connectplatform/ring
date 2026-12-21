@@ -36,6 +36,18 @@ export function GlobalIncomingCallBanner() {
 
   const onAccept = useCallback(
     (invite: IncomingCallInvite) => {
+      if (invite.reason === 'room-open') {
+        const actionUrl = (invite as { actionUrl?: string }).actionUrl
+        if (actionUrl?.startsWith('/school/')) {
+          router.push(actionUrl as Parameters<typeof router.push>[0])
+          return
+        }
+        router.push({
+          pathname: '/messages',
+          query: { c: invite.conversationId },
+        } as Parameters<typeof router.push>[0])
+        return
+      }
       setPendingInvite(invite)
       router.push({
         pathname: '/messages',
@@ -47,6 +59,7 @@ export function GlobalIncomingCallBanner() {
 
   const onDecline = useCallback(
     (invite: IncomingCallInvite) => {
+      if (invite.reason === 'room-open') return
       if (!userId) return
       void publish(`conversation:${invite.conversationId}`, 'call:reject', {
         callId: invite.callId,

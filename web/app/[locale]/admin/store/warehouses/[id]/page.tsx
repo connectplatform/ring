@@ -18,6 +18,7 @@ import { getWarehouseStockReport } from '@/features/store/services/warehouse-ful
 import { WarehouseStockPanel } from '@/features/admin/store/warehouse-stock-panel'
 import { WarehouseRepresentatives } from '@/features/admin/store/warehouse-representatives'
 import { WarehouseSenderForm } from '@/features/admin/store/warehouse-sender-form'
+import { WarehousePriorityForm } from '@/features/admin/store/warehouse-priority-form'
 import { ZERO_WAREHOUSE_ID } from '@/features/store/constants/stock'
 
 export async function generateMetadata({
@@ -87,6 +88,7 @@ export default async function AdminWarehouseDetailPage({
               {report.warehouse.name} · {report.warehouse.code} · {report.warehouse.inventoryStoreId}
               {id === ZERO_WAREHOUSE_ID ? ` · ${th('warehouseDefault')}` : ''}
             </p>
+            <WarehousePriorityForm warehouseId={id} priority={report.warehouse.priority} />
             <WarehouseSenderForm
               warehouseId={id}
               initial={{

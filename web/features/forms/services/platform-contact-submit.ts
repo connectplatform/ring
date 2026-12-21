@@ -151,12 +151,12 @@ export async function submitPlatformContactInquiry(
         taskId,
       })
       supportConversationId = conversation?.id
+    }
     if (entityId !== 'contact_page') {
       const { recordEntityInquiry } = await import('@/features/analytics/lib/entity-page-analytics')
       await recordEntityInquiry({ entityId }).catch((error) => {
         console.warn('entity inquiry was not recorded', error)
       })
-    }
     }
   } catch (crmError) {
     console.error('Error writing contact form to CRM:', crmError)

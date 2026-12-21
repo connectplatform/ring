@@ -1622,6 +1622,51 @@ export async function saveWarehouseSenderAction(input: {
   revalidatePath(`/admin/store/warehouses/${input.warehouseId}`)
 }
 
+export async function saveWarehousePriorityAction(input: { warehouseId: string; priority: number | null }) {
+  await assertAdmin()
+  const priority =
+    input.priority == null || !Number.isFinite(input.priority) ? null : Math.trunc(input.priority)
+  const updated = await db().updateDoc(WAREHOUSES_COLLECTION, input.warehouseId, { priority })
+  if (!updated.success) throw updated.error || new Error('Failed to save priority')
+  revalidatePath(`/admin/store/warehouses/${input.warehouseId}`)
+  revalidatePath('/admin/store/stock')
+}
+
+export async function listWarehouseMenuAction(): Promise<{
+  isWarehouseManager: boolean
+  assigned: Array<{ id: string; name: string }>
+}> {
+  const session = await auth()
+  if (!session?.user?.id) return { isWarehouseManager: false, assigned: [] }
+  const userId = session.user.id
+  const { getSharedPgPool } = await import('@/lib/database/shared-pg-pool')
+  const pool = await getSharedPgPool()
+  const managed = await pool.query(
+    `SELECT id FROM entities
+     WHERE COALESCE(data->>'status', '') <> 'deleted'
+       AND jsonb_typeof(data->'memberRoles') = 'object'
+       AND data->'memberRoles'->>$1 = 'warehouse-manager'
+     LIMIT 1`,
+    [userId],
+  )
+  const assignedResult = await db().queryDocs<Record<string, unknown> & { id: string }>({
+    collection: 'warehouse_assignments',
+    filters: [{ field: 'userId', operator: '=', value: userId }],
+    pagination: { limit: 50 },
+  })
+  const rows = (assignedResult.success && assignedResult.data ? assignedResult.data : []).filter(
+    (row) => row.active !== false,
+  )
+  const { getFulfillmentWarehouse } = await import('@/features/store/services/warehouse-fulfillment')
+  const assigned = []
+  for (const row of rows) {
+    const warehouse = await getFulfillmentWarehouse(String(row.warehouseId || ''))
+    if (!warehouse) continue
+    assigned.push({ id: warehouse.id, name: warehouse.name })
+  }
+  return { isWarehouseManager: managed.rows.length > 0, assigned }
+}
+
 export async function listMyWarehousesAction() {
   const session = await auth()
   if (!session?.user?.id) throw new Error('Unauthorized')

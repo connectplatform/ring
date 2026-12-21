@@ -7,7 +7,7 @@ import { createHash, randomBytes } from 'crypto'
 
 export const MEMBER_MCP_KEY_PREFIX = 'rmk_'
 
-export const MCP_KEY_SCOPES = ['email:read', 'email:draft'] as const
+export const MCP_KEY_SCOPES = ['email:read', 'email:draft', 'store:vendor'] as const
 export type McpKeyScope = (typeof MCP_KEY_SCOPES)[number]
 
 export function hashMcpToken(token: string): string {

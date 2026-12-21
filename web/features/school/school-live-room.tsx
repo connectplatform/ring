@@ -7,25 +7,42 @@ import { EmbeddedConversation } from '@/features/chat/components/embedded-conver
 import { requestClassRoom } from '@/features/calls/livekit/request-room'
 import { useCallSession } from '@/features/calls/providers/call-session-provider'
 
-export function SchoolLiveRoom({
-  locale,
-  classId,
-  conversationId,
-  teacherUserId,
-  viewerUserId,
-  sessions,
-}: {
-  locale: string
-  classId: string | null
+type LiveSessionRow = {
+  id: string
+  startsAt: string
+  durationMinutes: number
+  status: string
+  recordingUrl?: string
+}
+
+export type SchoolLiveClassOption = {
+  id: string
+  title: string
   conversationId: string | null
   teacherUserId: string
+  sessions: LiveSessionRow[]
+}
+
+export function SchoolLiveRoom({
+  locale,
+  defaultClassId,
+  classes,
+  viewerUserId,
+}: {
+  locale: string
+  defaultClassId: string
+  classes: SchoolLiveClassOption[]
   viewerUserId: string
-  sessions: Array<{ id: string; startsAt: string; durationMinutes: number; status: string; recordingUrl?: string }>
 }) {
   const t = useTranslations('modules.messenger')
   const router = useRouter()
   const { setLiveKit } = useCallSession()
+  const [classId, setClassId] = useState(defaultClassId)
   const [note, setNote] = useState('')
+  const selected = classes.find((schoolClass) => schoolClass.id === classId) ?? classes[0]
+  const teacherUserId = selected?.teacherUserId ?? ''
+  const conversationId = selected?.conversationId ?? null
+  const sessions = selected?.sessions ?? []
 
   useEffect(() => {
     if (!classId) return
@@ -74,8 +91,30 @@ export function SchoolLiveRoom({
     router.push(`/${locale}/messages`)
   }
 
+  function chooseClass(nextId: string) {
+    setClassId(nextId)
+    setNote('')
+    setLiveKit(null)
+  }
+
   return (
     <div className="space-y-6">
+      {classes.length > 1 ? (
+        <label className="block text-sm">
+          <span className="mb-1 block text-muted-foreground">{t('school.live.class')}</span>
+          <select
+            className="w-full rounded border bg-background px-3 py-2"
+            value={selected?.id ?? ''}
+            onChange={(event) => chooseClass(event.target.value)}
+          >
+            {classes.map((schoolClass) => (
+              <option key={schoolClass.id} value={schoolClass.id}>
+                {schoolClass.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <ul className="space-y-3">
         {sessions.map((session) => {
           const recording = session.recordingUrl || ''

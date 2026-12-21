@@ -18,6 +18,11 @@ interface FloatingSidebarToggleProps {
   showFloatingButton?: boolean // Show internal floating toggle button (default: true)
   mobileWidth?: string // Width on mobile (default: 85%)
   tabletWidth?: string // Width on iPad/tablet (default: 320px)
+  /** center: vertical middle (docs, news, home). corner: cart-cluster slot. */
+  placement?: 'center' | 'corner'
+  ariaLabel?: string
+  icon?: React.ReactNode
+  openIcon?: React.ReactNode
 }
 
 export default function FloatingSidebarToggle({ 
@@ -28,7 +33,11 @@ export default function FloatingSidebarToggle({
   showControls = true,
   showFloatingButton = true,
   mobileWidth = '85%',
-  tabletWidth = '320px'
+  tabletWidth = '320px',
+  placement = 'center',
+  ariaLabel,
+  icon,
+  openIcon,
 }: FloatingSidebarToggleProps) {
   const [internalIsOpen, setInternalIsOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
@@ -103,20 +112,29 @@ export default function FloatingSidebarToggle({
       {/* Floating Toggle Button - Only visible on mobile (controlled by showFloatingButton prop) */}
       {showFloatingButton && mounted && (
         <div
-          className="lg:hidden fixed top-1/2 right-4 z-[9060] transform -translate-y-1/2"
+          className={
+            placement === 'corner'
+              ? 'fixed bottom-24 right-6 z-50 md:bottom-6 lg:hidden'
+              : 'fixed top-1/2 right-4 z-[9060] -translate-y-1/2 lg:hidden'
+          }
           data-floating-sidebar-toggle-btn=""
         >
           <Button
             onClick={toggleSidebar}
             size="sm"
             variant="secondary"
-            className="h-12 w-12 rounded-full shadow-lg bg-background/90 backdrop-blur-sm border border-border hover:bg-background transition-all duration-200"
-            aria-label={isOpen ? 'Close settings sidebar' : 'Open settings sidebar'}
+            className={
+              placement === 'corner'
+                ? 'h-14 w-14 rounded-full border border-border bg-background p-0 text-foreground shadow-lg hover:bg-accent hover:text-accent-foreground'
+                : 'h-12 w-12 rounded-full border border-border bg-background text-foreground shadow-lg hover:bg-accent hover:text-accent-foreground'
+            }
+            aria-expanded={isOpen}
+            aria-label={ariaLabel || (isOpen ? 'Close settings sidebar' : 'Open settings sidebar')}
           >
             {isOpen ? (
-              <ChevronRight className="h-5 w-5" />
+              openIcon || <ChevronRight className="h-5 w-5" />
             ) : (
-              <Settings className="h-5 w-5" />
+              icon || <Settings className="h-5 w-5" />
             )}
           </Button>
         </div>

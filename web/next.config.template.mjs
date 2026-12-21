@@ -63,15 +63,6 @@ const nextConfig = {
     // Email Provider
   },
   async headers() {
-    // ==========================================================================
-    // SECURITY: CORS Configuration
-    // ==========================================================================
-    // IMPORTANT: Update allowedOrigins with your actual production domains
-    // Never use wildcards (*) in production!
-    const allowedOrigins = process.env.NODE_ENV === 'production' 
-      ? [process.env.NEXT_PUBLIC_API_URL || 'https://YOUR_PRODUCTION_DOMAIN'] 
-      : ['http://localhost:3000', 'http://localhost:3001']
-    
     return [
       {
         source: '/:locale/login',
@@ -88,11 +79,7 @@ const nextConfig = {
       {
         source: '/api/:path*',
         headers: [
-          { key: 'Access-Control-Allow-Credentials', value: 'true' },
-          { key: 'Access-Control-Allow-Origin', value: allowedOrigins[0] },
-          { key: 'Access-Control-Allow-Methods', value: 'GET,DELETE,PATCH,POST,PUT,OPTIONS' },
-          { key: 'Access-Control-Allow-Headers', value: 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization' },
-          // Security headers
+          // CORS is per-route from ring-config security.cors.allowedOrigins.
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-XSS-Protection', value: '1; mode=block' },
@@ -200,6 +187,7 @@ const nextConfig = {
     '**/*': ['./lib/**/*', './server.ts', './server.js']
   },
   experimental: {
+    optimizePackageImports: ['lucide-react', 'date-fns', 'firebase'],
     serverActions: {
       // ==========================================================================
       // Server Actions Configuration

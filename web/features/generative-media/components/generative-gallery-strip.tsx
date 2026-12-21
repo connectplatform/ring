@@ -7,7 +7,7 @@
 
 import { useRef, useState, useTransition } from 'react'
 import { useTranslations } from 'next-intl'
-import { GalleryHorizontal, ImageIcon, Loader2, Replace, Trash2 } from 'lucide-react'
+import { GalleryHorizontal, ImageIcon, ImageUp, Loader2, Trash2 } from 'lucide-react'
 import {
   deleteGenMediaFileAction,
   postGenMediaUploadAction,
@@ -52,6 +52,20 @@ export function GenerativeGalleryStrip({
 
   const items = value.items
   const primary = items.find((i) => i.isPrimary) || items[0]
+  const draftProductIdRef = useRef<string | null>(null)
+
+  function productScopeId(): string | undefined {
+    if (entityId) return entityId
+    if (uploadPurpose !== 'vendor:product-media') return undefined
+    if (!draftProductIdRef.current) {
+      const raw =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+      draftProductIdRef.current = `draft_${raw.replace(/-/g, '')}`
+    }
+    return draftProductIdRef.current
+  }
 
   function setItems(nextItems: GalleryItem[]) {
     onChange({ items: nextItems })
@@ -79,11 +93,13 @@ export function GenerativeGalleryStrip({
       const formData = new FormData()
       formData.append('file', file)
       formData.append('purpose', uploadPurpose)
+      const scopeProductId = productScopeId()
       formData.append('mediaIndex', fieldId)
       formData.append('fileCategory', `${replaceTargetId.current || 'add'}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
-      if (entityId) {
-        if (uploadPurpose === 'entity:media') formData.append('entityId', entityId)
-        else formData.append('productId', entityId)
+      if (entityId && uploadPurpose === 'entity:media') {
+        formData.append('entityId', entityId)
+      } else if (scopeProductId) {
+        formData.append('productId', scopeProductId)
       }
 
       const response = await fetch('/api/uploads', { method: 'POST', body: formData })
@@ -105,7 +121,7 @@ export function GenerativeGalleryStrip({
         scope,
         pageSlug,
         fieldId,
-        entityId,
+        entityId: entityId || scopeProductId,
         url: payload.url,
         contentType: payload.contentType || file.type,
         fileName: file.name,
@@ -230,30 +246,28 @@ export function GenerativeGalleryStrip({
                 coverMode ? 'aspect-[1200/630]' : 'aspect-square',
               )}
             />
-            <div className="absolute right-2 top-2 flex gap-1">
-              <Button
-                type="button"
-                size="icon"
-                variant="secondary"
-                className="h-8 w-8"
-                disabled={pending}
-                onClick={() => openPicker(primary.id)}
-                aria-label={t('replace')}
-              >
-                <Replace className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="secondary"
-                className="h-8 w-8"
-                disabled={pending}
-                onClick={() => handleDelete(primary)}
-                aria-label={t('delete')}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              className="absolute left-2 top-2 h-8 gap-1 px-2"
+              disabled={pending}
+              onClick={() => openPicker(primary.id)}
+              aria-label={t('replace')}
+            >
+              <ImageUp className="h-4 w-4" />
+              {t('replace')}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="absolute right-2 top-2 h-8 gap-1 px-2"
+              disabled={pending}
+              onClick={() => handleDelete(primary)}
+              aria-label={t('delete')}
+            >
+              <Trash2 className="h-4 w-4" />
+              {t('delete')}
+            </Button>
           </div>
 
           {coverMode ? (
@@ -261,7 +275,7 @@ export function GenerativeGalleryStrip({
           ) : null}
 
           {items.length > 0 ? (
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-8 gap-2">
               {items.map((item) => (
                 <div key={item.id} className="relative">
                   <button

@@ -10,18 +10,22 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import RingRightRailLayout from '@/components/layout/ring-right-rail-layout'
 import { DavinciCenterPane } from '@/components/layout/davinci-center-pane'
+import { VendorDraftChatPanel } from '@/features/store/components/vendor-draft-chat-panel'
+import { VendorProductDraftProvider } from '@/features/store/context/vendor-product-draft-context'
 import { Sparkles } from 'lucide-react'
 
 interface ProductFormWrapperProps {
   children: React.ReactNode
   locale: string
   mode: 'create' | 'edit'
+  vendorEntity?: { id: string; name?: string } | null
 }
 
 export default function ProductFormWrapper({
   children,
   locale,
   mode,
+  vendorEntity,
 }: ProductFormWrapperProps) {
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
@@ -76,19 +80,35 @@ export default function ProductFormWrapper({
     [mode, goToGuide],
   )
 
-  if (!mounted) {
-    return <div className="min-h-[40vh]">{children}</div>
-  }
+  const draftRail = vendorEntity?.id ? (
+    <div className="flex h-[calc(100dvh-2.5rem)] min-h-0 flex-col">
+      <VendorDraftChatPanel className="min-h-0 flex-1" />
+    </div>
+  ) : null
 
-  return (
+  const layout = (
     <RingRightRailLayout
       showRightRail
       flushCenterPane
       isOpen={rightSidebarOpen}
       onToggle={setRightSidebarOpen}
-      rightRail={rightRail}
+      rightRail={mode === 'create' && draftRail ? draftRail : rightRail}
     >
       <DavinciCenterPane>{children}</DavinciCenterPane>
     </RingRightRailLayout>
   )
+
+  if (!mounted) {
+    return <div className="min-h-[40vh]">{children}</div>
+  }
+
+  if (mode === 'create' && vendorEntity?.id) {
+    return (
+      <VendorProductDraftProvider vendorEntityId={vendorEntity.id} vendorName={vendorEntity.name}>
+        {layout}
+      </VendorProductDraftProvider>
+    )
+  }
+
+  return layout
 }

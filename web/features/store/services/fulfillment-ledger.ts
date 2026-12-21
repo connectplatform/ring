@@ -13,6 +13,8 @@ export type WarehouseAvailability = {
   active: boolean
   available: number
   isDefault?: boolean
+  /** Lower numbers are tried sooner, after the default warehouse. */
+  priority?: number
 }
 
 export type WarehouseAction =
@@ -103,7 +105,12 @@ export function pickFulfillmentWarehouse(input: {
   }
   const rest = warehouses
     .filter((row) => row.id !== preferred?.id)
-    .sort((a, b) => a.code.localeCompare(b.code))
+    .sort((a, b) => {
+      const aRank = Number.isFinite(a.priority) ? Number(a.priority) : Number.POSITIVE_INFINITY
+      const bRank = Number.isFinite(b.priority) ? Number(b.priority) : Number.POSITIVE_INFINITY
+      if (aRank !== bRank) return aRank - bRank
+      return a.code.localeCompare(b.code)
+    })
   const match = rest.find((row) => row.available >= input.quantity)
   if (!match) return null
   return { warehouseId: match.id, storeId: match.storeId }
@@ -210,6 +217,36 @@ export function isStaleShipmentIntent(at: unknown, now = Date.now()): boolean {
   const parsed = Date.parse(at)
   if (!Number.isFinite(parsed)) return true
   return now - parsed >= STALE_SHIPMENT_INTENT_MS
+}
+
+/** ReadyToShip and unknown labels can still be deleted. In-transit and delivered cannot. */
+export function shipmentIsBeforePickup(status?: string): boolean {
+  const value = (status || '').trim().toLowerCase()
+  if (!value || value === 'readytoship' || value === 'accepted' || value === 'created' || value === 'draft') {
+    return true
+  }
+  const moving = [
+    'received',
+    'intransit',
+    'in transit',
+    'on the way',
+    'delivered',
+    'picked',
+    'departed',
+    'arrived',
+    'returned',
+    'refus',
+    'issued',
+  ]
+  return !moving.some((word) => value.includes(word))
+}
+
+export function carrierReturnMode(status?: string): 'resellable' | 'damaged' | null {
+  const value = (status || '').trim().toLowerCase()
+  if (!value) return null
+  if (value.includes('damage')) return 'damaged'
+  if (value.includes('return') || value.includes('refus')) return 'resellable'
+  return null
 }
 
 export function novaPostClientOrder(orderId: string, warehouseId: string): string {

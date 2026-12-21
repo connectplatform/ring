@@ -27,6 +27,8 @@ interface MessageBubbleProps {
   isOwn: boolean
   currentUserId?: string
   showAvatar?: boolean
+  /** Agent rail: no avatar column, name stays, bubble uses the freed width. */
+  compact?: boolean
   onEditAction?: (messageId: string) => void
   onDeleteAction?: (messageId: string) => void
   onReplyAction?: (message: Message) => void
@@ -92,6 +94,7 @@ export function MessageBubble({
   isOwn,
   currentUserId,
   showAvatar = true,
+  compact = false,
   onEditAction,
   onDeleteAction,
   onReplyAction,
@@ -134,7 +137,7 @@ export function MessageBubble({
       )}
     >
       {/* Avatar for received messages */}
-      {!isOwn && showAvatar && (
+      {!isOwn && showAvatar && !compact && (
         <div className="flex-shrink-0 mr-2">
           <div className="h-8 w-8 rounded-full overflow-hidden bg-primary text-primary-foreground flex items-center justify-center text-sm">
             {message.senderAvatar ? (
@@ -152,10 +155,17 @@ export function MessageBubble({
         </div>
       )}
 
-      <div className={cn("max-w-xs lg:max-w-md", isOwn ? "ml-12" : "mr-12")}>
-        {/* Sender name for received messages */}
+      <div
+        className={cn(
+          compact
+            ? isOwn
+              ? "ml-0 max-w-full"
+              : "min-w-0 max-w-full flex-1"
+            : cn("max-w-xs lg:max-w-md", isOwn ? "ml-12" : "mr-12"),
+        )}
+      >
         {!isOwn && (
-          <div className="text-xs text-muted-foreground mb-1 ml-3">
+          <div className={cn("mb-0.5 text-xs text-muted-foreground", compact ? "ml-1" : "ml-3")}>
             {message.senderName}
           </div>
         )}
@@ -171,14 +181,15 @@ export function MessageBubble({
           {/* Message bubble */}
           <div
             className={cn(
-              "rounded-lg px-3 py-2 text-sm break-words relative",
+              "relative break-words rounded-lg text-sm",
+              compact ? "px-2.5 py-1.5" : "px-3 py-2",
               isOwn
                 ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground"
+                : "bg-muted text-foreground"
             )}
           >
             {/* Message content */}
-            <div className="pr-6">
+            <div className={compact ? "pr-4" : "pr-6"}>
               {renderInteractiveWidget({
                 message,
                 isOwn,

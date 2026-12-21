@@ -207,6 +207,7 @@ export const ROUTES = {
   CONTACT_DELETE: (id: string, locale: Locale = defaultLocale) => withLocale(locale, `/contacts/${id}/delete`),
   CONTACTS: (locale: Locale = defaultLocale) => withLocale(locale, '/contacts'),
   DOCS: (locale: Locale = defaultLocale) => withLocale(locale, '/docs'),
+  DOCS_FEATURES: (locale: Locale = defaultLocale) => withLocale(locale, '/docs/features'),
   DAO: (locale: Locale = defaultLocale) => withLocale(locale, '/dao'),
   DAO_POOL: (slug: string, locale: Locale = defaultLocale) =>
     withLocale(locale, `/dao/${encodeURIComponent(slug)}`),

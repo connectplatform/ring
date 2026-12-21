@@ -4,7 +4,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { Locale } from '@/i18n/shared'
 import { useStore } from '@/features/store/context'
-import { useTranslations } from 'next-intl'
+import { useMessages, useTranslations } from 'next-intl'
+import { Filter } from 'lucide-react'
+import { localizeStoreCategory } from '@/lib/store-category-display'
 import { DEFAULT_STORE_FILTERS, type StoreFilterState } from '@/lib/store-constants'
 import type { CatalogPriceBounds } from '@/lib/store-price-range'
 import type { NicheFacet } from '@/features/store/niche/niche-facets'
@@ -17,8 +19,8 @@ import {
 import { productCardImageSrc } from '@/features/store/components/product-card'
 import { useCursorFeed } from '@/hooks/use-cursor-feed'
 import { buildFilterFingerprint } from '@/lib/pagination/filter-fingerprint'
-import { RingBreadcrumbs } from '@/components/common/ring-breadcrumbs'
-import { useStoreHrefs } from '@/features/store/context/store-surface-context'
+import FloatingSortButton from '@/components/common/floating-sort-button'
+import { getNicheSortOptions } from '@/features/store/niche/niche-sort'
 import { markStoreListLeft, rememberStoreListLocation } from '@/lib/pagination/store-list-return'
 
 interface StorePageClientProps {
@@ -27,6 +29,8 @@ interface StorePageClientProps {
   onPriceRangeUpdate?: (bounds: CatalogPriceBounds) => void
   onNicheFacetsUpdate?: (facets: NicheFacet[] | null) => void
   filters?: StoreFilterState
+  onOpenFilters?: () => void
+  onSortChange?: (sortBy: string) => void
 }
 
 export default function StorePageClient({
@@ -35,8 +39,9 @@ export default function StorePageClient({
   onPriceRangeUpdate,
   onNicheFacetsUpdate,
   filters: parentFilters,
+  onOpenFilters,
+  onSortChange,
 }: StorePageClientProps) {
-  const storeHrefs = useStoreHrefs(locale)
   // useTransition to batch state updates and avoid excessive renders when updating filters
   const [, startTransition] = useTransition()
 
@@ -45,6 +50,13 @@ export default function StorePageClient({
 
   // Translations for the 'store' module
   const t = useTranslations('modules.store')
+  const tSort = useTranslations('modules.store.sort')
+  const messages = useMessages()
+  const categoryTitle = (parentFilters?.categories ?? [])
+    .map((slug) => localizeStoreCategory(messages, slug))
+    .filter((name): name is string => Boolean(name))
+    .join(', ')
+  const feedTitle = (parentFilters?.search ?? '').trim() || categoryTitle
 
   // Memoize filters object, fallback to default if none provided
   const filters = useMemo(() => parentFilters || DEFAULT_STORE_FILTERS, [parentFilters])
@@ -260,16 +272,32 @@ export default function StorePageClient({
   // Main rendering logic
   return (
     <NicheCatalogView>
-    <div>
-      {/* Header/title row */}
-      <div className="mb-6 space-y-3">
-        <RingBreadcrumbs items={[{ label: t('title'), href: storeHrefs.store }]} />
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="sticky top-0 z-20 -mx-3 mb-2 flex items-center gap-2 bg-gradient-to-b from-background via-background/80 to-transparent px-3 py-2 backdrop-blur-md sm:-mx-4 sm:px-4">
+        <button
+          type="button"
+          onClick={onOpenFilters}
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary/90"
+        >
+          <Filter className="h-4 w-4 stroke-current" aria-hidden />
+          {t('product.filterAction')}
+        </button>
+        <h1 className="min-w-0 truncate text-base font-medium text-foreground">{feedTitle}</h1>
+        <div className="min-w-2 flex-1" />
+        <FloatingSortButton
+          currentSort={filters.sortBy}
+          onSortChange={onSortChange}
+          menuPlacement="down"
+          className="h-11 w-11"
+          iconClassName="h-5 w-5"
+          options={getNicheSortOptions()?.map((option) => ({
+            value: option.value,
+            label: tSort(option.labelKey),
+          }))}
+        />
       </div>
 
-      <div className="@container/inventory">
+      <div className="@container/inventory min-h-0 flex-1 overflow-y-auto">
       {/* Product grid; show skeletons when loading and nothing loaded; otherwise, show products */}
       {loading && items.length === 0 ? (
         <div className={NICHE_CATALOG_GRID_CLASS}>
@@ -292,9 +320,7 @@ export default function StorePageClient({
           noPhotoLabel={t('sectionNoPhoto')}
         />
       )}
-      </div>
 
-      {/* Inline loader when fetching more on scroll */}
       {loading && items.length > 0 && (
         <div className="flex justify-center py-8">
           <div className="flex items-center gap-2 text-muted-foreground">
@@ -304,8 +330,8 @@ export default function StorePageClient({
         </div>
       )}
 
-      {/* Sentinel element for infinite scroll intersection observer */}
       {hasMore && <div ref={sentinelRef} className="h-10" />}
+      </div>
     </div>
     </NicheCatalogView>
   )

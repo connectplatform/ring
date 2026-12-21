@@ -1,56 +1,56 @@
 {
-  "title": "Sonoratek LLC — publisher of Connect Platform & Ring",
-  "description": "Sonoratek LLC (Tempe, Arizona) publishes Connect Platform — an enterprise Erlang ASN.1/BERT realtime backend — and Ring, the open-source webOS that runs on Connect, Firebase, Supabase, Vercel, and k8s/Postgres.",
+  "title": "Andriy Sorokin — publisher of Ring",
+  "description": "Andriy Sorokin from Cherkasy, Ukraine, invented the NODUS knowledge-graph method, created the LegioX library, and used those methods to write Ring: a free webOS for every community, town, city, school, or movement.",
   "hero": {
-    "description": "Sonoratek LLC is the publisher behind Connect Platform and Ring. Connect delivers commercial-grade Erlang realtime infrastructure; Ring is the open-source webOS that puts enterprise-class software within reach of every founder on the planet."
+    "description": "Andriy Sorokin is a private publisher from Cherkasy, Ukraine. He invented NODUS, built LegioX, and wrote Ring so any community can gather and grow its own microsocial network in a modern React app. The product idea and IP are held by Andriy Sorokin as a private person (or FOP Andriy Sorokin for any business ventures related to it, if required), with a backup option to use Sonoratek LLC, Phoenix, Arizona, or Trinity Ukraine, Cherkasy, Ukraine, for exclusive cases where his FOP, his private person, or crypto accounts do not suffice."
   },
   "badges": {
     "openSource": "Open Source",
     "aiPowered": "AI-Orchestrated",
-    "weaponOfPeace": "Enterprise webOS"
+    "weaponOfPeace": "Community webOS"
   },
   "sections": {
     "origin": {
-      "title": "Who we are",
-      "subtitle": "IT pathfinding from Phoenix Valley since 2013 — Connect for the wire, Ring for the product surface",
+      "title": "Who is Andriy Sorokin?",
+      "subtitle": "Inventor and publisher of Ring from Cherkasy, Ukraine, building a free open-source webOS for communities that want their own living network.",
       "stories": {
         "crisis": {
-          "title": "Connect Platform",
-          "description": "Connect Platform is Sonoratek’s commercial Erlang backend for high-availability enterprise workloads. It speaks ASN.1/BERT on the wire, and is built around OTP GenServer processes, pub/sub fan-out, durable snapshots, and other commercial-grade standards — the same class of realtime fabric used when Firebase-style latency is not enough."
+          "title": "NODUS knowledge graphs",
+          "description": "NODUS is the knowledge-graph method Andriy invented: a way to turn any body of knowledge into a searchable graph for finding, comparing, and retrieving what matters."
         },
         "liberation": {
-          "title": "Ring webOS",
-          "description": "Ring is the open-source webOS that runs on Connect, Firebase, Supabase, Vercel, and k8s/Postgres. One white-label stack — entities, opportunities, store, messaging, wallet, docs — so founders ship niche products without rebuilding the platform from scratch."
+          "title": "LegioX library",
+          "description": "LegioX is the open library he created so agents and people can keep a project knowledgebase, search it, and use it while they build."
         },
         "gratitude": {
-          "title": "Sonoratek LLC",
-          "description": "Based in Tempe / Phoenix Valley, Arizona (1127 E Curry Rd #6, Tempe, AZ 85281), Sonoratek has helped companies automate, stay in the cloud, and ship digital products for over a decade. We publish Connect for enterprise realtime and Ring so every founder can operate with enterprise-class software."
+          "title": "Ring, the free Platform",
+          "description": "Using NODUS and LegioX, he wrote Ring: a free Platform and webOS for every community, town, city, school, or movement on the planet, so people can gather and grow their own microsocial network in their own 2026-modern React-powered app."
         }
       }
     },
     "mission": {
-      "title": "Our mission",
-      "subtitle": "Enterprise-class software for every founder",
-      "visionLabel": "Our vision:",
-      "vision": "Connect carries the hard realtime path; Ring clones compose the product surface — AI-orchestrated, white-label, and deployable wherever the founder already runs.",
+      "title": "My mission",
+      "subtitle": "A free modern app for every community that wants its own network",
+      "visionLabel": "My vision:",
+      "vision": "Every community, town, city, school, and movement can run its own Ring app — a living microsocial network for gathering, deciding, and growing together.",
       "cards": {
         "unite": {
-          "title": "Realtime that scales",
-          "description": "Connect’s Erlang OTP stack — GenServer, pub/sub, snapshots, ASN.1/BERT — keeps high-concurrency collaboration fast and predictable for enterprise workloads."
+          "title": "Gather the community",
+          "description": "Members meet in one place: profiles, groups, news, and conversations that belong to their own network, not a rented feed."
         },
         "democratize": {
-          "title": "webOS for founders",
-          "description": "Ring packages marketplace, community, wallet, and AI-matching modules as an open-source webOS you can clone, customize, and host on Connect or commodity clouds."
+          "title": "Grow together",
+          "description": "Opportunities, matching, and shared work help a town, school, or movement find the right people and keep the network alive."
         },
         "endDeficit": {
-          "title": "No privilege tax",
-          "description": "Enterprise patterns should not be reserved for Fortune 500 budgets. Ring + Connect close the gap between a founder’s idea and production-grade software."
+          "title": "Own the app",
+          "description": "Ring is free to clone and run. A community keeps its own 2026-modern React-powered app instead of waiting on someone else's platform."
         }
       }
     },
     "impact": {
       "title": "Deployments in the wild",
-      "subtitle": "Ring clones powered by Sonoratek’s publishing stack",
+      "subtitle": "Ring-powered communities already gathering in their own apps",
       "stats": {
         "deployments": "Ring Deployments",
         "value": "Economic Value Created",
@@ -61,54 +61,54 @@
         "title": "Success stories",
         "story1": {
           "name": "GreenFood Organic Food Marketplace",
-          "description": "Multi-vendor marketplace for organic food products, with DAAR native crypto currency, vendor ERP system with zero warehouse"
+          "description": "A multi-vendor marketplace where a food community lists products, talks, and trades in its own Ring app."
         },
         "story2": {
-          "name": "SubiWorx Auto Parts Marketplace",
-          "description": "Independent network of Subaru enthusiasts, with opportunity feed for custom builds, used cars and parts listings and chat"
+          "name": "Cherkasy App",
+          "description": "A city app for finding and sharing places, events, and promotions, with chat around a living local map."
         },
         "story3": {
           "name": "Pet Friend App",
-          "description": "Pet-friendly app for finding and sharing places, events, and promotions, with chat by pet-friendly maps"
+          "description": "A pet-friendly community for finding and sharing places, events, and promotions, with chat on the map."
         }
       },
       "democratization": {
-        "title": "Sovereignty by technology",
-        "description": "Ring gives founders technological independence: evolve the platform from ring-config and modules, not from a vendor roadmap. Connect stays the optional enterprise realtime backbone when HA and fan-out matter.",
-        "quote": "Connect for commercial-grade Erlang realtime. Ring for the open-source webOS every founder can run on Connect, Firebase, Supabase, Vercel, or k8s/Postgres."
+        "title": "A network of one's own",
+        "description": "Ring lets a community keep its own app and its own knowledge. The network grows from the people who gather there, not from a vendor roadmap.",
+        "quote": "NODUS for the knowledge. LegioX for the library. Ring for the free webOS every community can run as its own modern app."
       }
     },
     "future": {
       "title": "Future vision",
-      "description": "Ask your Ring instance to add a capability in plain language — watch modules, contracts, and UI land with AI orchestration. Connect keeps the realtime path enterprise-ready while Ring evolves the product surface.",
-      "roadmapLabel": "This is our roadmap:",
-      "roadmap": "From manual platform builds to AI-orchestrated white-label clones. From single-cloud lock-in to Connect + Firebase + Supabase + Vercel + k8s/Postgres. From scarce enterprise tooling to abundance for founders.",
+      "description": "Ask your Ring instance to add a capability in plain language, then watch the community app grow. The same knowledge methods that shaped Ring keep each network able to learn and extend itself.",
+      "roadmapLabel": "This is the roadmap:",
+      "roadmap": "From rented social feeds to a community's own microsocial network. From one-size platforms to a free Ring app for every town, school, and movement. From scarce tools to a modern React webOS anyone can gather in.",
       "features": {
         "autonomous": {
-          "title": "AI autonomous evolution",
-          "description": "Platforms that extend themselves from natural-language requirements"
+          "title": "Apps that can grow",
+          "description": "A community can ask for a new capability and see the app extend itself"
         },
         "learning": {
-          "title": "Inter-platform learning",
-          "description": "Ring instances share patterns so the next clone starts further ahead"
+          "title": "Shared learning",
+          "description": "Ring networks share patterns so the next community starts further ahead"
         },
         "adaptation": {
-          "title": "Realtime adaptation",
-          "description": "Product surfaces that evolve with usage while Connect holds the HA wire"
+          "title": "Living networks",
+          "description": "The app evolves with the people who gather there"
         }
       }
     }
   },
   "thankYou": {
-    "title": "Build with us",
-    "subtitle": "Connect for the wire. Ring for the product. Sonoratek as publisher.",
-    "description": "Whether you need Erlang-grade realtime for enterprise workloads or an open-source webOS to launch a niche platform, Sonoratek publishes both: Connect Platform and Ring — so founders ship enterprise-class software without rebuilding the stack.",
-    "slogan": "Enterprise-class software for every founder",
-    "message": "Sonoratek LLC · Tempe, Arizona · Connect Platform + Ring\nPublished for founders who refuse to settle for consumer-grade stacks."
+    "title": "Build with Ring",
+    "subtitle": "NODUS for knowledge. LegioX for the library. Ring for the community app.",
+    "description": "If your community, town, city, school, or movement wants its own microsocial network, Ring is the free Platform to gather and grow it in a modern React-powered app.",
+    "slogan": "A free webOS for every community",
+    "message": "Andriy Sorokin · Cherkasy, Ukraine · Ring Platform\nPublished for communities that want their own living network."
   },
   "founders": {
     "contactTitle": "Founder & publisher",
-    "contactSubtitle": "Ray Sorkin — Connect Platform architect, Sonoratek LLC"
+    "contactSubtitle": "Andriy Sorokin — inventor of NODUS, creator of LegioX, author of Ring"
   },
   "actions": {
     "cloneRing": "Clone Ring Now",
@@ -116,20 +116,20 @@
     "viewSource": "View Source Code"
   },
   "sidebar": {
-    "publisher_title": "Sonoratek LLC — publisher",
-    "publisher_desc": "Publisher of Connect Platform (Erlang ASN.1/BERT) and Ring open-source webOS. Tempe, Arizona.",
+    "publisher_title": "Andriy Sorokin — publisher",
+    "publisher_desc": "Private publisher from Cherkasy, Ukraine. Inventor of NODUS, creator of LegioX, author of the free Ring Platform.",
     "quick_actions": "Get started",
     "clone_hint": "install.sh → ring-config → first deploy",
     "tokens_hint": "RING utility token & membership economics",
     "source_hint": "connectplatform/ring on GitHub",
     "help_title": "Documentation",
-    "help_desc": "Clone Ring, customize ring-config.json, and deploy your white-label instance.",
+    "help_desc": "Clone Ring, customize ring-config.json, and deploy your community app.",
     "view_docs": "Open documentation",
     "docs_hint": "Architecture, modules, and deployment guides",
     "impact": {
-      "deployments": "Active Ring clones and white-label communities",
-      "value": "Economic value unlocked across deployments",
-      "benefiting": "People reached through Ring-powered platforms",
+      "deployments": "Active Ring clones and community networks",
+      "value": "Value unlocked across community deployments",
+      "benefiting": "People reached through Ring-powered apps",
       "countries": "Countries with live or pilot Ring instances"
     },
     "flow": {

@@ -8,7 +8,7 @@ import { supportedLocales } from '@/i18n/shared'
 import { setupResourcePreloading } from '@/lib/preload/setup'
 import { pathnameWithoutLocale } from '@/lib/seo-metadata'
 import { isLoginPath } from '@/lib/pathname-without-locale'
-import { buildMessages } from '@/lib/i18n'
+import { loadRequestMessages, readRequestPathname } from '@/lib/i18n/load-request-messages'
 import { LocaleAppChrome } from '@/components/layout/locale-app-chrome'
 import { LocaleLayoutFallback } from '@/components/layout/locale-layout-fallback'
 
@@ -58,16 +58,17 @@ async function LocaleLayoutInner({
   setRequestLocale(validLocale)
 
   const headersList = await headers()
-  const hreflangPath = pathnameWithoutLocale(headersList.get('x-pathname') ?? '/')
+  const requestPath = await readRequestPathname()
+  const hreflangPath = pathnameWithoutLocale(requestPath ?? headersList.get('x-pathname') ?? '/')
   const isLoginShell = isLoginPath(hreflangPath)
 
   if (!isLoginShell) {
     setupResourcePreloading()
   }
 
-  // Login stays on a small bundle (pages + auth). Other routes keep the full corpus
-  // so client navigations do not refetch messages.
-  const messages = await buildMessages(validLocale, isLoginShell ? 'auth' : 'full')
+  // First paint ships the path scope only. Soft navigations reuse this layout
+  // (Next.js Client Cache), so I18nProvider fetches missing scopes on demand.
+  const { messages, scope } = await loadRequestMessages(validLocale, requestPath)
 
   // Determine if user is in the /account section; set shell variant accordingly
   const isAccountShell =
@@ -78,6 +79,7 @@ async function LocaleLayoutInner({
     <LocaleAppChrome
       locale={validLocale}
       messages={messages}
+      messageScope={scope}
       hreflangPath={hreflangPath}
       variant={isLoginShell ? 'login' : isAccountShell ? 'minimal' : 'full'}
     >

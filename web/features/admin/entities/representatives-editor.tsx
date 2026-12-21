@@ -10,7 +10,7 @@ import { UserPicker } from '@/features/admin/entities/user-picker'
 
 export type RepresentativeDraft = {
   userId: string
-  role: 'ADMIN' | 'MEMBER'
+  role: 'ADMIN' | 'MEMBER' | 'warehouse-manager'
   user: AdminUserLite
 }
 
@@ -32,7 +32,7 @@ export function RepresentativesEditor({
   const t = useEntitiesAdminT()
   const [adding, setAdding] = useState(false)
 
-  const setRole = (userId: string, role: 'ADMIN' | 'MEMBER') => {
+  const setRole = (userId: string, role: 'ADMIN' | 'MEMBER' | 'warehouse-manager') => {
     onChange(value.map((entry) => (entry.userId === userId ? { ...entry, role } : entry)))
   }
 
@@ -53,7 +53,9 @@ export function RepresentativesEditor({
               </div>
               <Select
                 value={entry.role}
-                onValueChange={(role) => setRole(entry.userId, role as 'ADMIN' | 'MEMBER')}
+                onValueChange={(role) =>
+                  setRole(entry.userId, role as 'ADMIN' | 'MEMBER' | 'warehouse-manager')
+                }
                 disabled={disabled}
               >
                 <SelectTrigger className="w-36" aria-label={t('representativeRole')}>
@@ -62,6 +64,7 @@ export function RepresentativesEditor({
                 <SelectContent>
                   <SelectItem value="ADMIN">{t('roleAdmin')}</SelectItem>
                   <SelectItem value="MEMBER">{t('roleMember')}</SelectItem>
+                  <SelectItem value="warehouse-manager">{t('roleWarehouseManager')}</SelectItem>
                 </SelectContent>
               </Select>
               <Button

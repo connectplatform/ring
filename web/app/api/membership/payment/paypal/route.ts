@@ -8,6 +8,7 @@ import { getLiveMemberMainCurrencyTierForPeriod } from '@/lib/membership/pricing
 import { getPayPalGatewayCurrency } from '@/lib/payments/processors/paypal-client'
 import { convertFromMainCurrency } from '@/lib/ring-oracle'
 import { membershipApiPaymentBodySchema } from '@/lib/zod/membership-schemas'
+import { getSiteBaseUrl } from '@/lib/ring-config-core'
 
 /**
  * PayPal membership payment — shared membership API body schema.
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, ...renewal })
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://ring-platform.org'
+    const baseUrl = getSiteBaseUrl()
     const returnUrl = `${baseUrl}/membership/manage?status=paypal_return`
 
     const sub = await SubscriptionConductor.createSubscription({

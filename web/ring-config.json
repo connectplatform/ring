@@ -320,13 +320,11 @@
   "navigation": {
     "platformMenu": {
       "items": [
-        "opportunities",
-        "entities",
-        "store",
-        "nft",
-        "games",
         "news",
-        "docs"
+        "features",
+        "docs",
+        "opportunities",
+        "orders"
       ]
     },
     "userMenu": {
@@ -459,10 +457,16 @@
     "phone": "+1",
     "email": "website@ring-platform.org"
   },
+  "security": {
+    "cors": {
+      "allowedOrigins": [],
+      "allowCredentials": true
+    }
+  },
   "seo": {
     "siteName": "Ring Platform",
     "twitterHandle": "@sonoratek",
-    "ogImage": "/images/og-ring-platform-1200x630.jpg"
+    "ogImage": "/og-ring-platform-1200x630.jpg"
   },
   "social": {
     "github": "https://github.com/connectplatform/ring-platform",
@@ -547,8 +551,8 @@
   },
   "founders": {
     "primary": {
-      "firstName": "Ray",
-      "lastName": "Sorkin",
+      "firstName": "Andriy",
+      "lastName": "Sorokin",
       "nickname": "Ray",
       "photoAvatar": "/images/insight.jpg",
       "xUsername": "ray_sorkin",
@@ -561,9 +565,9 @@
           "desc": "ConnectPlatform binary broker and Open-source Ring ecosystem on GitHub — digitalization for interest groups and communities since 2013."
         },
         {
-          "uri": "https://sonoratek.com",
-          "name": "Sonoratek LLC",
-          "desc": "Legal publisher of Ring Platform — IT pathfinding, automation, and cloud services in Tempe, Arizona since 2015."
+          "uri": "https://github.com/connectplatform/ring",
+          "name": "Ring Platform",
+          "desc": "Free open-source webOS by Andriy Sorokin from Cherkasy, Ukraine — NODUS, LegioX, and Ring for every community network."
         },
         {
           "uri": "https://ringdom.org",

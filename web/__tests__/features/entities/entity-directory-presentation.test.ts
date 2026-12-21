@@ -4,6 +4,7 @@ import {
   entityDirectoryInitial,
   entityDirectoryTypeLabel,
   parseEntityGalleryField,
+  removedGalleryFileUrls,
   parseEntityLogoField,
   submittedEntityLocation,
   submittedEntityType,
@@ -20,6 +21,26 @@ describe('entity directory presentation', () => {
     const lookup = (key: string) => (key === 'types.technologySoftware' ? 'Technology' : undefined)
     expect(entityDirectoryTypeLabel('vendor-store', lookup)).toBe('vendor-store')
     expect(entityDirectoryTypeLabel('technologySoftware', lookup)).toBe('Technology')
+  })
+
+  it('uses a vendor-store translation when the locale provides one', () => {
+    const lookup = (key: string) => (key === 'types.vendor-store' ? 'Магазин' : undefined)
+    expect(entityDirectoryTypeLabel('vendor-store', lookup)).toBe('Магазин')
+  })
+
+  it('returns only gallery urls removed by the save, keeping the logo and store logo', () => {
+    const previous = [
+      { description: '', url: 'https://cdn.example/files/old' },
+      { description: '', url: 'https://cdn.example/files/logo' },
+      { description: '', url: 'https://cdn.example/files/kept' },
+    ]
+    const next = [{ description: '', url: 'https://cdn.example/files/kept' }]
+    expect(
+      removedGalleryFileUrls(previous, next, [
+        'https://cdn.example/files/logo',
+        'https://cdn.example/files/store',
+      ]),
+    ).toEqual(['https://cdn.example/files/old'])
   })
 
   it('prefers canonical copy and falls back to vendor fields only when they are absent', () => {

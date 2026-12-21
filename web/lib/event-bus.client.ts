@@ -17,6 +17,8 @@ type EventMap = {
 
   /** Open opportunity type picker — shared AddOpportunityFsModal host (all viewports). */
   'opportunity:open-type-selector': Record<string, never>;
+  /** Open the mobile platform-menu fs-modal after overflow left the bottom bar. */
+  'platform-menu:open': Record<string, never>;
 };
 
 type EventKey = keyof EventMap;

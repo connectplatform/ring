@@ -5,6 +5,8 @@
   "contactInformation": "Kontaktinformationen",
   "phoneLabel": "Telefon",
   "emailLabel": "E-Mail",
+  "hoursLabel": "Öffnungszeiten",
+  "noscriptLead": "JavaScript ist aus. Sie können das Formular unten trotzdem senden oder die Kontaktdaten auf dieser Seite nutzen.",
   "faq": "Häufig gestellte Fragen",
   "partners": "Unsere Partner",
   "loadingForm": "Kontaktformular wird geladen…",

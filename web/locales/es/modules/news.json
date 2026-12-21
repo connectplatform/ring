@@ -99,6 +99,18 @@
     "moreTags": "+{count} más"
   },
   "sidebar": {
+    "author": "Autor",
+    "contents": "Contenido",
+    "share": "Compartir",
+    "similar": "Artículos similares",
+    "emailPlaceholder": "Tu correo",
+    "subscribed": "¡Suscripción correcta!",
+    "checkEmail": "Revisa tu correo para confirmar.",
+    "noSpam": "Sin spam. Cancela cuando quieras.",
+    "statistics": "Estadísticas",
+    "views": "Vistas",
+    "likes": "Me gusta",
+    "linkCopied": "¡Enlace copiado!",
     "trending": "Tendencias",
     "popularThisWeek": "Artículos más populares de esta semana",
     "newsletter": "Boletín",

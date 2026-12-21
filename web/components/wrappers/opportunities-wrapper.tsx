@@ -144,6 +144,7 @@ export default function OpportunitiesWrapper({
         flushCenterPane
         isOpen={rightSidebarOpen}
         onToggle={setRightSidebarOpen}
+        toggleOptions={{ placement: 'corner' }}
         rightRail={rightRail}
       >
         {listContent}

@@ -65,6 +65,8 @@ interface StoreFiltersPanelPropsWithPersisted extends StoreFiltersPanelProps {
   catalogPriceBounds?: CatalogPriceBounds | null
   /** Full-catalog facets from getStoreProducts. Null until the pack publishes them. */
   nicheFacets?: NicheFacet[] | null
+  /** `sheet` splits categories and the other filters into two full-height columns. */
+  presentation?: 'stack' | 'sheet'
 }
 
 // Main component for store filter panel, managing all local state and notification of filter changes
@@ -77,6 +79,7 @@ export default function StoreFiltersPanel({
   persistedFilters,
   catalogPriceBounds,
   nicheFacets,
+  presentation = 'stack',
 }: StoreFiltersPanelPropsWithPersisted) {
   // Next-intl translation object
   const t = useTranslations('modules.store')
@@ -291,11 +294,29 @@ export default function StoreFiltersPanel({
     })
   }, [])
 
-  // TODO: Replace <div> layout with <section><header><main> for better semantics and accessibility.
+  const categoryList = (
+    <div className="grid grid-cols-1 gap-2 pb-4">
+      {productCategories.map((category) => {
+        const isSelected = filters.categories.includes(category)
+        return (
+          <Button
+            key={category}
+            variant={isSelected ? 'default' : 'outline'}
+            size="sm"
+            className="h-auto w-full justify-start p-2"
+            onClick={() => toggleCategory(category)}
+          >
+            {getCategoryIcon(category)}
+            <span className="ml-2 text-xs">{localizeStoreCategory(messages, category)}</span>
+          </Button>
+        )
+      })}
+    </div>
+  )
 
   return (
-    <div className="flex flex-col relative min-h-0 text-foreground">
-      {/* Fixed Header - filter label and count */}
+    <div className="relative flex min-h-0 flex-col text-foreground">
+      {presentation !== 'sheet' ? (
       <div className="sticky top-0 z-10 -mx-1 flex-shrink-0 bg-background/95 px-1 pb-4 backdrop-blur-sm">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -325,9 +346,21 @@ export default function StoreFiltersPanel({
           )}
         </p>
       </div>
+      ) : null}
 
-      {/* Scrollable area for filter controls (fills available space) */}
-      <div className="flex-1 overflow-y-auto min-h-0">
+      <div
+        className={cn(
+          'min-h-0 flex-1',
+          presentation === 'sheet' ? 'grid h-full grid-cols-2' : 'overflow-y-auto',
+        )}
+      >
+        {presentation === 'sheet' ? (
+          <div className="min-h-0 overflow-y-auto border-r p-3">
+            <p className="mb-2 text-sm font-medium">{t('filters.categories')}</p>
+            {categoryList}
+          </div>
+        ) : null}
+        <div className={cn(presentation === 'sheet' && 'min-h-0 overflow-y-auto p-3')}>
         <div className="space-y-4">
           <NicheFiltersPanel
             niche={filters.niche}
@@ -477,46 +510,29 @@ export default function StoreFiltersPanel({
 
           <Separator />
 
-          {/* Categories filter with collapsible section (open by default) */}
-          <div className="flex-1 flex flex-col min-h-0">
+          {presentation !== 'sheet' ? (
+          <div className="flex min-h-0 flex-1 flex-col">
             <Collapsible
               open={openSections.has('categories')}
               onOpenChange={() => toggleSection('categories')}
-              className="flex flex-col flex-1 min-h-0"
+              className="flex min-h-0 flex-1 flex-col"
             >
               <CollapsibleTrigger asChild>
-                <Button variant="ghost" className="w-full justify-between p-3 h-auto flex-shrink-0">
+                <Button variant="ghost" className="h-auto w-full flex-shrink-0 justify-between p-3">
                   <span className="text-sm font-medium">{t('filters.categories')}</span>
                   <ChevronDown className={cn(
-                    "h-4 w-4 transition-transform",
-                    openSections.has('categories') && "transform rotate-180"
+                    'h-4 w-4 transition-transform',
+                    openSections.has('categories') && 'rotate-180',
                   )} />
                 </Button>
               </CollapsibleTrigger>
-              <CollapsibleContent className="flex-1 min-h-0 flex flex-col">
-                <div className="flex-1 overflow-y-auto">
-                  {/* TODO: Virtualized list if productCategories is very large */}
-                  <div className="grid grid-cols-1 gap-2 pb-4">
-                    {productCategories.map((category) => {
-                      const isSelected = filters.categories.includes(category)
-                      return (
-                        <Button
-                          key={category}
-                          variant={isSelected ? "default" : "outline"}
-                          size="sm"
-                          className="justify-start h-auto p-2 w-full"
-                          onClick={() => toggleCategory(category)}
-                        >
-                          {getCategoryIcon(category)}
-                          <span className="text-xs ml-2">{localizeStoreCategory(messages, category)}</span>
-                        </Button>
-                      )
-                    })}
-                  </div>
-                </div>
+              <CollapsibleContent className="flex min-h-0 flex-1 flex-col">
+                <div className="flex-1 overflow-y-auto">{categoryList}</div>
               </CollapsibleContent>
             </Collapsible>
           </div>
+          ) : null}
+        </div>
         </div>
       </div>
     </div>

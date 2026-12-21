@@ -42,11 +42,18 @@ const copy: AdminSupermenuCopy = {
 
 const labels = buildModulesAdminLabels((key) => key)
 
-function build(role: string, opts?: { hasVendor?: boolean }) {
+function build(
+  role: string,
+  opts?: {
+    hasVendor?: boolean
+    warehouseMenu?: { isWarehouseManager: boolean; assigned: Array<{ id: string; name: string }> }
+  },
+) {
   return buildAdminSupermenuModel({
     role,
     locale: 'en',
     hasVendor: opts?.hasVendor,
+    warehouseMenu: opts?.warehouseMenu,
     labels,
     copy,
   })
@@ -105,7 +112,7 @@ describe('buildAdminSupermenuModel', () => {
     )
     const commerce = model.groups.find((g) => g.id === 'commerce')!
     const headings = commerce.entries.filter((e) => e.kind === 'heading').map((e) => e.id)
-    expect(headings).toEqual(['vendor-heading', 'ai-crm-heading'])
+    expect(headings).toEqual(['vendor-heading', 'warehouses-heading', 'ai-crm-heading'])
     const settings = commerce.entries.find((e) => e.kind === 'link' && e.id === 'ai-crm-settings')
     expect(settings && settings.kind === 'link' ? settings.href : '').toBe('/admin/crm/settings')
   })
@@ -249,6 +256,26 @@ describe('buildAdminSupermenuModel', () => {
     // Members do not see the Directory group.
     const memberModel = build('member')
     expect(memberModel.groups.some((g) => g.id === 'directory')).toBe(false)
+  })
+
+  it('links warehouses for a vendor without adding a second admin rail', () => {
+    const model = build('member', { hasVendor: true })
+    const ids = leafIds(model.groups)
+    expect(ids).toContain('vendor-stock')
+    expect(ids).toContain('my-warehouses')
+    expect(ids.filter((id) => id === 'my-warehouses')).toHaveLength(1)
+    expect(ids.some((id) => id.startsWith('admin-store-'))).toBe(false)
+  })
+
+  it('shows only warehouse links for a warehouse-manager who is not a member', () => {
+    const model = build('visitor', {
+      warehouseMenu: {
+        isWarehouseManager: true,
+        assigned: [{ id: 'west', name: 'West' }],
+      },
+    })
+    expect(leafIds(model.groups)).toEqual(['my-warehouses', 'assigned-warehouse-west'])
+    expect(model.groups.map((group) => group.id)).toEqual(['commerce'])
   })
 })
 

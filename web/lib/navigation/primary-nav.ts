@@ -29,6 +29,20 @@ export type PrimaryNavDocsOrAdminItem = {
   iconAdmin: string
 }
 
+export type PrimaryNavSponsorOrAdminItem = {
+  id: 'sponsorOrAdmin'
+  kind: 'sponsor-or-admin'
+  sponsorHref: (locale: Locale) => string
+  introHref: (locale: Locale) => string
+  labelKeysSponsor: string[]
+  labelKeysIntro: string[]
+  descriptionKeysIntro: string[]
+  labelKeysAdmin: string[]
+  iconSponsor: string
+  iconIntro: string
+  iconAdmin: string
+}
+
 export type PrimaryNavOverflowItem = {
   id: 'overflow'
   kind: 'overflow-menu'
@@ -39,6 +53,7 @@ export type PrimaryNavOverflowItem = {
 export type PrimaryNavMobileItem =
   | PrimaryNavHrefItem
   | PrimaryNavDocsOrAdminItem
+  | PrimaryNavSponsorOrAdminItem
   | PrimaryNavOverflowItem
 
 export type PrimaryNavManifest = {
@@ -50,60 +65,11 @@ export type PrimaryNavManifest = {
 const BASE_MANIFEST: PrimaryNavManifest = {
   mobile: [
     {
-      id: 'opportunities',
+      id: 'news',
       kind: 'href',
-      href: (locale) => ROUTES.OPPORTUNITIES(locale),
-      labelKeys: ['opportunities'],
-      icon: 'briefcase',
-      activeMatch: 'pathname',
-    },
-    {
-      id: 'entities',
-      kind: 'href',
-      href: (locale) => ROUTES.ENTITIES(locale),
-      labelKeys: ['entities'],
-      icon: 'users',
-      activeMatch: 'pathname',
-    },
-    {
-      id: 'docsOrAdmin',
-      kind: 'docs-or-admin',
-      docsHref: (locale) => ROUTES.DOCS(locale),
-      labelKeysDocs: ['docs'],
-      labelKeysAdmin: ['admin.label'],
-      iconDocs: 'file-text',
-      iconAdmin: 'ellipsis',
-    },
-    {
-      id: 'overflow',
-      kind: 'overflow-menu',
-      labelKeys: ['menu.title'],
-      icon: 'more-horizontal',
-    },
-  ],
-  desktop: [
-    {
-      id: 'entities',
-      kind: 'href',
-      href: (locale) => ROUTES.ENTITIES(locale),
-      labelKeys: ['entities'],
-      icon: 'users',
-      activeMatch: 'pathname',
-    },
-    {
-      id: 'opportunities',
-      kind: 'href',
-      href: (locale) => ROUTES.OPPORTUNITIES(locale),
-      labelKeys: ['opportunities'],
-      icon: 'briefcase',
-      activeMatch: 'pathname',
-    },
-    {
-      id: 'store',
-      kind: 'href',
-      href: (locale) => ROUTES.STORE(locale),
-      labelKeys: ['store'],
-      icon: 'store',
+      href: (locale) => ROUTES.NEWS(locale),
+      labelKeys: ['mainNav.news', 'news', 'news.title'],
+      icon: 'newspaper',
       activeMatch: 'pathname',
     },
     {
@@ -112,6 +78,85 @@ const BASE_MANIFEST: PrimaryNavManifest = {
       href: (locale) => ROUTES.DOCS(locale),
       labelKeys: ['docs', 'sidebar.documentation'],
       icon: 'file-text',
+      activeMatch: 'pathname',
+    },
+    {
+      id: 'sponsorOrAdmin',
+      kind: 'sponsor-or-admin',
+      sponsorHref: (locale) => ROUTES.SUPPORT(locale),
+      introHref: (locale) => ROUTES.INTRO(locale),
+      labelKeysSponsor: ['sidebar.sponsor', 'sidebar.support'],
+      labelKeysIntro: ['sidebar.intro'],
+      descriptionKeysIntro: ['sidebar.introDescription'],
+      labelKeysAdmin: ['admin.label'],
+      iconSponsor: 'heart-handshake',
+      iconIntro: 'compass',
+      iconAdmin: 'ellipsis',
+    },
+    {
+      id: 'profile',
+      kind: 'href',
+      href: (locale) => ROUTES.PROFILE(locale),
+      labelKeys: ['profile'],
+      icon: 'user',
+      activeMatch: 'pathname',
+    },
+  ],
+  desktop: [
+    {
+      id: 'news',
+      kind: 'href',
+      href: (locale) => ROUTES.NEWS(locale),
+      labelKeys: ['mainNav.news', 'news'],
+      icon: 'newspaper',
+      activeMatch: 'pathname',
+    },
+    {
+      id: 'features',
+      kind: 'href',
+      href: (locale) => ROUTES.DOCS_FEATURES(locale),
+      labelKeys: ['sidebar.features'],
+      icon: 'sparkles',
+      activeMatch: 'pathname',
+    },
+    {
+      id: 'docs',
+      kind: 'href',
+      href: (locale) => ROUTES.DOCS(locale),
+      labelKeys: ['docs', 'sidebar.documentation'],
+      icon: 'file-text',
+      activeMatch: 'pathname',
+    },
+    {
+      id: 'opportunities',
+      kind: 'href',
+      href: (locale) => ROUTES.OPPORTUNITIES(locale),
+      labelKeys: ['opportunities'],
+      icon: 'briefcase',
+      activeMatch: 'pathname',
+    },
+    {
+      id: 'orders',
+      kind: 'href',
+      href: (locale) => ROUTES.STORE_ORDERS(locale),
+      labelKeys: ['myOrders'],
+      icon: 'package',
+      activeMatch: 'pathname',
+    },
+    {
+      id: 'entities',
+      kind: 'href',
+      href: (locale) => ROUTES.ENTITIES(locale),
+      labelKeys: ['entities'],
+      icon: 'users',
+      activeMatch: 'pathname',
+    },
+    {
+      id: 'store',
+      kind: 'href',
+      href: (locale) => ROUTES.STORE(locale),
+      labelKeys: ['store'],
+      icon: 'store',
       activeMatch: 'pathname',
     },
   ],
@@ -132,6 +177,13 @@ function applyMobileOverlay(item: PrimaryNavMobileItem): PrimaryNavMobileItem {
     return {
       ...item,
       iconDocs: PRIMARY_NAV_OVERLAY.iconById?.docs ?? item.iconDocs,
+      iconAdmin: PRIMARY_NAV_OVERLAY.iconById?.admin ?? item.iconAdmin,
+    }
+  }
+  if (item.kind === 'sponsor-or-admin') {
+    return {
+      ...item,
+      iconSponsor: PRIMARY_NAV_OVERLAY.iconById?.sponsor ?? item.iconSponsor,
       iconAdmin: PRIMARY_NAV_OVERLAY.iconById?.admin ?? item.iconAdmin,
     }
   }

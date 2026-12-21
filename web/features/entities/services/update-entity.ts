@@ -11,7 +11,12 @@ import { assertKnownUserRole, isPlatformAdmin } from '@/features/auth/user-role'
 import { assertEntityVisibilityPatch } from '@/features/entities/lib/entity-permissions'
 import { checkEntityOwnership } from '../utils/entity-utils'
 import { syncEntityDiscovery } from '@/features/entities/lib/entity-mutation-sync'
+import { deleteRemovedGalleryFiles } from '@/lib/file/delete-replaced-file'
 import { db } from '@/lib/database'
+
+function storedUrl(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
 
 /**
  * Updates an entity by its ID in Firestore, enforcing role-based access control.
@@ -63,11 +68,36 @@ export async function updateEntity(id: string, data: Partial<Entity>): Promise<b
       isConfidential: data.isConfidential,
     });
 
+    const touchesGallery = Object.prototype.hasOwnProperty.call(data, 'gallery')
+    let previousGallery: unknown
+    let previousLogo: unknown
+    let previousStoreLogo: unknown
+    if (touchesGallery) {
+      const existing = await db().findDocById<Record<string, unknown>>('entities', id)
+      if (existing.success && existing.data) {
+        previousGallery = existing.data.gallery
+        previousLogo = existing.data.logo
+        previousStoreLogo = existing.data.storeLogo
+      }
+    }
+
     // Step 3: Update entity using db.command() abstraction
     const result = await db().updateDoc('entities', id, data, { merge: true })
 
     if (!result.success) {
       throw new Error(result.error?.message || 'Failed to update entity');
+    }
+
+    if (touchesGallery) {
+      const patch = data as Partial<Entity> & { storeLogo?: unknown }
+      const savedLogo = Object.prototype.hasOwnProperty.call(data, 'logo') ? patch.logo : previousLogo
+      const savedStoreLogo = Object.prototype.hasOwnProperty.call(data, 'storeLogo')
+        ? patch.storeLogo
+        : previousStoreLogo
+      await deleteRemovedGalleryFiles(previousGallery, patch.gallery, [
+        storedUrl(savedLogo),
+        storedUrl(savedStoreLogo),
+      ])
     }
 
     console.log('Services: updateEntity - Entity updated successfully');

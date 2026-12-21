@@ -20,6 +20,7 @@ import { Phone, PhoneOff, Video } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { useTranslations } from 'next-intl'
 import { CallRoundButton } from '@/features/calls/components/call-round-button'
+import { CallInvitePreview } from '@/features/calls/components/call-invite-preview'
 import { useTunnel } from '@/hooks/use-tunnel'
 import { useTunnelChannel } from '@/hooks/use-tunnel-channel'
 import type { IncomingCallInvite } from '@/features/calls/use-webrtc-call'
@@ -136,7 +137,7 @@ export function IncomingCallBanner({
   // Ringtone + banner self-timeout (pending-registry TTL twin).
   useEffect(() => {
     if (!invite) return
-    const stopRingtone = startIncomingCallRingtone()
+    const stopRingtone = invite.reason === 'room-open' ? () => {} : startIncomingCallRingtone()
     const timeoutId = window.setTimeout(() => {
       setInvite((prev) => (prev?.callId === invite.callId ? null : prev))
     }, BANNER_RING_TIMEOUT_MS)
@@ -153,7 +154,7 @@ export function IncomingCallBanner({
   return (
     <div
       className={cn(
-        'fixed bottom-20 right-4 z-[55] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border bg-background/95 p-4 shadow-2xl backdrop-blur-md',
+        'fixed bottom-20 right-4 z-[80] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border bg-background/95 p-4 shadow-2xl backdrop-blur-md',
         className,
       )}
       role="alertdialog"
@@ -179,15 +180,33 @@ export function IncomingCallBanner({
             {invite.fromUserName || t('callIncoming')}
           </p>
           <p className="text-xs text-muted-foreground">
-            {invite.media === 'video' ? t('callVideo') : t('callAudio')}
+            {invite.reason === 'room-open'
+              ? t('joinRoom')
+              : invite.media === 'video'
+                ? t('callVideo')
+                : t('callAudio')}
           </p>
         </div>
       </div>
+      {(invite.media === 'video' || invite.reason === 'room-open') && (
+        <div className="mt-3">
+          <CallInvitePreview
+            conversationId={
+              (invite as { classId?: string }).classId ? undefined : invite.conversationId
+            }
+            classId={(invite as { classId?: string }).classId}
+          />
+        </div>
+      )}
       <div className="mt-3 flex items-center justify-center gap-6">
         <CallRoundButton
           tone="end"
           label={t('callReject')}
           onClick={() => {
+            if (invite.reason === 'room-open') {
+              setInvite(null)
+              return
+            }
             void apiClient.post('/api/calls/pending', { callId: invite.callId }).catch(() => {})
             onDeclineAction(invite)
             setInvite(null)
@@ -197,8 +216,13 @@ export function IncomingCallBanner({
         </CallRoundButton>
         <CallRoundButton
           tone="answer"
-          label={t('callAccept')}
+          label={t('joinRoom')}
           onClick={() => {
+            if (invite.reason === 'room-open') {
+              onAcceptAction(invite)
+              setInvite(null)
+              return
+            }
             void apiClient.post('/api/calls/pending', { callId: invite.callId }).catch(() => {})
             onAcceptAction(invite)
             setInvite(null)

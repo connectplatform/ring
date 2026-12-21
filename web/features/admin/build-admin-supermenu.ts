@@ -62,6 +62,7 @@ export type AdminSupermenuCopy = {
   platformStoreHeading: string
   platformStoreProducts: string
   vendorHeading: string
+  warehousesHeading?: string
   myNews: string
   createArticle: string
   vendorDashboard: string
@@ -233,6 +234,10 @@ export type BuildAdminSupermenuInput = {
   role: unknown
   locale: Locale
   hasVendor?: boolean
+  warehouseMenu?: {
+    isWarehouseManager: boolean
+    assigned: Array<{ id: string; name: string }>
+  }
   labels: ReturnType<typeof buildModulesAdminLabels>
   copy: AdminSupermenuCopy
 }
@@ -250,6 +255,7 @@ export function buildAdminSupermenuModel({
   role,
   locale,
   hasVendor = false,
+  warehouseMenu,
   labels,
   copy,
 }: BuildAdminSupermenuInput): BuildAdminSupermenuResult {
@@ -259,7 +265,10 @@ export function buildAdminSupermenuModel({
   const isSuper = isSuperadmin(parsed)
   const canCreateNews = canCreateNewsArticle(parsed)
 
-  if (!isMemberPlus) {
+  const showWarehouseMenu = Boolean(
+    warehouseMenu && (warehouseMenu.isWarehouseManager || warehouseMenu.assigned.length > 0),
+  )
+  if (!isMemberPlus && !showWarehouseMenu) {
     return { groups: [], dashboardItem: null, isMemberPlus, isAdmin, isSuper }
   }
 
@@ -480,6 +489,41 @@ export function buildAdminSupermenuModel({
         },
       ]
       for (const item of vendorItems) pushLink(entries, seen, item)
+    }
+    if (!isAdmin && (hasVendor || showWarehouseMenu)) {
+      entries.push({
+        kind: 'heading',
+        id: 'warehouses-heading',
+        label: copy.warehousesHeading || 'Warehouses',
+      })
+      if (hasVendor) {
+        pushLink(entries, seen, {
+          id: 'vendor-stock',
+          label: copy.vendorStock,
+          href: stripLocalePrefix(ROUTES.VENDOR_STOCK(locale)),
+          icon: Package,
+        })
+      }
+      pushLink(entries, seen, {
+        id: 'my-warehouses',
+        label: copy.warehousesHeading || 'Warehouses',
+        href: stripLocalePrefix(ROUTES.WAREHOUSES(locale)),
+        icon: getAdminNavIconComponent('Archive'),
+      })
+      for (const warehouse of warehouseMenu?.assigned || []) {
+        pushLink(entries, seen, {
+          id: `assigned-warehouse-${warehouse.id}`,
+          label: warehouse.name,
+          href: stripLocalePrefix(ROUTES.WAREHOUSE(warehouse.id, locale)),
+          icon: getAdminNavIconComponent('Archive'),
+        })
+      }
+    }
+    if (!isMemberPlus) {
+      if (entries.some((e) => e.kind === 'link')) {
+        groupsOut.push({ id: 'commerce', title: copy.commerceTitle, entries })
+      }
+      return { groups: groupsOut, dashboardItem: null, isMemberPlus, isAdmin, isSuper }
     }
     // AI CRM: a membership feature like the store. Members see their own CRM;
     // platform admins reach the full CRM from the Email & CRM group instead.

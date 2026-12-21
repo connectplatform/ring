@@ -5,6 +5,8 @@
   "contactInformation": "Información de contacto",
   "phoneLabel": "Teléfono",
   "emailLabel": "Correo",
+  "hoursLabel": "Horario",
+  "noscriptLead": "JavaScript está desactivado. Aun así puedes enviar el formulario de abajo, o llamar o escribir con los datos de esta página.",
   "faq": "Preguntas frecuentes",
   "partners": "Nuestros partners",
   "loadingForm": "Cargando formulario de contacto…",

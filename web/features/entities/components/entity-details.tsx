@@ -614,6 +614,7 @@ function EntityAnalyticsSection({
       <div>
         <h2 className="text-xl font-semibold">{t('status.analytics')}</h2>
         <p className="text-sm text-muted-foreground">{t('status.analyticsDescription')}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t('status.analyticsSince')}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {tiles.map((tile) => (

@@ -7,7 +7,8 @@ import { isValidLocale, defaultLocale, type Locale } from '@/i18n/shared'
 import { SchoolShell, INSET, BAND_Y } from '@/features/school/school-shell'
 import { SchoolLiveRoom } from '@/features/school/school-live-room'
 import { hasSchoolMemberAccess } from '@/features/school/school-access'
-import { getCourseBySlug, getEnrollment, listClasses } from '@/features/school/school-service'
+import { getCourseBySlug, getEnrollment, listClasses, pickLocale } from '@/features/school/school-service'
+import { pickSchoolClassId } from '@/features/school/pick-school-class'
 
 function recordingUrl(key?: string): string | undefined {
   if (!key) return undefined
@@ -41,11 +42,17 @@ async function Body({ locale, courseSlug }: { locale: Locale; courseSlug: string
   const allowed = course.authorUserId === userId || course.visibility === 'public' || (course.visibility === 'member' && member) || Boolean(enrollment)
   if (!allowed) notFound()
   const classes = await listClasses(course.id)
-  const current = classes[0]
-  const sessions = (current?.liveSessions || []).map((row) => ({
-    ...row,
-    recordingUrl: recordingUrl(row.recordingKey),
+  const options = classes.map((schoolClass) => ({
+    id: schoolClass.id,
+    title: pickLocale(schoolClass.title, locale) || t('school.live.classFallback'),
+    conversationId: schoolClass.conversationId,
+    teacherUserId: schoolClass.teacherUserId,
+    sessions: (schoolClass.liveSessions || []).map((row) => ({
+      ...row,
+      recordingUrl: recordingUrl(row.recordingKey),
+    })),
   }))
+  const defaultClassId = pickSchoolClassId(classes)
   return (
     <SchoolShell>
       <header className={`${BAND_Y} ${INSET}`}>
@@ -53,14 +60,12 @@ async function Body({ locale, courseSlug }: { locale: Locale; courseSlug: string
         <p className="text-sm text-muted-foreground">{t('school.live.lead')}</p>
       </header>
       <div className={INSET}>
-        {current ? (
+        {defaultClassId ? (
           <SchoolLiveRoom
             locale={locale}
-            classId={current.id}
-            conversationId={current.conversationId}
-            teacherUserId={current.teacherUserId}
+            defaultClassId={defaultClassId}
+            classes={options}
             viewerUserId={userId}
-            sessions={sessions}
           />
         ) : (
           <p>{t('school.live.empty')}</p>

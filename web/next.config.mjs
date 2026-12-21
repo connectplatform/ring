@@ -217,11 +217,6 @@ const nextConfig = {
     ]
   },
   async headers() {
-    // SECURITY FIX: Restrict CORS to specific origins only
-    const allowedOrigins = process.env.NODE_ENV === 'production' 
-      ? [process.env.NEXT_PUBLIC_API_URL || 'https://ring-platform.org']
-      : ['http://localhost:3000', 'http://localhost:3001']
-    
     return [
       {
         // Allow Telegram Login library popups if used; Auth.js Telegram OIDC uses redirect.
@@ -239,12 +234,8 @@ const nextConfig = {
       {
         source: '/api/:path*',
         headers: [
-          { key: 'Access-Control-Allow-Credentials', value: 'true' },
-          // SECURITY: Dynamic origin based on environment - no wildcards!
-          { key: 'Access-Control-Allow-Origin', value: allowedOrigins[0] }, // Next.js doesn't support dynamic headers, use middleware for multiple origins
-          { key: 'Access-Control-Allow-Methods', value: 'GET,DELETE,PATCH,POST,PUT,OPTIONS' },
-          { key: 'Access-Control-Allow-Headers', value: 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization' },
-          // Additional security headers
+          // CORS is per-route (ring-config security.cors.allowedOrigins). A static
+          // Access-Control-Allow-Origin here overwrote /api/contact and blocked clone allowlists.
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-XSS-Protection', value: '1; mode=block' },
@@ -342,8 +333,27 @@ const nextConfig = {
     ],
   },
   experimental: {
+    optimizePackageImports: ['lucide-react', 'date-fns', 'firebase'],
     serverActions: {
-      allowedOrigins: ['localhost:3000', 'ring-platform.org', 'www.ring-platform.org'],
+      allowedOrigins: (() => {
+        const hosts = ['localhost:3000', '127.0.0.1:3000']
+        try {
+          const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'ring-config.json'), 'utf8'))
+          const production = typeof cfg?.domains?.production === 'string' ? cfg.domains.production : ''
+          if (production) {
+            const host = production.includes('://') ? new URL(production).host : production
+            if (host) {
+              hosts.push(host)
+              if (!host.startsWith('www.') && host !== 'localhost' && !host.startsWith('localhost:') && !host.startsWith('127.0.0.1')) {
+                hosts.push(`www.${host}`)
+              }
+            }
+          }
+        } catch {
+          /* keep localhost defaults */
+        }
+        return hosts
+      })(),
       bodySizeLimit: '2mb'
     },
   ...(process.env.SKIP_TYPE_CHECK === '1'

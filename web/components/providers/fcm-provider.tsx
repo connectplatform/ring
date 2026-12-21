@@ -11,7 +11,7 @@ import { getBrowserNotificationPermission } from '@/lib/browser/notification-api
 import { isIosSafari, needsIosHomeScreenForPush } from '@/lib/browser/pwa-display'
 import { isTelegramMiniAppShell } from '@/lib/browser/telegram-webapp'
 import { emitInteractivePushFromFcmData } from '@/lib/notifications/incoming-from-push'
-import { isFcmConfigured } from '@/lib/firebase-client'
+import { isFcmConfigured } from '@/lib/firebase-public-env'
 import { isLoginPath } from '@/lib/pathname-without-locale'
 import { usePathname } from 'next/navigation'
 import { toast } from '@/hooks/use-toast'
@@ -207,20 +207,8 @@ function getPromptDismissed(key: string): boolean {
 
 export function FCMPermissionPrompt() {
   const pathname = usePathname()
-  // Mounted inside LocaleAppChrome's I18nProvider — see locale-app-chrome.tsx.
-  const t = useTranslations('modules.notifications.pushPrompt')
-  const tStatus = useTranslations('modules.notifications.status')
   const { data: session, status: sessionStatus } = useSession()
-  const {
-    isSupported,
-    isEnabled,
-    isLoading,
-    needsHomeScreenInstall,
-    enableNotifications,
-  } = useFCMContext()
-  const [showPrompt, setShowPrompt] = useState(false)
   const suppressed = isLoginPath(pathname)
-
   // Push enable requires an authenticated session for token registration
   // (server-side upsert). Visitors only get browser-level permission with no
   // token to deliver to — that path produced a guaranteed error toast.
@@ -230,12 +218,28 @@ export function FCMPermissionPrompt() {
     Boolean(session?.user) &&
     hasRoleAtLeast(resolvePersistedUserRole(session?.user?.role), UserRolesArray.subscriber)
 
+  if (suppressed || !canPrompt) return null
+  return <FCMPermissionPromptInner />
+}
+
+function FCMPermissionPromptInner() {
+  // Mounted inside LocaleAppChrome's I18nProvider — see locale-app-chrome.tsx.
+  const t = useTranslations('modules.notifications.pushPrompt')
+  const tStatus = useTranslations('modules.notifications.status')
+  const {
+    isSupported,
+    isEnabled,
+    isLoading,
+    needsHomeScreenInstall,
+    enableNotifications,
+  } = useFCMContext()
+  const [showPrompt, setShowPrompt] = useState(false)
+
   const dismissKey = needsHomeScreenInstall
     ? FCM_INSTALL_PROMPT_STORAGE_KEY
     : FCM_PROMPT_STORAGE_KEY
 
   useEffect(() => {
-    if (suppressed || !canPrompt) return
     if (getPromptDismissed(dismissKey)) return
     if (!needsHomeScreenInstall && getBrowserNotificationPermission() === 'granted') return
     const timer = setTimeout(() => {
@@ -252,9 +256,8 @@ export function FCMPermissionPrompt() {
     }, 3000)
 
     return () => clearTimeout(timer)
-  }, [isSupported, isEnabled, isLoading, needsHomeScreenInstall, dismissKey, suppressed, canPrompt])
+  }, [isSupported, isEnabled, isLoading, needsHomeScreenInstall, dismissKey])
 
-  if (suppressed || !canPrompt) return null
   if (typeof window !== 'undefined' && getPromptDismissed(dismissKey)) {
     return null
   }

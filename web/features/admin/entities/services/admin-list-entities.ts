@@ -261,7 +261,7 @@ export async function getAdminEntityActivity(limit = 15): Promise<
 export async function getAdminEntity(entityId: string): Promise<{
   entity: SerializedEntity
   owner: AdminEntityUserRef | null
-  representatives: Array<{ user: AdminEntityUserRef; role: 'ADMIN' | 'MEMBER' | 'OWNER' }>
+  representatives: Array<{ user: AdminEntityUserRef; role: 'ADMIN' | 'MEMBER' | 'OWNER' | 'warehouse-manager' }>
   parent: { id: string; name: string } | null
   hasDependencies: boolean
   dependencySummary: string[]
@@ -304,9 +304,9 @@ export async function getAdminEntity(entityId: string): Promise<{
     owner: row.addedBy ? users.get(String(row.addedBy)) ?? null : null,
     representatives: representativeIds.map((id) => ({
       user: users.get(id) ?? { id, name: null, email: null, photoURL: null },
-      role: (storedRoles[id] === 'ADMIN' || storedRoles[id] === 'OWNER' ? storedRoles[id] : 'MEMBER') as
-        | 'ADMIN'
-        | 'MEMBER'
+      role: (storedRoles[id] === 'ADMIN' || storedRoles[id] === 'OWNER' || storedRoles[id] === 'warehouse-manager'
+        ? storedRoles[id]
+        : 'MEMBER') as 'ADMIN' | 'MEMBER' | 'OWNER' | 'warehouse-manager'
         | 'OWNER',
     })),
     parent: parentRow ? { id: String(row.parentEntityId), name: String(parentRow.name ?? '') } : null,

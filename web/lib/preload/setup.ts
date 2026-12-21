@@ -9,9 +9,7 @@ export function setupResourcePreloading() {
   // Only preload truly critical resources that are used immediately on every page
   // Removed most preloads to eliminate "unused preload" warnings
 
-  // DNS prefetch only for absolutely critical external services used on initial load
-  prefetchDNS('https://fonts.googleapis.com')
-  prefetchDNS('https://fonts.gstatic.com')
+  // Inter is vendored via next/font/local. Do not hint Google Fonts on first paint.
 
   // Critical Firebase connections (only if Firebase is used immediately)
   if (process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {

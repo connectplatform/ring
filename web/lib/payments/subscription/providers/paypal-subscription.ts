@@ -17,6 +17,7 @@ import { PaymentConductor } from '@/lib/payments/conductor/payment-conductor'
 import { paymentTransactionService } from '@/lib/payments/payment-transaction-service'
 import { buildOrderReference } from '@/lib/payments/order-reference'
 import { getGatewayConfig } from '@/lib/payments/subscription/subscription-config'
+import { getSiteBaseUrl } from '@/lib/ring-config-core'
 import {
   cancelPayPalBillingSubscription,
   createPayPalBillingSubscription,
@@ -60,7 +61,7 @@ export const paypalSubscriptionProvider: SubscriptionProviderModule = {
 
       const gw = getGatewayConfig('paypal')
       const currency = (input.currency || getPayPalGatewayCurrency()).toUpperCase()
-      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://ring-platform.org'
+      const baseUrl = getSiteBaseUrl()
       const returnUrl =
         input.returnUrl ||
         String(input.metadata?.returnUrl ?? '') ||

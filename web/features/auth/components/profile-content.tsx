@@ -205,12 +205,6 @@ export default function ProfileContent({
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [liveUser, setLiveUser] = useState<AuthUser | null>(initialUser)
   const [districtDraft, setDistrictDraft] = useState(initialUser?.cultural?.district || '')
-  const [whatsappDraft, setWhatsappDraft] = useState(
-    initialUser?.communication?.whatsappNumber || '',
-  )
-  const [instagramDraft, setInstagramDraft] = useState(
-    initialUser?.communication?.instagramUsername || '',
-  )
   const initialTabParam =
     typeof searchParams?.tab === 'string'
       ? searchParams.tab
@@ -242,18 +236,10 @@ export default function ProfileContent({
   }, [initialUser])
 
   const savedDistrict = (liveUser || initialUser)?.cultural?.district || ''
-  const savedWhatsapp = (liveUser || initialUser)?.communication?.whatsappNumber || ''
-  const savedInstagram = (liveUser || initialUser)?.communication?.instagramUsername || ''
 
   useEffect(() => {
     setDistrictDraft(savedDistrict)
   }, [savedDistrict])
-  useEffect(() => {
-    setWhatsappDraft(savedWhatsapp)
-  }, [savedWhatsapp])
-  useEffect(() => {
-    setInstagramDraft(savedInstagram)
-  }, [savedInstagram])
 
   useEffect(() => {
     const fromUrl = resolveProfileTab(clientSearchParams?.get('tab'))
@@ -768,15 +754,17 @@ export default function ProfileContent({
                   <span className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">
                     {user.username ? `@${user.username}` : (t('username') || 'Username')}
                   </span>
-                  <Button
-                    type="button"
-                    variant={user.username ? 'ghost' : 'default'}
-                    size="sm"
-                    className="h-7 shrink-0 rounded-[99px] text-xs"
-                    onClick={() => setSetUsernameModalOpen(true)}
-                  >
-                    {user.username ? (t('edit') || 'Edit') : (t('setUsername') || 'Set username')}
-                  </Button>
+                  {user.username ? null : (
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      className="h-7 shrink-0 rounded-[99px] text-xs"
+                      onClick={() => setSetUsernameModalOpen(true)}
+                    >
+                      {t('setUsername') || 'Set username'}
+                    </Button>
+                  )}
                 </div>
 
                 {/* Organization / country (context row — no action) */}
@@ -846,17 +834,7 @@ export default function ProfileContent({
                           : t('telegramAccount')}
                       </span>
                     </span>
-                    {isTelegramLinked((user as any)?.communication) ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 shrink-0 rounded-[99px] text-xs"
-                        onClick={() => setTelegramLinking(true)}
-                      >
-                        {t('edit') || 'Edit'}
-                      </Button>
-                    ) : (
+                    {isTelegramLinked((user as any)?.communication) ? null : (
                       <Button
                         type="button"
                         variant="default"
@@ -1098,50 +1076,41 @@ export default function ProfileContent({
                           )}
                         </div>
                         {isTelegramLinked((user as any)?.communication) ? (
-                          <div className="flex shrink-0 items-center gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={telegramUnlinking}
-                              onClick={async () => {
-                                if (
-                                  typeof window !== 'undefined' &&
-                                  !window.confirm(t('unlinkConfirm'))
-                                ) {
-                                  return
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0"
+                            disabled={telegramUnlinking}
+                            onClick={async () => {
+                              if (
+                                typeof window !== 'undefined' &&
+                                !window.confirm(t('unlinkConfirm'))
+                              ) {
+                                return
+                              }
+                              setTelegramUnlinking(true)
+                              try {
+                                const { unlinkTelegramAccount } = await import(
+                                  '@/app/_actions/profile'
+                                )
+                                const result = await unlinkTelegramAccount()
+                                if (result.success) {
+                                  await updateSession()
+                                  await refreshSession()
+                                  router.refresh()
+                                } else {
+                                  setUploadError(result.message || 'Unlink failed')
                                 }
-                                setTelegramUnlinking(true)
-                                try {
-                                  const { unlinkTelegramAccount } = await import(
-                                    '@/app/_actions/profile'
-                                  )
-                                  const result = await unlinkTelegramAccount()
-                                  if (result.success) {
-                                    await updateSession()
-                                    await refreshSession()
-                                    router.refresh()
-                                  } else {
-                                    setUploadError(result.message || 'Unlink failed')
-                                  }
-                                } catch (err) {
-                                  console.error('Telegram unlink error:', err)
-                                  setUploadError('Failed to unlink Telegram')
-                                } finally {
-                                  setTelegramUnlinking(false)
-                                }
-                              }}
-                            >
-                              {telegramUnlinking ? t('unlinking') : t('unlinkTelegram')}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="shrink-0"
-                              onClick={() => setTelegramLinking(true)}
-                            >
-                              {t('addTelegramAccount')}
-                            </Button>
-                          </div>
+                              } catch (err) {
+                                console.error('Telegram unlink error:', err)
+                                setUploadError('Failed to unlink Telegram')
+                              } finally {
+                                setTelegramUnlinking(false)
+                              }
+                            }}
+                          >
+                            {telegramUnlinking ? t('unlinking') : t('unlinkTelegram')}
+                          </Button>
                         ) : (
                           <Button
                             variant="default"
@@ -1152,63 +1121,6 @@ export default function ProfileContent({
                             {t('addTelegramAccount')}
                           </Button>
                         )}
-                  </div>
-
-                  {/* WhatsApp */}
-                  <div
-                    className={cn(
-                      davinciGlassSurface,
-                      'flex items-center gap-3 p-3 transition-colors hover:bg-accent/20',
-                    )}
-                  >
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 dark:bg-green-950">
-                          <Phone className="h-5 w-5 text-green-500" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium">{t('whatsappAccount')}</p>
-                          <Input
-                            placeholder={t('inputPlaceholder', { platform: 'WhatsApp' }) || 'Enter your WhatsApp number'}
-                            className="mt-1 h-8 text-sm"
-                            value={whatsappDraft}
-                            onChange={(event) => setWhatsappDraft(event.target.value)}
-                          />
-                        </div>
-                  </div>
-
-                  {/* Instagram */}
-                  <div
-                    className={cn(
-                      davinciGlassSurface,
-                      'flex items-center gap-3 p-3 transition-colors hover:bg-accent/20',
-                    )}
-                  >
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink-50 dark:bg-pink-950">
-                          <MessageSquare className="h-5 w-5 text-pink-500" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium">{t('instagramAccount')}</p>
-                          <Input
-                            placeholder={t('inputPlaceholder', { platform: 'Instagram' }) || 'Enter your Instagram username'}
-                            className="mt-1 h-8 text-sm"
-                            value={instagramDraft}
-                            onChange={(event) => setInstagramDraft(event.target.value)}
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="mt-2 shrink-0"
-                            onClick={() =>
-                              void saveProfilePatch({
-                                communication: {
-                                  whatsappNumber: whatsappDraft.trim(),
-                                  instagramUsername: instagramDraft.trim(),
-                                },
-                              })
-                            }
-                          >
-                            {t('save')}
-                          </Button>
-                        </div>
                   </div>
                 </div>
               )}

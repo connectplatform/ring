@@ -17,7 +17,12 @@ import {
   entityDirectoryFields,
   type EntityDirectorySource,
 } from '@/features/entities/lib/entity-directory-presentation'
-import { recordEntityPageView } from '@/features/analytics/lib/entity-page-analytics'
+import { EntityViewBeacon } from '@/features/entities/components/entity-view-beacon'
+import {
+  EntityAccessDeniedError,
+  EntityNotFoundError,
+  loadEntityDetail,
+} from '@/features/entities/services/get-entity-by-id'
 
 // Allow caching for entity details with moderate revalidation for content updates
 
@@ -34,45 +39,11 @@ type EntityParams = { id: string };
  */
 async function getEntity(id: string): Promise<SerializedEntity> {
   try {
-    // Use the unified service with proper authentication and error handling
-    const { getSerializedEntityById, EntityNotFoundError, EntityAccessDeniedError } = await import('@/features/entities/services/get-entity-by-id')
-    const session = await auth()
-
-    if (session?.user) {
-      const entity = await getSerializedEntityById(id)
-      if (!entity) {
-        throw new EntityNotFoundError(id)
-      }
-      return entity
-    }
-
-    const { db } = await import('@/lib/database')
-    const { mapDbRowToSerializedEntity } = await import('@/features/entities/lib/entity-db-mapper')
-    const { isEntityGloballyBlocked } = await import('@/features/entities/lib/entity-visibility-filter')
-    const result = await db().findDocById<Record<string, unknown>>('entities', id)
-
-    if (!result.success || !result.data) {
-      throw new EntityNotFoundError(id)
-    }
-
-    const serialized = mapDbRowToSerializedEntity(id, result.data)
-    if (
-      serialized.isConfidential ||
-      (serialized.visibility && serialized.visibility !== 'public')
-    ) {
-      throw new EntityAccessDeniedError('Authentication required')
-    }
-    if (isEntityGloballyBlocked(serialized)) {
-      throw new EntityAccessDeniedError('This entity is not available')
-    }
-
-    return serialized
+    return await loadEntityDetail(id)
   } catch (error) {
-    // Re-throw structured errors as-is
-    if (error instanceof Error && (error.name === 'EntityNotFoundError' || error.name === 'EntityAccessDeniedError')) {
+    if (error instanceof EntityNotFoundError || error instanceof EntityAccessDeniedError) {
       throw error
     }
-    // Wrap unknown errors
     throw new Error('Entity retrieval failed')
   }
 }
@@ -171,21 +142,12 @@ export default async function EntityPage(props: LocalePageProps<EntityParams>): 
   const profile = entity
     ? entityDirectoryFields(entity as SerializedEntity & EntityDirectorySource)
     : null
-  if (entity) {
-    void recordEntityPageView({
-      entityId: entity.id,
-      ownerId: entity.addedBy,
-      locale: validLocale,
-      path: `/entities/${entity.id}`,
-    }).catch((error) => {
-      console.warn('entity page view was not recorded', error)
-    })
-  }
   const effectiveClientSession =
     session ?? ({ expires: '2099-01-01T00:00:00.000Z' } as Session)
 
   return (
     <>
+      {entity ? <EntityViewBeacon entityId={entity.id} locale={validLocale} /> : null}
       {entity && (
         <script
           type="application/ld+json"

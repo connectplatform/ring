@@ -31,9 +31,10 @@ function useKeyboardOverlap(): number {
 }
 
 function useScreenLogoSize() {
-  const [size, setSize] = useState(140)
+  const [size, setSize] = useState(112)
   useEffect(() => {
-    const measure = () => setSize(Math.round(Math.min(window.innerWidth, 520) * 0.35))
+    const measure = () =>
+      setSize(Math.min(128, Math.round(Math.min(window.innerWidth, 520) * 0.28)))
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
@@ -51,6 +52,11 @@ export function MobileMenuUtilityRow({
 }) {
   const t = useTranslations('navigation')
   const { setTheme, theme, resolvedTheme } = useTheme()
+  const [themeReady, setThemeReady] = useState(false)
+  useEffect(() => {
+    setThemeReady(true)
+  }, [])
+  const themeIconClass = roomy ? 'h-6 w-6' : 'h-4 w-4'
   const themeButton = (
     <button
       type="button"
@@ -61,10 +67,12 @@ export function MobileMenuUtilityRow({
       )}
       aria-label={t('toggleTheme')}
     >
-      {resolvedTheme === 'dark' ? (
-        <Moon className={roomy ? 'h-6 w-6' : 'h-4 w-4'} />
+      {!themeReady ? (
+        <span className={themeIconClass} aria-hidden />
+      ) : resolvedTheme === 'dark' ? (
+        <Moon className={themeIconClass} />
       ) : (
-        <Sun className={roomy ? 'h-6 w-6' : 'h-4 w-4'} />
+        <Sun className={themeIconClass} />
       )}
     </button>
   )
@@ -126,10 +134,10 @@ export function LoginSheetFrame({
           }, 280)
         }}
       >
-        {heading ? <div className="mb-6 w-full max-w-md text-center">{heading}</div> : null}
-        <div className="mb-5 flex justify-center">
+        <div className="mb-4 flex justify-center">
           <AnimatedLogo size={logoSize} />
         </div>
+        {heading ? <div className="mb-6 w-full max-w-md text-center">{heading}</div> : null}
         {children}
       </div>
       {intrusion === 0 ? (

@@ -8,8 +8,8 @@
  * similar-products / seller-products rails live in the center pane (see
  * productDetailsClient) — the rail renders chat only.
  *
- * Mobile: the right rail is not exposed (no floating gear toggle); the chat is
- * activated via FloatingProductChatToggle → ProductAgentChatShell overlay.
+ * Mobile and tablet: the right rail is not exposed. The agent circle in the
+ * cart cluster opens ProductAgentChatShell. Desktop keeps the rail.
  */
 
 import React, { useMemo } from 'react'
@@ -23,7 +23,6 @@ import {
 import { ProductAgentChatShell } from '@/features/store/components/product-agent-chat-shell'
 import { ProductAgentChatPanel } from '@/features/store/components/product-agent-chat-panel'
 import { ProductAgentCartSummaryBar } from '@/features/store/components/product-agent-cart-summary'
-import FloatingProductChatToggle from '@/components/store/floating-product-chat-toggle'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import type { StoreProduct } from '@/features/store/types'
 
@@ -75,18 +74,13 @@ export default function ProductDetailsWrapper({
         rightRailPurpose="store-product"
         rightRail={rightRail}
         railWidth={360}
-        // Mobile chat is driven by FloatingProductChatToggle + ChatShell instead.
+        // Below lg, the agent circle in FloatingButtons opens the shell.
         toggleOptions={{ showFloatingButton: false }}
       >
         <DavinciCenterPane contentClassName="space-y-6">{children}</DavinciCenterPane>
       </RingRightRailLayout>
 
-      {resolvedProductId ? (
-        <>
-          <FloatingProductChatToggle />
-          <ProductAgentChatShell locale={locale} />
-        </>
-      ) : null}
+      {resolvedProductId ? <ProductAgentChatShell locale={locale} /> : null}
     </ProductAgentChatProvider>
   )
 }

@@ -67,12 +67,17 @@ export default function VendorOnboardingForm({ locale }: VendorOnboardingFormPro
   const [sellElsewhere, setSellElsewhere] = useState(false)
   const [existingUrls, setExistingUrls] = useState<string[]>([''])
   const [logoEditorOpen, setLogoEditorOpen] = useState(false)
+  const [slugPreviewHost, setSlugPreviewHost] = useState('localhost')
 
   const addGeneratedLogo = (item: GalleryItem) => {
     setLogoGallery({
       items: [{ ...item, isPrimary: true, enabled: true }],
     })
   }
+
+  useEffect(() => {
+    setSlugPreviewHost(window.location.hostname)
+  }, [])
 
   useEffect(() => {
     if (autoGenerateSlug && storeName) {
@@ -93,7 +98,6 @@ export default function VendorOnboardingForm({ locale }: VendorOnboardingFormPro
     .map((u) => u.trim())
     .filter((u) => u.length > 0)
 
-  const slugPreviewHost = 'ring-platform.org'
   const slugPreviewUrl = storeSlug.trim()
     ? `https://${storeSlug.trim()}.${slugPreviewHost}`
     : `https://[slug].${slugPreviewHost}`
@@ -264,14 +268,14 @@ export default function VendorOnboardingForm({ locale }: VendorOnboardingFormPro
             ) : null}
           </div>
 
-          {/* 4. Store slug — subdomain preview https://[slug].ring-platform.org */}
+          {/* 4. Store slug — subdomain preview https://[slug].<clone-host> */}
           <div className="space-y-2">
             <Label htmlFor="storeSlug" className="text-sm font-medium">
               {tForm('storeSlug')} <span className="text-destructive">*</span>
             </Label>
             {/*
               TODO(ingress): On vendor activation, provision wildcard/host ingress for
-              https://{storeSlug}.ring-platform.org → vendor storefront (k8s Ingress /
+              https://{storeSlug}.<clone-host> → vendor storefront (k8s Ingress /
               cert-manager / DNS). Preview below is the product URL contract; routing
               must be wired before go-live of subdomain stores.
             */}

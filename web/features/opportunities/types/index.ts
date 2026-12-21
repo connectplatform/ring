@@ -1,5 +1,5 @@
 // /features/opportunities/types/index.ts
-import { Timestamp, FieldValue } from 'firebase/firestore';
+import type { Timestamp, FieldValue } from 'firebase/firestore';
 
 export type OpportunityType = 
   // REVOLUTIONARY TECHNICAL EXCELLENCE (Shown in UI now)

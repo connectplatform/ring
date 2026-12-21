@@ -55,6 +55,8 @@ export enum NotificationType {
   GAME_UPDATED = 'game_updated',
   /** 1:1 call invite when peer has no live Tunnel */
   CALL_INVITE = 'call_invite',
+  /** A group or class video room is open. Not a ringing call. */
+  ROOM_OPEN = 'room_open',
   /** School class is open and the member is not already on the live page */
   GO_TO_CLASS = 'go_to_class',
   /** Quest / action reward credited to user credit-balance */

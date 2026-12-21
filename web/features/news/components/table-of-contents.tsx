@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { List } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 interface TOCItem {
   id: string
@@ -17,6 +18,7 @@ interface TableOfContentsProps {
 }
 
 export function TableOfContents({ content, className = '' }: TableOfContentsProps) {
+  const t = useTranslations('modules.news')
   const [tocItems, setTocItems] = useState<TOCItem[]>([])
   const [activeId, setActiveId] = useState<string>('')
 
@@ -44,6 +46,16 @@ export function TableOfContents({ content, className = '' }: TableOfContentsProp
         level
       })
     })
+
+    if (items.length === 0) {
+      const markdownHeadings = content.match(/^#{1,6}\s+.+$/gm) || []
+      markdownHeadings.forEach((line, index) => {
+        const marks = line.match(/^#+/)?.[0].length || 2
+        const text = line.replace(/^#{1,6}\s+/, '').trim()
+        if (!text) return
+        items.push({ id: `heading-${index}`, text, level: marks })
+      })
+    }
 
     setTocItems(items)
 
@@ -99,7 +111,7 @@ export function TableOfContents({ content, className = '' }: TableOfContentsProp
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
           <List className="h-5 w-5" />
-          Table of Contents
+          {t('sidebar.contents')}
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-0">

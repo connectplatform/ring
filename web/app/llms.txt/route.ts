@@ -1,40 +1,36 @@
 import { NextResponse } from 'next/server'
-import { DEFAULT_LOCALE } from '@/lib/locale-config'
 import { scanDocsStaticParams } from '@/lib/docs/docs-path'
-import { buildDocsHref, buildDocsLinkPath } from '@/lib/docs/docs-path-url'
+import { buildDocsLinkPath, buildDocsMarkdownHref } from '@/lib/docs/docs-path-url'
 import { getDocTitleFromFile, readDocMatter } from '@/lib/docs/docs-article'
 import { resolveDocFilePath } from '@/lib/docs/docs-path'
-import { buildDocsMarkdownHref } from '@/lib/docs/docs-path-url'
-
-function siteOrigin(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.AUTH_URL ||
-    process.env.NEXTAUTH_URL ||
-    'https://ring-platform.org'
-  return raw.replace(/\/$/, '')
-}
+import {
+  getCloneDefaultLocale,
+  getRingSeoBranding,
+  getSiteBaseUrl,
+} from '@/lib/ring-config-core'
 
 /**
  * Industry-aligned /llms.txt — curated Markdown index.
  * Primary links: per-article `.md` twin. Structured NODUS at same path + `/nodus.json`.
+ * Origin and brand follow the same clone SSOT as robots.txt and sitemap.xml.
  * @see https://llmstxt.org/
  */
 export async function GET() {
-  const origin = siteOrigin()
-  const locale = DEFAULT_LOCALE
+  const origin = getSiteBaseUrl()
+  const branding = getRingSeoBranding()
+  const locale = getCloneDefaultLocale()
   const params = scanDocsStaticParams()
 
   const lines: string[] = [
-    '# Ring Platform',
+    `# ${branding.siteName}`,
     '',
-    '> Open-source collaboration platform (Next.js, Auth.js, PostgreSQL) — docs for founders and developers.',
+    `> ${branding.siteName} docs for founders, developers, and agents.`,
     '',
     'Human HTML: /docs',
     'Agent prose twin: append `.md` to any docs URL (also `Accept: text/markdown`).',
     'Structured NODUS JSON: append `/nodus.json` to any docs URL.',
     'Discovery: /.well-known/agent.json → this file.',
+    `Sitemap: ${origin}/sitemap.xml`,
     '',
     '## Documentation',
     '',
@@ -81,6 +77,7 @@ export async function GET() {
   )
   lines.push(`- [Agent handshake](${origin}/.well-known/agent.json)`)
   lines.push(`- [robots.txt + Content-Signal](${origin}/robots.txt)`)
+  lines.push(`- [sitemap.xml](${origin}/sitemap.xml)`)
   lines.push('')
 
   const body = lines.join('\n')

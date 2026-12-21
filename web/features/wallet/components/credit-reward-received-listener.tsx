@@ -69,6 +69,7 @@ export function CreditRewardReceivedListener() {
   })
 
   if (!rewardsEnabled) return null
+  if (!open) return null
 
   return (
     <CreditRewardReceivedFsModal

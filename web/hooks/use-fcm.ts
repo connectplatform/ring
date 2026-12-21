@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import type { MessagePayload } from 'firebase/messaging'
-import { getFcmVapidKey, getFirebaseClientApp, isFcmConfigured } from '@/lib/firebase-client'
+import { getFcmVapidKey, isFcmConfigured } from '@/lib/firebase-public-env'
 import { getOrCreateDeviceFingerprint } from '@/lib/notifications/device-fingerprint'
 import { isRfcWebPushConfigured } from '@/lib/notifications/rfc-webpush-probe'
 import { needsIosHomeScreenForPush } from '@/lib/browser/pwa-display'
@@ -13,6 +13,11 @@ import {
   isBrowserNotificationSupported,
   requestBrowserNotificationPermission,
 } from '@/lib/browser/notification-api'
+
+async function loadFirebaseClientApp() {
+  const { getFirebaseClientApp } = await import('@/lib/firebase-client')
+  return getFirebaseClientApp()
+}
 
 interface FCMState {
   token: string | null
@@ -33,7 +38,7 @@ interface FCMHookReturn extends FCMState {
 
 async function subscribeWithVapid(): Promise<string | null> {
   const vapidKey = getFcmVapidKey()
-  const firebaseApp = getFirebaseClientApp()
+  const firebaseApp = await loadFirebaseClientApp()
   if (!firebaseApp || !vapidKey) return null
   const { getMessaging, getToken } = await import('firebase/messaging')
   const registration =
@@ -231,7 +236,7 @@ export function useFCM(): FCMHookReturn {
           return
         }
 
-        const fcmUsable = isFcmConfigured() && Boolean(getFirebaseClientApp())
+        const fcmUsable = isFcmConfigured() && Boolean(await loadFirebaseClientApp())
         const rfcUsable = await isRfcWebPushConfigured()
 
         if (!fcmUsable && !rfcUsable) {
@@ -271,8 +276,9 @@ export function useFCM(): FCMHookReturn {
     if (status !== 'authenticated' || !session?.user?.id || !state.isSupported) {
       return
     }
-    const fcmUsable = isFcmConfigured() && Boolean(getFirebaseClientApp())
-    void registerPushServiceWorker(fcmUsable)
+    void loadFirebaseClientApp().then((app) => {
+      registerPushServiceWorker(isFcmConfigured() && Boolean(app))
+    })
   }, [status, session?.user?.id, state.isSupported])
 
   useEffect(() => {
@@ -300,7 +306,7 @@ export function useFCM(): FCMHookReturn {
         setState((prev) => ({ ...prev, isLoading: true, error: null }))
 
         let currentToken: string | null = null
-        if (isFcmConfigured() && getFirebaseClientApp()) {
+        if (isFcmConfigured() && (await loadFirebaseClientApp())) {
           try {
             currentToken = await subscribeWithVapid()
             if (currentToken) {
@@ -380,7 +386,7 @@ export function useFCM(): FCMHookReturn {
       setState((prev) => ({ ...prev, isLoading: true, error: null, permission: 'granted' }))
 
       let newToken: string | null = null
-      if (isFcmConfigured() && getFirebaseClientApp()) {
+      if (isFcmConfigured() && (await loadFirebaseClientApp())) {
         newToken = await subscribeWithVapid()
         if (newToken) {
           await registerTokenWithServer(newToken)
@@ -453,7 +459,7 @@ export function useFCM(): FCMHookReturn {
     }))
   }, [])
 
-  const fcmForegroundReady = state.isSupported && isFcmConfigured() && Boolean(getFirebaseClientApp())
+  const fcmForegroundReady = state.isSupported && isFcmConfigured()
 
   const onMessageReceived = useCallback(
     (callback: (payload: MessagePayload) => void) => {
@@ -464,9 +470,8 @@ export function useFCM(): FCMHookReturn {
       let unsub: (() => void) | undefined
       let cancelled = false
 
-      void import('firebase/messaging')
-        .then(({ getMessaging, onMessage }) => {
-          const firebaseApp = getFirebaseClientApp()
+      void Promise.all([import('firebase/messaging'), loadFirebaseClientApp()])
+        .then(([{ getMessaging, onMessage }, firebaseApp]) => {
           if (cancelled || !firebaseApp) return
           try {
             unsub = onMessage(getMessaging(firebaseApp), callback)

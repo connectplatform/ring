@@ -1,7 +1,7 @@
 'use client'
 
 // Imports
-import React, { useState, useTransition } from 'react'
+import React, { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useStoreHrefs } from '@/features/store/context/store-surface-context'
 import type { StoreProduct } from '@/features/store'
@@ -87,6 +87,32 @@ export function ProductCard({
   shippableMax,
 }: EnhancedProductCardProps) {
   const storeHrefs = useStoreHrefs(locale.toLowerCase() as Locale)
+  const [fetchedMax, setFetchedMax] = useState<number | null | undefined>(shippableMax)
+  useEffect(() => {
+    if (shippableMax !== undefined) {
+      setFetchedMax(shippableMax)
+      return
+    }
+    if (product.digitalProduct || product.instantDelivery) {
+      setFetchedMax(null)
+      return
+    }
+    let cancelled = false
+    void fetch(`/api/store/fulfillment/shippable?ids=${encodeURIComponent(product.id)}`)
+      .then((response) => response.json())
+      .then((data: { items?: Array<{ max?: number | null }> }) => {
+        if (cancelled) return
+        const max = data.items?.[0]?.max
+        setFetchedMax(typeof max === 'number' || max === null ? max : undefined)
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedMax(undefined)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [product.digitalProduct, product.id, product.instantDelivery, shippableMax])
+  const resolvedMax = shippableMax !== undefined ? shippableMax : fetchedMax
   // Get cart mutation from store context
   const { addToCart, addBackorder, cartItems } = useStore()
   const inCart = cartItems.some((item) => item.product?.id === product.id)
@@ -297,7 +323,7 @@ export function ProductCard({
   const showPhoto = layout === 'photo' && Boolean(cardImageSrc) && !imageFailed
   const vendorLabel = product.vendorName?.trim() || ''
   const leftChip = vendorLabel || getCategory()
-  const outOfStock = shelfIsEmpty(product, shippableMax)
+  const outOfStock = shelfIsEmpty(product, resolvedMax)
   const stockLabel = outOfStock ? t('inStockNo') : t('inStockYes')
   const productHref = storeHrefs.product(product.id)
   const cartHref = storeHrefs.cart

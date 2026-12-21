@@ -1,0 +1,50 @@
+{
+  "title": "Intro — Ring Platform",
+  "description": "Ring Platform features brief presentation",
+  "badge": "Intro",
+  "hero": {
+    "title": "Ring Platform features brief presentation",
+    "subtitle": "A short tour of the open-source stack: communities, opportunities, store, news, messaging, and docs in one Ring clone."
+  },
+  "features": {
+    "title": "What a Ring clone ships",
+    "subtitle": "Enable the modules this deployment needs. The rest stays out of the way.",
+    "entities": {
+      "mark": "◎",
+      "title": "Entities",
+      "description": "Publish organizations, vendors, and community profiles that members can browse and trust."
+    },
+    "opportunities": {
+      "mark": "◈",
+      "title": "Opportunities",
+      "description": "List projects, roles, and collaboration chances, then match them to the people who can act."
+    },
+    "store": {
+      "mark": "⇄",
+      "title": "Store",
+      "description": "Run a multi-vendor catalog with checkout, orders, and vendor cabinets when commerce is on."
+    },
+    "news": {
+      "mark": "✦",
+      "title": "News",
+      "description": "Share stories, briefings, and station updates with a public article rail and related reading."
+    },
+    "messages": {
+      "mark": "⧉",
+      "title": "Messaging",
+      "description": "Keep conversations, notifications, and member contact inside the same Ring."
+    },
+    "docs": {
+      "mark": "◇",
+      "title": "Docs",
+      "description": "Read the official library and feature notes so operators and members share one source of truth."
+    }
+  },
+  "cta": {
+    "title": "Continue from here",
+    "subtitle": "Open the feature library, the documentation, or the about page for this deployment.",
+    "features": "Features",
+    "docs": "Documentation",
+    "about": "About"
+  }
+}

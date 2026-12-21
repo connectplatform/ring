@@ -3,9 +3,10 @@
 import { useOptimistic } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Building2, MapPin, Globe, Calendar } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { davinciCtaPrimary, davinciGlassSurface } from '@/lib/ui/davinci/glass-surface'
+import { cn } from '@/lib/utils'
 import { Avatar } from '@/components/ui/avatar'
 import { useTranslations } from 'next-intl'
 import { useSession } from 'next-auth/react'
@@ -111,17 +112,15 @@ export function EntityList({ initialEntities, onCreateEntityAction, className }:
               exit={{ opacity: 0, scale: 0.9 }}
               layout
             >
-              <Card className={`h-full transition-all duration-200 hover:shadow-lg ${
-                entity.pending ? 'opacity-70 border-dashed' : ''
-              }`}>
-                <CardHeader>
+              <article className={cn(davinciGlassSurface, 'h-full p-4', entity.pending && 'opacity-70')}>
+                <div>
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
                       <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
                         <Building2 className="h-6 w-6 text-muted-foreground" />
                       </div>
                       <div>
-                        <CardTitle className="text-lg">
+                        <h3 className="text-lg font-semibold">
                           {entity.pending ? (
                             <span>{entity.name}</span>
                           ) : (
@@ -132,7 +131,7 @@ export function EntityList({ initialEntities, onCreateEntityAction, className }:
                               {entity.name}
                             </Link>
                           )}
-                        </CardTitle>
+                        </h3>
                         <Badge variant="secondary" className="text-xs">
                           {entity.category}
                         </Badge>
@@ -145,12 +144,12 @@ export function EntityList({ initialEntities, onCreateEntityAction, className }:
                       </Badge>
                     )}
                   </div>
-                </CardHeader>
+                </div>
 
-                <CardContent className="space-y-4">
-                  <CardDescription className="line-clamp-3">
+                <div className="mt-4 space-y-4">
+                  <p className="line-clamp-3 text-sm text-muted-foreground">
                     {entity.description}
-                  </CardDescription>
+                  </p>
 
                   <div className="space-y-2">
                     {entity.location && (
@@ -184,15 +183,15 @@ export function EntityList({ initialEntities, onCreateEntityAction, className }:
 
                   {!entity.pending && (
                     <div className="pt-2">
-                      <Button asChild variant="outline" className="w-full">
+                      <Button asChild variant="outline" className={cn(davinciCtaPrimary, 'w-full')}>
                         <Link href={`${ROUTES.ENTITIES(DEFAULT_LOCALE)}/${entity.id}`}>
                           {t('viewDetails') || 'View Details'}
                         </Link>
                       </Button>
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </article>
             </motion.div>
           ))}
         </AnimatePresence>

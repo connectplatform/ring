@@ -11,6 +11,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -28,6 +29,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConversationHeader } from '@/features/chat/components/conversation-header'
 import { CallOverlay } from '@/features/calls/components/call-overlay'
+import { CallJoinDock } from '@/features/calls/components/call-stage'
 import { GroupCallBar } from '@/features/calls/components/group-call-bar'
 import { GroupMembersDialog } from '@/features/chat/components/group-members-dialog'
 import { MessageThread } from '@/features/chat/components/message-thread'
@@ -68,8 +70,39 @@ export default function MessagesShell() {
   const callDeepLinkHandledRef = useRef<string | null>(null)
   const userId = session?.user?.id ?? ''
   const gameBusy = usePeerGameBusy()
-  const { pendingInvite, setPendingInvite, liveKit } = useCallSession()
+  const { pendingInvite, setPendingInvite, liveKit, setDockAnchor } = useCallSession()
+  const dockAnchorRef = useRef<HTMLDivElement>(null)
   const injectedInvite = pendingInvite
+
+  useLayoutEffect(() => {
+    const el = dockAnchorRef.current
+    if (!el) {
+      setDockAnchor(null)
+      return
+    }
+    let lastTop = Number.NaN
+    let lastRight = Number.NaN
+    const measure = () => {
+      const rect = el.getBoundingClientRect()
+      const top = rect.top
+      const right = Math.max(12, window.innerWidth - rect.right)
+      if (Math.abs(lastTop - top) < 0.5 && Math.abs(lastRight - right) < 0.5) return
+      lastTop = top
+      lastRight = right
+      setDockAnchor({ top, right })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', measure, true)
+      setDockAnchor(null)
+    }
+  }, [setDockAnchor, selectedId])
 
   const inbox = useConversations()
   const { refresh: refreshInbox, createConversation, conversations, clearUnread } = inbox
@@ -508,13 +541,30 @@ export default function MessagesShell() {
                     : undefined
                 }
               />
-              {liveKit ? null : (
+              <div className="pointer-events-none relative h-0">
+                <div ref={dockAnchorRef} className="absolute right-3 top-0 h-0 w-0" />
+                {webrtcCall.phase === 'outgoing' && webrtcCall.transport === 'livekit' && !liveKit && (
+                  <div className="pointer-events-none absolute right-3 top-2 z-20 w-[350px] rounded-[15px] bg-zinc-950/80 px-4 py-3 text-sm text-white shadow-lg">
+                    {tMessenger('callRinging')}
+                  </div>
+                )}
+                {webrtcCall.phase === 'incoming' && webrtcCall.transport === 'livekit' && !liveKit && (
+                  <CallJoinDock
+                    onJoin={() => void webrtcCall.acceptCall()}
+                    onDecline={() => void webrtcCall.rejectCall()}
+                  />
+                )}
+              </div>
+              {liveKit ||
+              (webrtcCall.transport === 'livekit' &&
+                webrtcCall.phase !== 'idle' &&
+                webrtcCall.phase !== 'ended') ? null : (
                 <CallOverlay
                   call={webrtcCall}
                   peerLabel={callPeer?.name || tMessenger('messageUserFallback')}
                 />
               )}
-              {conversation?.type === 'group' && selectedId && (
+              {conversation?.type === 'group' && selectedId && !liveKit && (
                 <GroupCallBar key={selectedId} conversationId={selectedId} />
               )}
               {convError && !fetchedConversation && (

@@ -8,12 +8,21 @@ export type CallRoomJoin = {
   url: string
   room: string
   media: CallMedia
+  /** Class students publish a camera only. Conversation members publish. */
+  canPublish: boolean
+  role: 'teacher' | 'student' | 'member'
+  publishAudio: boolean
+  publishVideo: boolean
 }
 
 type RoomPayload = {
   token: string
   url: string
   room: string
+  canPublish?: boolean
+  role?: 'teacher' | 'student' | 'member'
+  publishAudio?: boolean
+  publishVideo?: boolean
 }
 
 async function postRoom(
@@ -23,7 +32,16 @@ async function postRoom(
   try {
     const res = await apiClient.post<RoomPayload>('/api/calls/rooms', body)
     if (!res.data?.token || !res.data.url || !res.data.room) return null
-    return { token: res.data.token, url: res.data.url, room: res.data.room, media }
+    return {
+      token: res.data.token,
+      url: res.data.url,
+      room: res.data.room,
+      media,
+      canPublish: res.data.canPublish !== false,
+      role: res.data.role ?? 'member',
+      publishAudio: res.data.publishAudio !== false,
+      publishVideo: res.data.publishVideo !== false,
+    }
   } catch (error) {
     if (error instanceof ApiClientError && error.statusCode === 503) return null
     throw error

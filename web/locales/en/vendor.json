@@ -242,6 +242,16 @@
     "addProduct": "Add Product",
     "editProduct": "Edit Product",
     "createSubtitle": "Add a new product to your store",
+    "draftChat": {
+      "title": "Product assistant",
+      "hint": "Ask for a name, category, price, and description. Photos stay on the form until you upload them.",
+      "placeholder": "Describe the product…",
+      "send": "Send",
+      "loading": "Drafting…",
+      "applied": "Updated the form. Review it, then save.",
+      "unavailable": "The assistant is offline. Fill the form yourself.",
+      "error": "The assistant could not answer."
+    },
     "editSubtitle": "Update product details",
     "noProducts": "You haven't added any products yet",
     "addFirstProduct": "Add your first product to start selling",

@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { removedGalleryFileUrls } from '@/features/entities/lib/entity-directory-presentation'
 import { file } from '@/lib/file'
 
 /**
@@ -23,5 +24,19 @@ export async function deleteReplacedFileUrl(
     }
   } catch (error) {
     console.warn('Previous photo file was not deleted', error)
+  }
+}
+
+/**
+ * Delete Ring files that left a gallery after the entity row was saved.
+ * A failed delete is logged and does not undo the save.
+ */
+export async function deleteRemovedGalleryFiles(
+  previous: unknown,
+  next: unknown,
+  keepUrls: Array<string | null | undefined>,
+): Promise<void> {
+  for (const url of removedGalleryFileUrls(previous, next, keepUrls)) {
+    await deleteReplacedFileUrl(url, '')
   }
 }

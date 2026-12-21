@@ -333,7 +333,7 @@ export default async function OpportunityPage(props: LocalePageProps<Opportunity
                   "@type": "Place",
                   "address": entity.location
                 },
-                "url": `${process.env.NEXT_PUBLIC_API_URL}${ROUTES.OPPORTUNITY(opportunity.id, validLocale)}`,
+                "url": `${baseUrl}${ROUTES.OPPORTUNITY(opportunity.id, validLocale)}`,
                 ...(opportunity.type && { "employmentType": opportunity.type }),
                 "inLanguage": validLocale,
                 "datePosted": opportunity.dateCreated

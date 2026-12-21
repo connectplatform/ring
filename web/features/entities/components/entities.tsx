@@ -9,6 +9,8 @@ import { SerializedEntity } from '@/features/entities/types'
 import { Link } from '@/i18n/routing'
 import { Building2, Plus, Loader2 } from 'lucide-react'
 import { Button } from "@/components/ui/button"
+import { davinciCtaPrimary } from '@/lib/ui/davinci/glass-surface'
+import { cn } from '@/lib/utils'
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import type { Locale } from '@/i18n/shared'
 import { EntityDirectoryCard } from '@/features/entities/components/entity-directory-card'
@@ -152,7 +154,7 @@ export const EntitiesContent: React.FC<EntitiesContentProps> = ({
   }
 
   return (
-    <div className="min-w-0 text-foreground">
+    <div className="w-full min-w-0 text-foreground">
       {entities.length === 0 && !loading && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -163,7 +165,7 @@ export const EntitiesContent: React.FC<EntitiesContentProps> = ({
             <h3 className="text-lg font-medium mb-2">{tEntities('noEntities')}</h3>
             <p className="text-muted-foreground mb-4">{tEntities('noEntitiesDescription')}</p>
             <Link href="/entities/add">
-              <Button>
+              <Button className={cn(davinciCtaPrimary)}>
                 <Plus className="h-4 w-4 mr-2" />
                 {tEntities('createFirstEntity')}
               </Button>

@@ -12,6 +12,7 @@ import { PostgreSQLStoreAdapter } from '@/features/store/postgresql-adapter'
 import { getVendorProfile } from '@/features/store/services/vendor-profile'
 import { getProductReviews, type ProductReviewsResult } from '@/features/store/services/product-reviews'
 import type { StoreProduct } from '@/features/store/types'
+import { maxShippableQuantity } from '@/features/store/services/warehouse-fulfillment'
 
 export type RailProductCard = {
   id: string
@@ -44,8 +45,9 @@ export type ProductDetailsRailData = {
   relatedProducts: RailProductCard[]
 }
 
-function toCard(product: StoreProduct, locale: Locale): RailProductCard {
+function toCard(product: StoreProduct, locale: Locale, shippableMax: number | null): RailProductCard {
   const images = product.images || []
+  const physical = !product.digitalProduct && !product.instantDelivery
   return {
     id: product.id,
     name: product.name,
@@ -54,11 +56,21 @@ function toCard(product: StoreProduct, locale: Locale): RailProductCard {
     currency: product.currency || getMainCurrencySymbol(),
     rating: product.rating,
     reviewCount: product.reviewCount,
-    inStock: product.inStock ?? (product.stock || 0) > 0,
+    inStock: physical ? shippableMax != null && shippableMax > 0 : product.inStock !== false,
     category: product.category,
     url: `${ROUTES.STORE(locale)}/${product.id}`,
     featured: Boolean(product.featured),
   }
+}
+
+async function cardsFor(products: StoreProduct[], locale: Locale): Promise<RailProductCard[]> {
+  return Promise.all(
+    products.map(async (item) => {
+      const physical = !item.digitalProduct && !item.instantDelivery
+      const max = physical ? (await maxShippableQuantity(item.id)).max : null
+      return toCard(item, locale, max)
+    }),
+  )
 }
 
 function formatMemberSince(iso?: string | null): string {
@@ -87,12 +99,10 @@ export async function loadProductDetailsRailData(params: {
   const all = await adapter.listProducts()
   const others = all.filter((p) => p.id !== product.id)
 
-  const categoryProducts = product.category
-    ? others
-        .filter((p) => p.category === product.category)
-        .slice(0, 6)
-        .map((p) => toCard(p, locale))
+  const categorySource = product.category
+    ? others.filter((p) => p.category === product.category).slice(0, 6)
     : []
+  const categoryProducts = await cardsFor(categorySource, locale)
 
   const vendorEntityId = resolveVendorEntityId(product)
   const vendorOwner = product.productOwner
@@ -104,13 +114,12 @@ export async function loadProductDetailsRailData(params: {
     return false
   })
 
-  const featuredSellerProducts = (
+  const featuredSource = (
     sellerPool.filter((p) => p.featured).length
       ? sellerPool.filter((p) => p.featured)
       : sellerPool
-  )
-    .slice(0, 6)
-    .map((p) => toCard(p, locale))
+  ).slice(0, 6)
+  const featuredSellerProducts = await cardsFor(featuredSource, locale)
 
   const relatedProducts = (categoryProducts.length ? categoryProducts : featuredSellerProducts).slice(
     0,

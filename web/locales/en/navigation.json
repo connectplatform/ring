@@ -17,7 +17,10 @@
       "description": "Find projects and collaboration opportunities"
     },
     "docs": {
-      "description": "Learn about Ring Platform features"
+      "description": "The official Ring documentation library"
+    },
+    "features": {
+      "description": "Learn about Ring features"
     },
     "nft": {
       "description": "Browse and mint community NFTs"
@@ -134,13 +137,14 @@
   "sidebar": {
     "brandTagline": "Decentralized Self-building Future",
     "globalImpact": "Global Impact",
-    "appPublisher": "Sonoratek LLC",
+    "appPublisher": "Andriy Sorokin",
     "ringEconomy": "RING Economy",
     "aiMeetsWeb3": "AI Meets Web3",
     "platformFeatures": "Platform Features",
     "getStarted": "Get Started",
     "systems": "Systems",
     "documentation": "Documentation",
+    "features": "Features",
     "quickStart": "Quick Start",
     "deploymentCalculator": "Project planner",
     "roadmap": "Roadmap",
@@ -178,6 +182,9 @@
     "calculateYourProjectDesc": "Choose options for your AI-led project clone, pay with {token} or card.",
     "calculatorCta": "Planner",
     "support": "Support",
+    "sponsor": "Sponsor",
+    "intro": "Intro",
+    "introDescription": "Ring Platform features brief presentation",
     "hostingUpsell": "Host your project on Ringdom"
   },
   "userRole": {

@@ -1,0 +1,50 @@
+{
+  "title": "Intro — Ring Platform",
+  "description": "Kurze Vorstellung der Ring-Platform-Funktionen",
+  "badge": "Intro",
+  "hero": {
+    "title": "Kurze Vorstellung der Ring-Platform-Funktionen",
+    "subtitle": "Ein kurzer Rundgang durch den Open-Source-Stack: Communitys, Chancen, Store, News, Nachrichten und Docs in einem Ring-Klon."
+  },
+  "features": {
+    "title": "Was ein Ring-Klon mitbringt",
+    "subtitle": "Schalte die Module ein, die dieses Deployment braucht. Der Rest bleibt im Hintergrund.",
+    "entities": {
+      "mark": "◎",
+      "title": "Entities",
+      "description": "Veröffentliche Organisationen, Anbieter und Community-Profile, die Mitglieder finden und denen sie vertrauen können."
+    },
+    "opportunities": {
+      "mark": "◈",
+      "title": "Chancen",
+      "description": "Liste Projekte, Rollen und Zusammenarbeit und gleiche sie mit den Menschen ab, die handeln können."
+    },
+    "store": {
+      "mark": "⇄",
+      "title": "Store",
+      "description": "Betreibe einen Multi-Vendor-Katalog mit Checkout, Bestellungen und Vendor-Kabinetten, wenn Commerce aktiv ist."
+    },
+    "news": {
+      "mark": "✦",
+      "title": "News",
+      "description": "Teile Geschichten, Briefings und Stationsupdates mit einer öffentlichen Artikelleiste und verwandten Texten."
+    },
+    "messages": {
+      "mark": "⧉",
+      "title": "Nachrichten",
+      "description": "Halte Gespräche, Benachrichtigungen und Mitgliederkontakt im selben Ring."
+    },
+    "docs": {
+      "mark": "◇",
+      "title": "Docs",
+      "description": "Lies die offizielle Bibliothek und Feature-Notizen, damit Betrieb und Mitglieder eine Quelle der Wahrheit teilen."
+    }
+  },
+  "cta": {
+    "title": "Von hier weiter",
+    "subtitle": "Öffne die Feature-Bibliothek, die Dokumentation oder die About-Seite dieses Deployments.",
+    "features": "Funktionen",
+    "docs": "Dokumentation",
+    "about": "Über uns"
+  }
+}

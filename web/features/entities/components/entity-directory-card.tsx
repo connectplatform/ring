@@ -4,6 +4,8 @@ import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/routing'
 import NextLink from 'next/link'
 import { Button } from '@/components/ui/button'
+import { davinciCtaPrimary, davinciGlassSurface } from '@/lib/ui/davinci/glass-surface'
+import { cn } from '@/lib/utils'
 import type { SerializedEntity } from '@/features/entities/types'
 import { EntityProfileMedia } from '@/features/entities/components/entity-profile-media'
 import {
@@ -29,7 +31,7 @@ export function EntityDirectoryCard({
   )
 
   return (
-    <article className="@container overflow-visible rounded-2xl border border-border bg-card text-card-foreground shadow-sm">
+    <article className={cn(davinciGlassSurface, '@container overflow-visible p-0')}>
       <EntityProfileMedia
         cover={fields.cover}
         coverOriginal={fields.coverOriginal}
@@ -53,7 +55,7 @@ export function EntityDirectoryCard({
               </p>
             ) : null}
           </div>
-          <Button asChild className="h-11 w-full shrink-0 rounded-full px-6 @min-[36rem]:w-auto">
+          <Button asChild className={cn(davinciCtaPrimary, 'h-11 w-full shrink-0 px-6 @min-[36rem]:w-auto')}>
             {detailsHref ? (
               <NextLink href={detailsHref}>{t('viewDetails')}</NextLink>
             ) : (

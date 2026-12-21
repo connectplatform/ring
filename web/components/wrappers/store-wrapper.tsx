@@ -13,8 +13,12 @@ import RingRightRailLayout from '@/components/layout/ring-right-rail-layout'
 import { DavinciCenterPane } from '@/components/layout/davinci-center-pane'
 import StoreFiltersPanel from '@/components/store/store-filters-panel'
 import FloatingButtons from '@/components/store/floating-buttons'
-import VendorCTACard from '@/components/vendor/vendor-cta-card'
-import { StoreShareEarnCard } from '@/components/store/store-share-earn-card'
+import { FsModal } from '@/components/ui/fs-modal'
+import { ProductAgentChatProvider } from '@/features/store/context/product-agent-chat-context'
+import { ProductAgentChatPanel } from '@/features/store/components/product-agent-chat-panel'
+import { ProductAgentChatShell } from '@/features/store/components/product-agent-chat-shell'
+import { useMessages, useTranslations } from 'next-intl'
+import { localizeStoreCategory } from '@/lib/store-category-display'
 import type { Locale } from '@/i18n/shared'
 import { DEFAULT_STORE_FILTERS, type StoreFilterState } from '@/lib/store-constants'
 import { NICHE_FILTER_PARAMS } from '@/features/store/niche/niche-filters'
@@ -33,9 +37,13 @@ const STORAGE_VERSION = 'v2' // TODO: Bump version if schema changes on store-pa
 interface StoreWrapperProps {
   children: React.ReactElement<any> // Typically a store page's main content/component
   locale: Locale
+  /** Product list: chat in the desktop rail, filters in a modal. */
+  catalog?: boolean
 }
 
-export default function StoreWrapper({ children, locale }: StoreWrapperProps) {
+export default function StoreWrapper({ children, locale, catalog = false }: StoreWrapperProps) {
+  const t = useTranslations('modules.store')
+  const messages = useMessages()
   // ----------- State Hooks -----------
   const currentLocale = locale.toLowerCase()
   // Total available store records for context/UI summary
@@ -49,6 +57,12 @@ export default function StoreWrapper({ children, locale }: StoreWrapperProps) {
   }))
   // Hydration flag - disables rendering/interaction until rehydrated for localStorage consistency
   const [isHydrated, setIsHydrated] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const categoryLabel = filters.categories
+    .map((slug) => localizeStoreCategory(messages, slug))
+    .filter((name): name is string => Boolean(name))
+    .join(', ')
+  const listingContext = categoryLabel || filters.search.trim()
   // Current price range for catalog, bounds calculated remotely
   const [catalogPriceBounds, setCatalogPriceBounds] = useState<CatalogPriceBounds | null>(null)
   const [nicheFacets, setNicheFacets] = useState<NicheFacet[] | null>(null)
@@ -188,28 +202,22 @@ export default function StoreWrapper({ children, locale }: StoreWrapperProps) {
     onCountsUpdate: handleCountsUpdate,
     onPriceRangeUpdate: handlePriceRangeUpdate,
     onNicheFacetsUpdate: handleNicheFacetsUpdate,
-    filters, // Pass filters for consistency/UI
+    ...(catalog
+      ? { onOpenFilters: () => setFiltersOpen(true), onSortChange: handleSortChange }
+      : {}),
+    filters,
   })
 
-  // ----------- Side Rail Entries -----------
-  // Compose the right-rail: filters panel above, vendor CTA below
-  const filtersRail = (
-    <>
-      <StoreFiltersPanel
+  const chatRail = (
+    <div className="flex h-[calc(100dvh-2.5rem)] min-h-[28rem] flex-col">
+      <ProductAgentChatPanel
+        scope="store"
         locale={locale}
-        totalRecords={totalRecords}
-        filteredRecords={filteredRecords}
-        onFiltersApplied={handleFiltersChange}
-        persistedFilters={filters}
-        catalogPriceBounds={catalogPriceBounds}
-        nicheFacets={nicheFacets}
-        // TODO: store-page-client might require context or additional props in future upgrade
+        productName=""
+        contextLabel={listingContext}
+        className="min-h-0 flex-1"
       />
-      <div className="mt-6 space-y-4">
-        <StoreShareEarnCard />
-        <VendorCTACard />
-      </div>
-    </>
+    </div>
   )
 
   // ----------- Initial Loading State -----------
@@ -228,27 +236,67 @@ export default function StoreWrapper({ children, locale }: StoreWrapperProps) {
   // ----------- Main Render Block -----------
   // Provide right-rail and inject children with filtering/sorting/price controls
   return (
+    <ProductAgentChatProvider scope="store">
     <RingRightRailLayout
       flushCenterPane
-      rightRailPurpose="store"
-      toggleOptions={{ tabletWidth: '500px' }}
-      rightRailContent={[
-        { blockType: 'store-filters' },
-        { blockType: 'share-earn' },
-        { blockType: 'vendor-cta' },
-      ]}
-      rightRail={filtersRail}
+      rightRailPurpose="store-assistant"
+      {...(catalog ? { railWidth: 360 } : { isOpen: filtersOpen, onToggle: setFiltersOpen })}
+      toggleOptions={{ showFloatingButton: false }}
+      rightRail={catalog ? chatRail : (
+        <StoreFiltersPanel
+          locale={locale}
+          totalRecords={totalRecords}
+          filteredRecords={filteredRecords}
+          onFiltersApplied={handleFiltersChange}
+          persistedFilters={filters}
+          catalogPriceBounds={catalogPriceBounds}
+          nicheFacets={nicheFacets}
+        />
+      )}
     >
-      <DavinciCenterPane className="relative">
+      <DavinciCenterPane
+        className={
+          catalog
+            ? '!h-dvh !max-h-dvh !min-h-0 !rounded-none'
+            : 'relative'
+        }
+      >
         {childrenWithProps}
         <FloatingButtons
           key={`floating-${currentLocale}`}
           locale={locale}
           currentSort={filters.sortBy}
           onSortChange={handleSortChange}
+          showSort={!catalog}
+          showAgent
+          showGear={!catalog}
+          agentOnFeedEdge={!catalog}
+          gearOpen={filtersOpen}
+          onGearToggle={() => setFiltersOpen((open) => !open)}
         />
+        <ProductAgentChatShell locale={locale} contextLabel={catalog ? listingContext : ''} />
       </DavinciCenterPane>
     </RingRightRailLayout>
+    {catalog ? <FsModal
+      open={filtersOpen}
+      onOpenChange={setFiltersOpen}
+      title={t('product.filterAction')}
+      pinAboveMobileNav
+      contentClassName="!overflow-hidden !p-0"
+      className="max-lg:!h-[calc(100dvh-var(--mobile-bottom-nav-h,3.5rem))] max-lg:!max-h-[calc(100dvh-var(--mobile-bottom-nav-h,3.5rem))] max-lg:!max-w-none max-lg:!rounded-none lg:!max-w-4xl"
+    >
+      <StoreFiltersPanel
+        locale={locale}
+        totalRecords={totalRecords}
+        filteredRecords={filteredRecords}
+        onFiltersApplied={handleFiltersChange}
+        persistedFilters={filters}
+        catalogPriceBounds={catalogPriceBounds}
+        nicheFacets={nicheFacets}
+        presentation="sheet"
+      />
+    </FsModal> : null}
+    </ProductAgentChatProvider>
   )
 }
 

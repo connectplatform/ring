@@ -126,7 +126,7 @@ export const ConfidentialEntitiesContent: React.FC<ConfidentialEntitiesContentPr
 
   if (status === "loading") {
     return (
-      <div className="container mx-auto px-4 py-12 text-center">
+      <div className="w-full min-w-0 px-4 py-12 text-center sm:px-5 lg:px-6">
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -167,7 +167,7 @@ export const ConfidentialEntitiesContent: React.FC<ConfidentialEntitiesContentPr
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-12 text-center">
+      <div className="w-full min-w-0 px-4 py-12 text-center sm:px-5 lg:px-6">
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -181,7 +181,7 @@ export const ConfidentialEntitiesContent: React.FC<ConfidentialEntitiesContentPr
 
   if (error) {
     return (
-      <div className="container mx-auto px-4 py-12">
+      <div className="w-full min-w-0 px-4 py-12 sm:px-5 lg:px-6">
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -190,8 +190,8 @@ export const ConfidentialEntitiesContent: React.FC<ConfidentialEntitiesContentPr
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="container mx-auto px-4 py-12">
+    <div className="w-full min-w-0 text-foreground">
+      <div className="px-4 py-12 sm:px-5 lg:px-6">
         <motion.h1
           initial={{ opacity: 0, y: -50 }}
           animate={{ opacity: 1, y: 0 }}

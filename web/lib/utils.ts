@@ -1,5 +1,19 @@
-import { Timestamp, FieldValue } from 'firebase/firestore'
-import { SerializedOpportunity } from '@/features/opportunities/types'
+import type { SerializedOpportunity } from '@/features/opportunities/types'
+
+/** Duck-typed Firestore Timestamp. Keeps `cn()` off the Firebase SDK on public pages. */
+type TimestampLike = {
+  seconds: number
+  toDate?: () => Date
+}
+
+function isTimestampLike(value: unknown): value is TimestampLike {
+  return !!value && typeof value === 'object' && typeof (value as TimestampLike).seconds === 'number'
+}
+
+function timestampLikeToDate(value: TimestampLike): Date {
+  if (typeof value.toDate === 'function') return value.toDate()
+  return new Date(value.seconds * 1000)
+}
 import { UtilityError, FetchError, ValidationError, logRingError } from '@/lib/errors'
 
 export function cn(...inputs: (string | undefined | null | false | Record<string, boolean | undefined | null>)[]) {
@@ -248,13 +262,18 @@ export function validateOpportunityData(data: any): boolean {
  * @param timestamp - The Timestamp or FieldValue to format
  * @returns A formatted date string, or 'N/A' if the input is invalid
  */
-export const formatDate = (timestamp: Timestamp | FieldValue): string => {
-  if (timestamp instanceof Timestamp) {
-    return new Date(timestamp.seconds * 1000).toLocaleDateString()
-  } else {
-    // Handle FieldValue or invalid input
-    return 'N/A'
+export const formatDate = (timestamp: unknown): string => {
+  if (isTimestampLike(timestamp)) {
+    return timestampLikeToDate(timestamp).toLocaleDateString()
   }
+  if (timestamp instanceof Date && !Number.isNaN(timestamp.getTime())) {
+    return timestamp.toLocaleDateString()
+  }
+  if (typeof timestamp === 'string' || typeof timestamp === 'number') {
+    const date = new Date(timestamp)
+    return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleDateString()
+  }
+  return 'N/A'
 }
 
 /**
@@ -379,11 +398,10 @@ export const fetchOpportunities = async (
  * Example usage:
  * const formattedDate = formatTimestampOrFieldValue(opportunity.dateCreated)
  */
-export function formatTimestampOrFieldValue(value: Timestamp | FieldValue): string {
-  if (value instanceof Timestamp) {
+export function formatTimestampOrFieldValue(value: unknown): string {
+  if (isTimestampLike(value)) {
     return formatDate(value)
   }
-  // Handle FieldValue or return a default value
   return 'N/A'
 }
 
@@ -395,19 +413,18 @@ export function formatTimestampOrFieldValue(value: Timestamp | FieldValue): stri
  * @example
  * const formattedDate = formatDateValue(opportunity.dateCreated)
  */
-export function formatDateValue(value: string | Timestamp | FieldValue): string {
+export function formatDateValue(value: unknown): string {
   if (typeof value === 'string') {
     try {
       const date = new Date(value)
-      return date.toLocaleDateString()
+      return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleDateString()
     } catch {
       return 'N/A'
     }
   }
-  if (value instanceof Timestamp) {
+  if (isTimestampLike(value) || value instanceof Date) {
     return formatDate(value)
   }
-  // Handle FieldValue or return a default value
   return 'N/A'
 }
 

@@ -277,7 +277,13 @@ export function AdminEntityDetail({ entityId, locale }: { entityId: string; loca
                     <UserAvatar user={entry.user} className="size-9" />
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium truncate">{entry.user.name || entry.user.email || entry.user.id}</div>
-                      <div className="text-xs text-muted-foreground">{entry.role === 'ADMIN' ? t('roleAdmin') : t('roleMember')}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {entry.role === 'ADMIN'
+                          ? t('roleAdmin')
+                          : entry.role === 'warehouse-manager'
+                            ? t('roleWarehouseManager')
+                            : t('roleMember')}
+                      </div>
                     </div>
                   </li>
                 ))}

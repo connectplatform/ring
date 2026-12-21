@@ -32,7 +32,7 @@ export function RingAnalyticsBeacon() {
     <Script
       id="ring-analytics"
       src="/scripts/analytics.js"
-      strategy="afterInteractive"
+      strategy="lazyOnload"
     />
   )
 }

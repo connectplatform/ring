@@ -69,6 +69,48 @@ export class ConversationService {
     return result.data[0];
   }
 
+  /** One shop-assistant thread per user. No productId, so product lookups do not match it. */
+  async findStoreAssistantConversation(userId: string): Promise<Conversation | null> {
+    const { STORE_ASSISTANT_KIND } = await import('@/features/store/lib/product-agent-constants');
+    const result = await db().queryDocs<Conversation>({
+      collection: 'conversations',
+      filters: [
+        { field: 'type', operator: '==', value: 'product' },
+        { field: 'participants', operator: 'jsonb-contains', value: [{ userId }] },
+        { field: 'metadata', operator: 'jsonb-contains', value: { kind: STORE_ASSISTANT_KIND } },
+      ],
+      orderBy: [{ field: 'updated_at', direction: 'desc' }],
+      pagination: { limit: 1 },
+    });
+
+    if (!result.success || !result.data?.length) {
+      return null;
+    }
+
+    return result.data[0];
+  }
+
+  /** One home / visitor knowledgebase thread per user. */
+  async findHomeAssistantConversation(userId: string): Promise<Conversation | null> {
+    const { HOME_ASSISTANT_KIND } = await import('@/features/home/lib/home-agent-constants');
+    const result = await db().queryDocs<Conversation>({
+      collection: 'conversations',
+      filters: [
+        { field: 'type', operator: '==', value: 'product' },
+        { field: 'participants', operator: 'jsonb-contains', value: [{ userId }] },
+        { field: 'metadata', operator: 'jsonb-contains', value: { kind: HOME_ASSISTANT_KIND } },
+      ],
+      orderBy: [{ field: 'updated_at', direction: 'desc' }],
+      pagination: { limit: 1 },
+    });
+
+    if (!result.success || !result.data?.length) {
+      return null;
+    }
+
+    return result.data[0];
+  }
+
   async findOrderLabConversation(orderId: string): Promise<Conversation | null> {
     const result = await db().queryDocs<Conversation>({
       collection: 'conversations',

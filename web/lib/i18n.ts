@@ -76,6 +76,8 @@ async function importLocaleFile(
       return import(`@/locales/${targetLocale}/privacy.json`).then((m) => m.default).catch(() => ({}))
     case 'landing':
       return import(`@/locales/${targetLocale}/landing.json`).then((m) => m.default).catch(() => ({}))
+    case 'intro':
+      return import(`@/locales/${targetLocale}/intro.json`).then((m) => m.default).catch(() => ({}))
     case 'navigation':
       return import(`@/locales/${targetLocale}/navigation.json`).then((m) => m.default).catch(() => ({}))
     case 'global-impact':
@@ -251,6 +253,7 @@ function assembleMessages(loaded: Partial<Record<LocaleFileId, JsonRecord>>): Js
   if (loaded.comments) messages.comments = loaded.comments
   if (loaded.privacy) messages.privacy = loaded.privacy
   if (loaded.landing) messages.landing = loaded.landing
+  if (loaded.intro) messages.intro = loaded.intro
   if (loaded.navigation) messages.navigation = loaded.navigation
   if (loaded['global-impact']) messages['global-impact'] = loaded['global-impact']
   if (loaded.tokenomics) messages.tokenomics = loaded.tokenomics

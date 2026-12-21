@@ -206,6 +206,16 @@
     "addProduct": "Angebot hinzufügen",
     "editProduct": "Angebot bearbeiten",
     "createSubtitle": "Neues Produkt zu Ihrem Store hinzufügen",
+    "draftChat": {
+      "title": "Produktassistent",
+      "hint": "Fragen Sie nach Name, Kategorie, Preis und Beschreibung. Fotos bleiben im Formular, bis Sie sie hochladen.",
+      "placeholder": "Produkt beschreiben…",
+      "send": "Senden",
+      "loading": "Entwurf…",
+      "applied": "Formular aktualisiert. Prüfen und speichern.",
+      "unavailable": "Der Assistent ist offline. Füllen Sie das Formular selbst aus.",
+      "error": "Der Assistent konnte nicht antworten."
+    },
     "editSubtitle": "Produktdetails aktualisieren",
     "noProducts": "Noch keine Angebote",
     "addFirstProduct": "Legen Sie Ihr erstes Listing an, um im Marketplace sichtbar zu werden",

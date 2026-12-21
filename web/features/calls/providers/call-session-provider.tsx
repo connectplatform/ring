@@ -25,8 +25,15 @@ export type LiveKitMediaControls = {
 }
 
 export type LiveKitConnectionState = 'reconnecting' | 'connected' | 'ended'
+
+export type LiveKitMediaSync = {
+  audio: (on: boolean) => void
+  video: (on: boolean) => void
+}
 import type { IncomingCallInvite } from '@/features/calls/use-webrtc-call'
 import { LiveKitCallStage } from '@/features/calls/components/livekit-call-stage'
+import { CallSessionLease, postCallEnded } from '@/features/calls/components/call-session-lease'
+import { CallVisibilityReporter } from '@/features/calls/components/call-visibility-reporter'
 
 export type CallSessionSnapshot = {
   conversationId: string | null
@@ -53,7 +60,10 @@ type CallSessionContextValue = {
   liveKit: CallRoomJoin | null
   setLiveKit: (join: CallRoomJoin | null) => void
   liveKitControlsRef: MutableRefObject<LiveKitMediaControls | null>
+  liveKitMediaSyncRef: MutableRefObject<LiveKitMediaSync | null>
   liveKitConnectionRef: MutableRefObject<((state: LiveKitConnectionState) => void) | null>
+  dockAnchor: { top: number; right: number } | null
+  setDockAnchor: (anchor: { top: number; right: number } | null) => void
   /** Shared PC ref slot — owned by the hook that creates the connection. */
   pcRef: MutableRefObject<RTCPeerConnection | null>
   shouldHangupOnConversationChange: (
@@ -80,7 +90,9 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
   )
   const [liveKit, setLiveKit] = useState<CallRoomJoin | null>(null)
   const liveKitControlsRef = useRef<LiveKitMediaControls | null>(null)
+  const liveKitMediaSyncRef = useRef<LiveKitMediaSync | null>(null)
   const liveKitConnectionRef = useRef<((state: LiveKitConnectionState) => void) | null>(null)
+  const [dockAnchor, setDockAnchor] = useState<{ top: number; right: number } | null>(null)
   const pcRef = useRef<RTCPeerConnection | null>(null)
 
   const bindActiveCall = useCallback(
@@ -153,7 +165,10 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
       liveKit,
       setLiveKit,
       liveKitControlsRef,
+      liveKitMediaSyncRef,
       liveKitConnectionRef,
+      dockAnchor,
+      setDockAnchor,
       pcRef,
       shouldHangupOnConversationChange,
     }),
@@ -165,7 +180,9 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
       setKeepAliveAcrossNav,
       liveKit,
       liveKitControlsRef,
+      liveKitMediaSyncRef,
       liveKitConnectionRef,
+      dockAnchor,
       shouldHangupOnConversationChange,
     ],
   )
@@ -173,13 +190,27 @@ export function CallSessionProvider({ children }: { children: ReactNode }) {
   return (
     <CallSessionContext.Provider value={value}>
       {children}
+      <CallVisibilityReporter />
+      <CallSessionLease />
       {liveKit ? (
         <LiveKitCallStage
+          key={liveKit.room}
           join={liveKit}
+          dockAnchor={dockAnchor}
           controlsRef={liveKitControlsRef}
+          mediaSyncRef={liveKitMediaSyncRef}
           connectionRef={liveKitConnectionRef}
           onLeave={() => {
+            if (
+              session.callId &&
+              session.conversationId &&
+              session.phase !== 'idle' &&
+              session.phase !== 'ended'
+            ) {
+              void postCallEnded(session.conversationId, session.callId, session.media)
+            }
             setLiveKit(null)
+            clearActiveCall()
             window.dispatchEvent(new CustomEvent('ring:livekit-left'))
           }}
         />

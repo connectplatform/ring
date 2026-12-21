@@ -10,6 +10,9 @@ export function ttlSecondsForNotificationType(type: string | undefined): number 
   if (type === NotificationType.CALL_INVITE || type === 'call_invite') {
     return CALL_INVITE_TTL_SECONDS
   }
+  if (type === NotificationType.ROOM_OPEN || type === 'room_open') {
+    return GO_TO_CLASS_TTL_SECONDS
+  }
   if (type === NotificationType.GO_TO_CLASS || type === 'go_to_class') {
     return GO_TO_CLASS_TTL_SECONDS
   }

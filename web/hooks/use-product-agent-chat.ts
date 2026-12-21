@@ -6,6 +6,10 @@ import { useSession } from 'next-auth/react'
 import { apiClient, type ApiResponse } from '@/lib/api-client'
 import { useMessages } from '@/hooks/use-messaging'
 import type { Conversation, Message } from '@/features/chat/types'
+import {
+  productAgentChatEndpoint,
+  type ProductAgentChatScope,
+} from '@/features/store/lib/product-agent-chat-endpoint'
 
 type AgentChatBootstrap = {
   conversation: Conversation | null
@@ -35,7 +39,11 @@ type StreamEvent =
 /** Dispatched when agent commerce tools mutate the server cart — StoreProvider hydrates. */
 export const STORE_CART_UPDATED_EVENT = 'ring:store-cart-updated'
 
-export function useProductAgentChat(productId: string, enabled = true) {
+export function useProductAgentChat(
+  productId: string,
+  enabled = true,
+  scope: ProductAgentChatScope = 'product',
+) {
   const router = useRouter()
   const { data: session, status } = useSession()
   const [conversation, setConversation] = useState<Conversation | null>(null)
@@ -50,14 +58,17 @@ export function useProductAgentChat(productId: string, enabled = true) {
   const conversationId = conversation?.id || ''
   const messagesState = useMessages(conversationId, { limit: 50 })
 
+  const endpoint = productAgentChatEndpoint(scope, productId)
+
   const bootstrap = useCallback(async () => {
-    if (!enabled || !session?.user?.id || !productId) return
+    if (!enabled || !session?.user?.id) return
+    if (scope === 'product' && !productId) return
 
     setBootstrapping(true)
     setError(null)
     try {
       const response: ApiResponse<AgentChatBootstrap> = await apiClient.get(
-        `/api/store/products/${productId}/agent-chat`,
+        endpoint,
         { timeout: 12000, retries: 1 },
       )
       if (response.success && response.data) {
@@ -76,7 +87,7 @@ export function useProductAgentChat(productId: string, enabled = true) {
       setBootstrapping(false)
       setLookupDone(true)
     }
-  }, [enabled, productId, session?.user?.id])
+  }, [enabled, endpoint, productId, scope, session?.user?.id])
 
   useEffect(() => {
     setLookupDone(false)
@@ -91,7 +102,8 @@ export function useProductAgentChat(productId: string, enabled = true) {
 
   const sendMessage = useCallback(
     async (content: string) => {
-      if (!session?.user?.id || !productId || !content.trim()) return null
+      if (!session?.user?.id || !content.trim()) return null
+      if (scope === 'product' && !productId) return null
 
       setSending(true)
       setStreamingContent('')
@@ -99,7 +111,7 @@ export function useProductAgentChat(productId: string, enabled = true) {
       setError(null)
 
       try {
-        const response = await fetch(`/api/store/products/${productId}/agent-chat`, {
+        const response = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -189,7 +201,7 @@ export function useProductAgentChat(productId: string, enabled = true) {
         setSending(false)
       }
     },
-    [session?.user?.id, productId, messagesState, subject, router],
+    [session?.user?.id, productId, scope, endpoint, messagesState, subject, router],
   )
 
   return {

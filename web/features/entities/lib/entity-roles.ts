@@ -4,9 +4,14 @@ import { getSharedPgPool } from '@/lib/database/shared-pg-pool'
 import type { SerializedEntity } from '@/features/entities/types'
 import { EntityOwnershipError } from '@/features/entities/lib/assert-entity-owner'
 
-export type EntityMemberRole = 'OWNER' | 'ADMIN' | 'MEMBER'
+export type EntityMemberRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'warehouse-manager'
 
-const RANK: Record<EntityMemberRole, number> = { MEMBER: 1, ADMIN: 2, OWNER: 3 }
+const RANK: Record<EntityMemberRole, number> = {
+  MEMBER: 1,
+  'warehouse-manager': 1,
+  ADMIN: 2,
+  OWNER: 3,
+}
 
 export function getEntityMemberRole(
   entity: Pick<SerializedEntity, 'addedBy' | 'members' | 'memberRoles'>,
@@ -15,7 +20,9 @@ export function getEntityMemberRole(
   if (!userId) return null
   if (entity.addedBy === userId) return 'OWNER'
   const stored = entity.memberRoles?.[userId]
-  if (stored === 'OWNER' || stored === 'ADMIN' || stored === 'MEMBER') return stored
+  if (stored === 'OWNER' || stored === 'ADMIN' || stored === 'MEMBER' || stored === 'warehouse-manager') {
+    return stored
+  }
   if (Array.isArray(entity.members) && entity.members.includes(userId)) return 'MEMBER'
   return null
 }

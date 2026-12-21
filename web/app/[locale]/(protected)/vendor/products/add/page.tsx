@@ -71,19 +71,22 @@ export default async function AddProductPage({
     const inheritedReferralPercent = resolveReferralCommissionPercent(undefined, merchantConfig).percent
 
     const t = await getTranslations({ locale: validLocale, namespace: 'vendor.products' });
-    const tStore = await getTranslations({ locale: validLocale, namespace: 'store' });
 
     return (
-    <ProductFormWrapper locale={validLocale} mode="create">
+    <ProductFormWrapper
+      locale={validLocale}
+      mode="create"
+      vendorEntity={{ id: vendorEntity.id, name: vendorEntity.name }}
+    >
       {/* Content Header */}
       <div className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur-sm mb-8">
         <div className="container mx-auto px-6 py-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              {t('addProduct') || tStore('addProduct') || 'Add Product'}
+              {t('addProduct')}
             </h1>
             <p className="text-muted-foreground">
-              {tStore('addProductDescription') || 'Create and list a new product in your store'}
+              {t('createSubtitle')}
             </p>
           </div>
         </div>

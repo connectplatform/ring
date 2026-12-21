@@ -109,6 +109,7 @@
   },
   "sidebar": {
     "author": "Author",
+    "contents": "Contents",
     "share": "Share",
     "similar": "Related News",
     "newsletter": "Newsletter",

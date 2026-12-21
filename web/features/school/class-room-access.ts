@@ -2,6 +2,22 @@ import 'server-only'
 
 import { getSharedPgPool } from '@/lib/database/shared-pg-pool'
 
+/** The class teacher may publish. Enrolled students subscribe only. */
+export async function isClassTeacher(classId: string, userId: string): Promise<boolean> {
+  const pool = await getSharedPgPool()
+  try {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM evolvement_school_classes c
+       WHERE c.id::text = $1 AND c.teacher_user_id = $2
+       LIMIT 1`,
+      [classId, userId],
+    )
+    return rows.length > 0
+  } catch {
+    return false
+  }
+}
+
 /** Enrolled student or the class teacher may join `class-{id}`. */
 export async function canJoinClassRoom(classId: string, userId: string): Promise<boolean> {
   const pool = await getSharedPgPool()

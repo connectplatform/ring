@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { getSiteBaseUrl } from '@/lib/ring-config-core'
 
 /**
  * Stable KEYS collection metadata JSON for Metaplex Core / Explorer Symbol.
@@ -30,12 +31,13 @@ export async function GET() {
     })
   } catch {
     // Fallback if public file missing from image (e.g. mid-deploy)
+    const baseUrl = getSiteBaseUrl()
     const fallback = {
       name: 'Ringdom Keys Collection',
       symbol: 'KEYS',
       description: 'Metaplex Core gate NFTs for Ring membership and vendor access.',
-      image: 'https://ring-platform.org/favicon.ico',
-      external_url: 'https://ring-platform.org/nft/keys',
+      image: `${baseUrl}/favicon.ico`,
+      external_url: `${baseUrl}/nft/keys`,
       attributes: [
         { trait_type: 'Platform', value: 'Ring' },
         { trait_type: 'Access Model', value: 'NFT Gate' },

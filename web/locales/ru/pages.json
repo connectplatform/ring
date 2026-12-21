@@ -64,7 +64,7 @@
       "pitch": "Ring Platform — эталонная реализация каждого Ring-кольца: верифицированные Entities, возможности (Opportunities) с уровнями доступа, мультивендорный Store, встроенный кошелёк и платежи, Messenger, News и ИИ-подбор возможностей — на React 19, Next.js 16, Auth.js v5 и PostgreSQL-first слое данных.",
       "ringdomCta": "Открыть на GitHub",
       "ringdomUrl": "https://github.com/connectplatform/ring",
-      "appPublisher": "Публикуется Sonoratek LLC (Аризона) 🇺🇦 — наш дар миру с благодарностью всем, кто помог Украине доказать право на независимость",
+      "appPublisher": "Публикуется Андреем Сорокиным из Черкасс, Украина — бесплатная платформа Ring для сети каждого сообщества",
       "description": "",
       "features": [
         "Система магазина — мультивендорный e-commerce с WayForPay, кошельком, заказами и выплатами",
@@ -236,9 +236,9 @@
       }
     },
     "appPublisher": {
-      "title": "Sonoratek LLC — издатель приложения",
-      "heroLegalName": "Sonoratek LLC",
-      "subtitle": "Sonoratek LLC (Темпе, Аризона) публикует Ring Platform — с благодарностью всем, кто помог Украине доказать право на независимость 🇺🇦",
+      "title": "Андрей Сорокин — издатель приложения",
+      "heroLegalName": "Андрей Сорокин",
+      "subtitle": "Андрей Сорокин из Черкасс, Украина, публикует бесплатную платформу Ring — с благодарностью всем, кто помог Украине доказать право на независимость 🇺🇦",
       "impactStats": {
         "globalDeployments": "Глобальные развёртывания",
         "peopleServed": "Охвачено людей",

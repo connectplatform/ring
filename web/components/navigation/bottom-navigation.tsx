@@ -14,6 +14,7 @@ import {
   Plus,
   ChevronRight,
   User,
+  MoreHorizontal,
 } from 'lucide-react'
 
 import { AddOpportunityFsModal } from '@/components/opportunities/add-opportunity-fs-modal'
@@ -38,8 +39,6 @@ import {
 } from '@/lib/navigation/platform-menu'
 import { sidebarPathIsActive } from '@/lib/navigation/desktop-primary-nav'
 import { getPrimaryNavIcon } from '@/lib/navigation/primary-nav-icons'
-import { listMyWarehousesAction } from '@/app/_actions/admin-store-erp'
-import { ROUTES } from '@/constants/routes'
 import { davinciGlassSurface } from '@/lib/ui/davinci'
 import { FsModal } from '@/components/ui/fs-modal'
 import { HeroAmbient } from '@/lib/ui/davinci'
@@ -49,6 +48,7 @@ import {
   MobileMenuUtilityRow,
 } from '@/features/auth/components/login-sheet-chrome'
 import { isTelegramMiniAppPath } from '@/lib/browser/telegram-webapp'
+import { isSupportEnabled } from '@/lib/ring-config-core'
 
 /**
  * Props for each bottom navigation item
@@ -62,6 +62,7 @@ interface NavItemProps {
   isButton?: boolean
   /** Overflow / login tab — used by the ghost-click swallow. */
   overflowTrigger?: boolean
+  title?: string
 }
 
 /** iOS/Android: touchend then a delayed compatibility click on the same coordinates. */
@@ -104,6 +105,7 @@ function NavItem({
   onClick,
   isButton,
   overflowTrigger,
+  title,
 }: NavItemProps) {
   const lastActivate = useRef(0)
   const className = `flex flex-col items-center justify-center p-2 min-w-0 flex-1 touch-manipulation select-none transition-all duration-200 ${
@@ -136,6 +138,7 @@ function NavItem({
         className={className}
         data-overflow-trigger={overflowTrigger ? 'true' : undefined}
         aria-expanded={isActive}
+        title={title}
         onClick={(event) => {
           event.preventDefault()
           event.stopPropagation()
@@ -148,7 +151,7 @@ function NavItem({
   }
 
   return (
-    <Link href={toAppHref(href)} onClick={onClick} className={className}>
+    <Link href={toAppHref(href)} onClick={onClick} className={className} title={title}>
       {content}
     </Link>
   )
@@ -385,7 +388,6 @@ export default function BottomNavigation() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [adminMenuOpen, setAdminMenuOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
-  const [warehouseHref, setWarehouseHref] = useState<string | null>(null)
   const menuOpenedAt = useRef(0)
   const loginOpenedAt = useRef(0)
 
@@ -408,12 +410,7 @@ export default function BottomNavigation() {
   const isActive = (href: string) => sidebarPathIsActive(pathname, href, locale)
 
   const menuItems: BottomNavMenuItem[] = useMemo(() => {
-    const hasDocsSlot = resolveMobileNavItems(getPrimaryNavManifest().mobile).some(
-      (item) => item.kind === 'docs-or-admin',
-    )
-    const docsOnBar = hasDocsSlot && !(isMemberPlus && hasAdminSupermenu)
     const items = getResolvedPlatformMenuItems(locale, {
-      excludeIds: docsOnBar ? ['docs'] : [],
       signedIn: isLoggedIn,
     }).map((item) => ({
       id: item.id,
@@ -425,19 +422,8 @@ export default function BottomNavigation() {
       href: item.href,
       isActive: sidebarPathIsActive(pathname, item.href, locale),
     }))
-    if (!warehouseHref || items.some((item) => item.id === 'warehouses')) return items
-    const storeAt = items.findIndex((item) => item.id === 'store')
-    const link = {
-      id: 'warehouses',
-      title: resolveNavLabel(t, ['warehouses']),
-      description: '',
-      icon: getPrimaryNavIcon('package'),
-      href: warehouseHref,
-      isActive: sidebarPathIsActive(pathname, warehouseHref, locale),
-    }
-    if (storeAt < 0) return [link, ...items]
-    return [...items.slice(0, storeAt + 1), link, ...items.slice(storeAt + 1)]
-  }, [hasAdminSupermenu, isLoggedIn, isMemberPlus, locale, pathname, t, warehouseHref])
+    return items.filter((item) => item.id !== 'warehouses' && item.id !== 'games')
+  }, [hasAdminSupermenu, isLoggedIn, isMemberPlus, locale, pathname, t])
 
   const closeMenus = useCallback(() => {
     setShowOpportunitySelector(false)
@@ -504,6 +490,13 @@ export default function BottomNavigation() {
     })
   }, [openAddOpportunity])
 
+  useEffect(() => {
+    return eventBus.on('platform-menu:open', () => {
+      if (canOpenPlatformMenu) openRingMenu()
+      else openLoginModal()
+    })
+  }, [canOpenPlatformMenu, openLoginModal, openRingMenu])
+
   /**
    * Primary slots from getPrimaryNavManifest() — L1 community default or L2 pack overwrite.
    * docs-or-admin / overflow-menu are chrome actions; href items are links.
@@ -542,6 +535,39 @@ export default function BottomNavigation() {
           isActive: isActive(href),
         }
       }
+      if (item.kind === 'sponsor-or-admin') {
+        const vendorPlus = hasVendor || isMemberPlus
+        if (vendorPlus && hasAdminSupermenu) {
+          return {
+            id: item.id,
+            icon: getPrimaryNavIcon(item.iconAdmin),
+            label: resolveNavLabel(t, item.labelKeysAdmin),
+            href: '#admin',
+            isActive: adminMenuOpen,
+            isButton: true as const,
+            onClick: openAdminMenu,
+          }
+        }
+        if (!isSupportEnabled()) {
+          const href = item.introHref(locale)
+          return {
+            id: item.id,
+            icon: getPrimaryNavIcon(item.iconIntro),
+            label: resolveNavLabel(t, item.labelKeysIntro),
+            href,
+            isActive: isActive(href),
+            title: resolveNavLabel(t, item.descriptionKeysIntro),
+          }
+        }
+        const href = item.sponsorHref(locale)
+        return {
+          id: item.id,
+          icon: getPrimaryNavIcon(item.iconSponsor),
+          label: resolveNavLabel(t, item.labelKeysSponsor),
+          href,
+          isActive: isActive(href),
+        }
+      }
       if (item.kind === 'overflow-menu') {
         return {
           id: item.id,
@@ -563,6 +589,7 @@ export default function BottomNavigation() {
     adminMenuOpen,
     canOpenPlatformMenu,
     hasAdminSupermenu,
+    hasVendor,
     isMemberPlus,
     locale,
     loginLabel,
@@ -580,24 +607,6 @@ export default function BottomNavigation() {
     if (session?.user) setLoginOpen(false)
   }, [session?.user])
 
-  useEffect(() => {
-    if (!session?.user?.id) {
-      setWarehouseHref(null)
-      return
-    }
-    let cancelled = false
-    void listMyWarehousesAction()
-      .then((rows) => {
-        if (cancelled) return
-        setWarehouseHref(Array.isArray(rows) && rows.length > 0 ? ROUTES.WAREHOUSES(locale) : null)
-      })
-      .catch(() => {
-        if (!cancelled) setWarehouseHref(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [locale, session?.user?.id])
 
   const MOBILE_BOTTOM_NAV_H = 'calc(3.5rem + env(safe-area-inset-bottom, 0px))'
   const hideForTelegramMiniApp = isTelegramMiniAppPath(pathname || '')
@@ -623,6 +632,18 @@ export default function BottomNavigation() {
         className="fixed bottom-0 left-0 right-0 z-[9000] md:hidden transform-gpu touch-manipulation"
         style={{ transform: 'translateZ(0)' }}
       >
+        <button
+          type="button"
+          data-overflow-trigger="true"
+          aria-label={resolveNavLabel(t, ['menu.title'])}
+          className="absolute -top-11 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-md"
+          onClick={() => {
+            if (canOpenPlatformMenu) openRingMenu()
+            else openLoginModal()
+          }}
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
         <div className="relative z-10 flex items-end justify-around bg-white/10 dark:bg-black/10 backdrop-blur-md border-t border-border px-2 py-1">
           {/* Render first two navigation items */}
           {navItems.slice(0, 2).map((item) => (
@@ -652,6 +673,7 @@ export default function BottomNavigation() {
               isButton={item.isButton}
               overflowTrigger={'overflowTrigger' in item ? item.overflowTrigger : undefined}
               onClick={item.isButton ? item.onClick : closeMenus}
+              title={'title' in item ? item.title : undefined}
             />
           ))}
         </div>

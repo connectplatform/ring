@@ -111,9 +111,22 @@ export function CallOverlay({ call, peerLabel, className }: CallOverlayProps) {
     toggleVideo,
     shareScreen,
     stopScreenShare,
+    listMediaDevices,
+    selectInputDevice,
   } = call
 
   const [minimized, setMinimized] = useState(false)
+  const [inputs, setInputs] = useState<MediaDeviceInfo[]>([])
+
+  useEffect(() => {
+    if (phase === 'idle' || phase === 'ended' || phase === 'incoming') {
+      setInputs([])
+      return
+    }
+    void listMediaDevices().then((devices) => {
+      setInputs(devices.filter((device) => device.kind === 'audioinput' || device.kind === 'videoinput'))
+    })
+  }, [listMediaDevices, phase])
 
   // Connected-phase duration clock (mm:ss) — local-only, resets on every new call.
   const connectedAtRef = useRef<number | null>(null)
@@ -290,6 +303,34 @@ export function CallOverlay({ call, peerLabel, className }: CallOverlayProps) {
               </CallRoundButton>
             </div>
           ) : (
+            <div className="flex flex-col items-center gap-3">
+              {inputs.length > 0 && (
+                <div className="flex w-full max-w-sm flex-col gap-2">
+                  {(['audioinput', 'videoinput'] as const).map((kind) => {
+                    const options = inputs.filter((device) => device.kind === kind && device.deviceId)
+                    if (options.length === 0) return null
+                    return (
+                      <select
+                        key={kind}
+                        aria-label={kind === 'audioinput' ? t('callAudio') : t('callVideo')}
+                        className="w-full rounded-full bg-zinc-800 px-3 py-1.5 text-xs text-white"
+                        defaultValue=""
+                        onChange={(event) => {
+                          if (!event.target.value) return
+                          void selectInputDevice(kind, event.target.value).catch(() => {})
+                        }}
+                      >
+                        <option value="">{kind === 'audioinput' ? t('callAudio') : t('callVideo')}</option>
+                        {options.map((device) => (
+                          <option key={device.deviceId} value={device.deviceId}>
+                            {device.label || device.deviceId}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  })}
+                </div>
+              )}
             <div className="flex items-center justify-center gap-4">
               <CallRoundButton
                 tone={audioEnabled ? 'neutral' : 'end'}
@@ -339,6 +380,7 @@ export function CallOverlay({ call, peerLabel, className }: CallOverlayProps) {
               >
                 <PhoneOff size={26} color="#ffffff" strokeWidth={2.25} absoluteStrokeWidth aria-hidden />
               </CallRoundButton>
+            </div>
             </div>
           )}
         </div>

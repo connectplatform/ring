@@ -442,14 +442,18 @@ const policies: Record<string, UploadPolicy> = {
       await assertVendorScope(actor, scope)
     },
     keyBuilder: async ({ actor, scope, tenantPrefix, file, meta }) => {
-      const productId = sanitizeSegment(scope?.productId || 'product')
+      const productId = sanitizeSegment(scope?.productId || `draft-${actor.userId || 'vendor'}`)
       const mediaType = sanitizeFileType(meta.fileType || scope?.fileType)
       const ext = sanitizeExtension(file.name)
       if (mediaType === 'video') {
         return `${tenantPrefix}/products/${productId}/video.${ext || 'mp4'}`
       }
-      const index = sanitizeSegment(scope?.mediaIndex || '0', '0')
-      return `${tenantPrefix}/products/${productId}/photo-${index}.${ext || 'png'}`
+      // mediaIndex is the field id ("photos") for every shot. fileCategory is unique per file.
+      const unique = sanitizeSegment(
+        scope?.fileCategory || `${Date.now()}-${buildObjectId()}`,
+        buildObjectId(),
+      )
+      return `${tenantPrefix}/products/${productId}/photo-${unique}.${ext || 'png'}`
     },
   },
   'nft:media': {

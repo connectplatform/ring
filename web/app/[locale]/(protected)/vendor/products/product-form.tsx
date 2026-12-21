@@ -52,6 +52,7 @@ import {
   type GenerativeGalleryValue,
 } from '@/features/generative-media/types'
 import { ProductAgentKnowledgeSection } from '@/features/store/components/product-agent-knowledge-section'
+import { useVendorProductDraft } from '@/features/store/context/vendor-product-draft-context'
 
 const WikiRichEditor = dynamic(
   () => import('@/features/wiki/components/wiki-rich-editor').then((mod) => mod.WikiRichEditor),
@@ -170,6 +171,35 @@ export default function ProductForm({
     if (!existingProduct?.price) return ''
     return String(displayPriceFromMainCurrency(Number(existingProduct.price), currency))
   })
+  const vendorDraft = useVendorProductDraft()
+
+  React.useEffect(() => {
+    if (!vendorDraft || mode !== 'create') return
+    vendorDraft.bind({
+      read: () => ({
+        name: nameInput,
+        description: descriptionInput,
+        longDescription: longDescriptionInput,
+        price: priceInput,
+        category: selectedCategory,
+      }),
+      apply: (patch) => {
+        if (patch.name) setNameInput(patch.name)
+        if (patch.description) setDescriptionInput(patch.description)
+        if (patch.longDescription) setLongDescriptionInput(patch.longDescription)
+        if (patch.price) setPriceInput(patch.price)
+        if (patch.category) setSelectedCategory(patch.category)
+      },
+    })
+  }, [
+    vendorDraft,
+    mode,
+    nameInput,
+    descriptionInput,
+    longDescriptionInput,
+    priceInput,
+    selectedCategory,
+  ])
 
   React.useEffect(() => {
     if (existingProduct?.price) {

@@ -4,8 +4,17 @@ import { auth } from '@/auth'
 import { ConversationService } from '@/features/chat/services/conversation-service'
 import { classRoomName, conversationRoomName } from '@/features/calls/livekit/room-name'
 import { mintGroupRoomToken } from '@/features/calls/livekit/mint-room-token'
-import { canJoinClassRoom } from '@/features/school/class-room-access'
+import { canJoinClassRoom, isClassTeacher } from '@/features/school/class-room-access'
 import { notifyTeacherOpenedClass } from '@/features/school/go-to-class'
+import { publishToUserTunnel } from '@/lib/tunnel/publisher'
+import { readUserVisibility } from '@/lib/redis/user-visible'
+import { createNotification } from '@/features/notifications/services/notification-service'
+import {
+  NotificationChannel,
+  NotificationPriority,
+  NotificationType,
+} from '@/features/notifications/types'
+import { setNxPx } from '@/lib/redis/set-nx'
 
 const bodySchema = z
   .object({
@@ -46,6 +55,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
   }
 
+  let canPublish = true
+  let role: 'teacher' | 'student' | 'member' = 'member'
+  let cameraOnly = false
   if (parsed.data.conversationId) {
     const conversation = await conversationService.getConversationById(
       parsed.data.conversationId,
@@ -57,12 +69,18 @@ export async function POST(request: NextRequest) {
     if (!conversation.participants.some((p) => p.userId === userId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+    if (conversation.type === 'group') {
+      void notifyGroupRoomOpen(conversation.id, conversation.participants, userId, session.user?.name)
+    }
   } else {
     const classId = parsed.data.classId || ''
     const allowed = await canJoinClassRoom(classId, userId)
     if (!allowed) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+    canPublish = true
+    role = (await isClassTeacher(classId, userId)) ? 'teacher' : 'student'
+    cameraOnly = role === 'student'
     void notifyTeacherOpenedClass(classId, userId)
   }
 
@@ -79,10 +97,64 @@ export async function POST(request: NextRequest) {
     identity: userId,
     name: session?.user?.name?.trim() || 'Member',
     room,
+    canPublish,
+    cameraOnly,
+    attributes: role === 'member' ? undefined : { role },
   })
 
   return NextResponse.json({
     success: true,
-    data: { token, url, room },
+    data: {
+      token,
+      url,
+      room,
+      canPublish,
+      role,
+      publishAudio: role !== 'student',
+      publishVideo: true,
+    },
   })
+}
+
+/** One quiet notice per room per two minutes. Not a ringing call-invite. */
+async function notifyGroupRoomOpen(
+  conversationId: string,
+  participants: { userId: string }[],
+  fromUserId: string,
+  fromUserName?: string | null,
+) {
+  const { claimed } = await setNxPx(`room-notice:${conversationId}`, 120_000)
+  if (!claimed) return
+  await Promise.all(
+    participants
+      .filter((participant) => participant.userId !== fromUserId)
+      .map(async (participant) => {
+        await publishToUserTunnel(participant.userId, 'calls:incoming', {
+          callId: conversationId,
+          conversationId,
+          fromUserId,
+          fromUserName: fromUserName?.trim() || 'Member',
+          media: 'video',
+          reason: 'room-open',
+        }).catch(() => {})
+        const visibility = await readUserVisibility(participant.userId)
+        const { getTunnelHub } = await import('@/lib/tunnel/hub')
+        const connected = getTunnelHub().isUserConnected(participant.userId)
+        if (visibility === 'visible' || (visibility === 'unknown' && connected)) return
+        await createNotification({
+          userId: participant.userId,
+          type: NotificationType.ROOM_OPEN,
+          priority: NotificationPriority.HIGH,
+          title: `${fromUserName?.trim() || 'Someone'} opened a room`,
+          body: 'Join the video room',
+          data: {
+            actionUrl: `/messages?c=${conversationId}`,
+            metadata: { kind: 'room_open', conversationId },
+          },
+          channels: [NotificationChannel.PUSH, NotificationChannel.IN_APP],
+          actionText: 'Join',
+          actionUrl: `/messages?c=${conversationId}`,
+        }).catch(() => {})
+      }),
+  )
 }

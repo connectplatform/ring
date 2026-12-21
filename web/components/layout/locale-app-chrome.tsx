@@ -20,10 +20,13 @@ import { getUserOnboardingPendingSegments } from '@/features/onboarding/server'
 import { UserOnboardingGate } from '@/features/onboarding/components/user-onboarding-gate'
 import { LoginBackButton } from '@/features/auth/components/login-back-button'
 import type { Locale } from '@/i18n/shared'
+import type { JsonRecord } from '@/lib/i18n/merge-messages'
+import type { MessageScope } from '@/lib/i18n/message-scope-resolver'
 
 export interface LocaleAppChromeProps {
   locale: Locale
-  messages: Record<string, unknown>
+  messages: JsonRecord
+  messageScope: MessageScope
   hreflangPath?: string
   showReferralAttribution?: boolean
   /** Minimal shell for suspended-account flows (no main navigation). Login is leaner still. */
@@ -38,6 +41,7 @@ export interface LocaleAppChromeProps {
 export async function LocaleAppChrome({
   locale,
   messages,
+  messageScope,
   hreflangPath,
   showReferralAttribution = true,
   variant = 'full',
@@ -50,7 +54,7 @@ export async function LocaleAppChrome({
 
   if (variant === 'login') {
     return (
-      <I18nProvider locale={locale} messages={messages}>
+      <I18nProvider locale={locale} messages={messages} initialScope={messageScope}>
         <DocumentHtmlLang />
         {hreflangPath != null ? <HreflangLinks pathname={hreflangPath} /> : null}
         <div className="flex min-h-screen flex-col bg-background">
@@ -64,7 +68,7 @@ export async function LocaleAppChrome({
   }
 
   return (
-    <I18nProvider locale={locale} messages={messages}>
+    <I18nProvider locale={locale} messages={messages} initialScope={messageScope}>
       <DocumentHtmlLang />
       {hreflangPath != null ? <HreflangLinks pathname={hreflangPath} /> : null}
       <NotificationProvider>

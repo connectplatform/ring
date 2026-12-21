@@ -133,7 +133,7 @@ export interface Entity {
   website?: string;
   members: string[];
   /** Stored invite role. Owner remains `addedBy`; missing keys fall back to MEMBER. */
-  memberRoles?: Record<string, 'OWNER' | 'ADMIN' | 'MEMBER'>;
+  memberRoles?: Record<string, 'OWNER' | 'ADMIN' | 'MEMBER' | 'warehouse-manager'>;
   /** Parent group entity (rooftop → dealer group). */
   parentEntityId?: string;
   geo?: { lat: number; lng: number; address?: string };
@@ -215,7 +215,7 @@ export interface SerializedEntity {
   website?: string;
   members: string[];
   /** Stored invite role. Owner remains `addedBy`; missing keys fall back to MEMBER. */
-  memberRoles?: Record<string, 'OWNER' | 'ADMIN' | 'MEMBER'>;
+  memberRoles?: Record<string, 'OWNER' | 'ADMIN' | 'MEMBER' | 'warehouse-manager'>;
   /** Parent group entity (rooftop → dealer group). */
   parentEntityId?: string;
   geo?: { lat: number; lng: number; address?: string };

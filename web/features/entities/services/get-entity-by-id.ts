@@ -1,4 +1,4 @@
-import type { Entity } from '@/features/entities/types'
+import type { Entity, SerializedEntity } from '@/features/entities/types'
 import { cache } from 'react'
 import { db } from '@/lib/database'
 import { mapDbRowToSerializedEntity } from '@/features/entities/lib/entity-db-mapper'
@@ -92,6 +92,32 @@ export const getSerializedEntityById = cache(async (id: string): Promise<import(
     }
     throw new Error('Entity serialization failed')
   }
+})
+
+/**
+ * Entity detail page loader. Logged-in viewers use the permissioned read.
+ * Logged-out viewers may see a public entity and cannot see a confidential one.
+ */
+export const loadEntityDetail = cache(async (id: string): Promise<SerializedEntity> => {
+  const session = await auth()
+
+  if (session?.user) {
+    const entity = await getSerializedEntityById(id)
+    if (!entity) throw new EntityNotFoundError(id)
+    return entity
+  }
+
+  const result = await db().findDocById<Record<string, unknown>>('entities', id)
+  if (!result.success || !result.data) throw new EntityNotFoundError(id)
+
+  const serialized = mapDbRowToSerializedEntity(id, result.data)
+  if (serialized.isConfidential || (serialized.visibility && serialized.visibility !== 'public')) {
+    throw new EntityAccessDeniedError('Authentication required')
+  }
+  if (isEntityGloballyBlocked(serialized)) {
+    throw new EntityAccessDeniedError('This entity is not available')
+  }
+  return serialized
 })
 
 export const getEntity = cache(async (entityId: string): Promise<Entity | null> => {

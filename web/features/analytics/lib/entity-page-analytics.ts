@@ -8,8 +8,7 @@ import {
 } from '@/features/analytics/lib/analytics-db'
 import { getRequestForensicsContext } from '@/features/analytics/lib/request-forensics'
 import { db } from '@/lib/database'
-
-const ANALYTICS_EVENTS = 'analytics_events'
+import { getSharedPgPool } from '@/lib/database/shared-pg-pool'
 
 export const ENTITY_PAGE_EVENT_TYPES = {
   pageView: 'entity_page_view',
@@ -84,23 +83,25 @@ export async function recordEntityInquiry(input: { entityId: string; locale?: st
   })
 }
 
-async function queryEntityEvents(since: Date, eventType: string, entityId: string) {
-  if (isAnalyticsStorageDisabled()) return [] as Array<Record<string, unknown>>
-  const result = await db().queryDocs({
-    collection: ANALYTICS_EVENTS,
-    filters: [
-      { field: 'eventType', operator: '==', value: eventType },
-      { field: 'created_at', operator: '>=', value: since },
-    ],
-    orderBy: [{ field: 'created_at', direction: 'desc' }],
-    pagination: { limit: 5000 },
-  })
-  if (!result.success || !result.data?.length) return []
-  return (result.data as Array<Record<string, unknown>>).filter((row) => {
-    const payload = (row.payload ?? {}) as Record<string, unknown>
-    return payload.entityId === entityId
-  })
-}
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Entity id is filtered in SQL. `data->>'entityId'` would miss `data.payload.entityId`. */
+export const ENTITY_VISIT_STATS_SQL = `
+SELECT
+  COUNT(*) FILTER (
+    WHERE data->>'eventType' = 'entity_page_view' AND created_at >= $3
+  )::int AS visits_7d,
+  COUNT(*) FILTER (
+    WHERE data->>'eventType' = 'entity_page_view'
+  )::int AS visits_30d,
+  COUNT(*) FILTER (
+    WHERE data->>'eventType' = 'entity_contact_inquiry'
+  )::int AS inquiries_30d
+FROM analytics_events
+WHERE (data->>'eventType') IN ('entity_page_view', 'entity_contact_inquiry')
+  AND (data->'payload'->>'entityId') = $1
+  AND created_at >= $2
+`
 
 export async function getEntityVisitStats(entityId: string): Promise<{
   visits30d: number
@@ -108,21 +109,22 @@ export async function getEntityVisitStats(entityId: string): Promise<{
   inquiries30d: number
 }> {
   const empty = { visits30d: 0, visits7d: 0, inquiries30d: 0 }
-  if (!entityId.trim()) return empty
+  const id = entityId.trim()
+  if (!id || isAnalyticsStorageDisabled()) return empty
   try {
     const now = Date.now()
-    const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000)
-    const monthAgo = new Date(now - 30 * 24 * 60 * 60 * 1000)
-    const [visits, inquiries] = await Promise.all([
-      queryEntityEvents(monthAgo, ENTITY_PAGE_EVENT_TYPES.pageView, entityId),
-      queryEntityEvents(monthAgo, ENTITY_PAGE_EVENT_TYPES.inquiry, entityId),
-    ])
-    const visits7d = visits.filter((row) => {
-      const raw = (row.created_at as string | Date | undefined) ?? row.recordedAt
-      const when = raw ? new Date(raw as string) : null
-      return Boolean(when && !Number.isNaN(when.getTime()) && when >= weekAgo)
-    }).length
-    return { visits30d: visits.length, visits7d, inquiries30d: inquiries.length }
+    const pool = await getSharedPgPool()
+    const { rows } = await pool.query<{
+      visits_30d: number | string
+      visits_7d: number | string
+      inquiries_30d: number | string
+    }>(ENTITY_VISIT_STATS_SQL, [id, new Date(now - 30 * DAY_MS), new Date(now - 7 * DAY_MS)])
+    const row = rows[0]
+    return {
+      visits30d: Number(row?.visits_30d ?? 0),
+      visits7d: Number(row?.visits_7d ?? 0),
+      inquiries30d: Number(row?.inquiries_30d ?? 0),
+    }
   } catch (error) {
     console.warn('getEntityVisitStats failed', error)
     return empty

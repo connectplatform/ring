@@ -3,6 +3,8 @@ import { PostgreSQLStoreAdapter } from '@/features/store/postgresql-adapter'
 import { withMcpGuard } from '@/app/api/mcp/v1/_lib/guard'
 import { mcpOk, mcpError } from '@/app/api/mcp/v1/_lib/respond'
 import { readJsonBody } from '@/app/api/mcp/v1/_lib/query'
+import { resolveVendorEntityId } from '@/features/store/lib/product-document'
+import { ownedVendorEntityIds, STORE_VENDOR_SCOPE } from '@/features/store/lib/vendor-mcp'
 
 const adapter = new PostgreSQLStoreAdapter()
 
@@ -10,7 +12,7 @@ const adapter = new PostgreSQLStoreAdapter()
 type Ctx = { params: Promise<{ id: string }> }
 
 // GET endpoint for retrieving a store product by its ID
-export const GET = withMcpGuard(async (_request, _actor, context?: Ctx) => {
+export const GET = withMcpGuard(async (_request, actor, context?: Ctx) => {
   // Obtain the product ID from context params, or provide a default
   // TODO: If Next16's route parameters are natively available, refactor to use `context.params.id` synchronously (if possible).
   const { id } = await (context?.params || Promise.resolve({ id: '' }))
@@ -21,9 +23,15 @@ export const GET = withMcpGuard(async (_request, _actor, context?: Ctx) => {
   // Return 404 error if the product is not found
   if (!product) return mcpError('Product not found', 404)
 
+  if (actor.scope) {
+    const owned = await ownedVendorEntityIds(actor.scope.ownerUserId)
+    const vendorId = resolveVendorEntityId(product as unknown as Record<string, unknown>)
+    if (!owned.includes(vendorId)) return mcpError('Product not found', 404)
+  }
+
   // Otherwise, return the product details
   return mcpOk(product)
-})
+}, { allowScoped: [STORE_VENDOR_SCOPE] })
 
 // PATCH endpoint for updating a store product by its ID
 export const PATCH = withMcpGuard(async (request, _actor, context?: Ctx) => {

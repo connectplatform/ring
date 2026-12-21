@@ -4,14 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { Loader2, Send, Sparkles } from 'lucide-react'
+import { Loader2, Plus, Send, Sparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import UnifiedLoginInline from '@/features/auth/components/unified-login-inline'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { MessageBubble } from '@/features/chat/components/message-bubble'
 import { STORE_AGENT_SENDER_ID } from '@/features/store/lib/product-agent-constants'
+import { HOME_AGENT_SENDER_ID } from '@/features/home/lib/home-agent-constants'
+import {
+  productAgentChatEndpoint,
+  type ProductAgentChatScope,
+} from '@/features/store/lib/product-agent-chat-endpoint'
 import { withProductAgentChatOpen } from '@/features/store/lib/product-agent-chat-url'
 import { rememberProductAgentContext } from '@/features/store/components/product-agent-cart-summary'
 import { ProductAgentCartSummaryBar } from '@/features/store/components/product-agent-cart-summary'
@@ -28,19 +32,159 @@ type LocalMsg = Pick<
   'id' | 'conversationId' | 'senderId' | 'senderName' | 'content' | 'type' | 'status' | 'timestamp'
 >
 
+function QuickOptionMenu({
+  label,
+  options,
+  disabled,
+  onPick,
+}: {
+  label: string
+  options: string[]
+  disabled?: boolean
+  onPick: (option: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="relative shrink-0">
+      {open ? (
+        <div
+          role="menu"
+          aria-label={label}
+          className="absolute bottom-full left-0 z-20 mb-2 w-[min(18rem,calc(100vw-4rem))] overflow-hidden rounded-2xl border bg-background shadow-lg"
+        >
+          {options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="menuitem"
+              className="flex w-full px-4 py-3 text-left text-sm hover:bg-muted"
+              onClick={() => {
+                setOpen(false)
+                onPick(option)
+              }}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
+        aria-expanded={open}
+        aria-label={label}
+        className="h-9 w-9 shrink-0 rounded-full p-0 text-foreground"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Plus className={cn('h-5 w-5 transition-transform', open && 'rotate-45')} />
+      </Button>
+    </div>
+  )
+}
+
+const MAX_PROMPT_ROWS = 20
+
+function fitPromptHeight(el: HTMLTextAreaElement) {
+  el.style.height = '0px'
+  const line = Number.parseFloat(window.getComputedStyle(el).lineHeight) || 20
+  const max = line * MAX_PROMPT_ROWS
+  const next = Math.min(el.scrollHeight, max)
+  el.style.height = `${Math.max(next, line)}px`
+  el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden'
+}
+
+function AgentPromptBar({
+  value,
+  onChange,
+  onSend,
+  placeholder,
+  disabled,
+  sending,
+  quickLabel,
+  quickOptions,
+  onPick,
+  sendLabel,
+}: {
+  value: string
+  onChange: (value: string) => void
+  onSend: () => void
+  placeholder: string
+  disabled?: boolean
+  sending?: boolean
+  quickLabel: string
+  quickOptions: string[]
+  onPick: (option: string) => void
+  sendLabel: string
+}) {
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (fieldRef.current) fitPromptHeight(fieldRef.current)
+  }, [value])
+
+  return (
+    <div
+      className="flex items-end gap-1 border border-border/80 bg-muted/60 px-1.5 py-1.5 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+      style={{ borderRadius: 99 }}
+    >
+      <QuickOptionMenu
+        label={quickLabel}
+        options={quickOptions}
+        disabled={disabled}
+        onPick={onPick}
+      />
+      <textarea
+        ref={fieldRef}
+        rows={1}
+        value={value}
+        disabled={disabled}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="min-h-5 w-full flex-1 resize-none bg-transparent px-1 py-1.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground"
+        onChange={(event) => {
+          onChange(event.target.value)
+          fitPromptHeight(event.currentTarget)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault()
+            onSend()
+          }
+        }}
+      />
+      <button
+        type="button"
+        disabled={disabled || !value.trim()}
+        onClick={onSend}
+        aria-label={sendLabel}
+        className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-40"
+      >
+        {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+      </button>
+    </div>
+  )
+}
+
 export function ProductAgentChatPanel({
-  productId,
+  productId = '',
   productName,
   locale,
   className,
   showCartSummary = false,
+  scope = 'product',
+  contextLabel = '',
 }: {
-  productId: string
+  productId?: string
   productName: string
   locale: Locale
   className?: string
   /** When true, render floating cart bar inside the panel (e.g. mobile shell). */
   showCartSummary?: boolean
+  scope?: ProductAgentChatScope
+  /** Listing subtitle: active category, or the search query when there is no category. */
+  contextLabel?: string
 }) {
   const t = useTranslations('modules.store')
   const pathname = usePathname()
@@ -63,7 +207,38 @@ export function ProductAgentChatPanel({
     messages,
     messagesLoading,
     isAuthenticated,
-  } = useProductAgentChat(productId, status === 'authenticated')
+  } = useProductAgentChat(productId, status === 'authenticated', scope)
+
+  const agentSenderId = scope === 'home' ? HOME_AGENT_SENDER_ID : STORE_AGENT_SENDER_ID
+  const quickOptions =
+    scope === 'home'
+      ? [t('product.homeQuickStart'), t('product.homeQuickClone'), t('product.homeQuickDocs')]
+      : scope === 'store'
+        ? [t('product.shopQuickCart'), t('product.shopQuickCheckout'), t('product.shopQuickChoose')]
+        : [t('product.quickStock'), t('product.quickShipping'), t('product.quickAddCart')]
+  const seedDraft = (option: string) => {
+    setDraft((prev) => (prev.trim() ? prev : option))
+  }
+  const roleTitle =
+    scope === 'home'
+      ? t('product.homeAssistant')
+      : scope === 'store'
+        ? t('product.shopAssistant')
+        : t('product.aiSalesAssistant')
+  const welcomeText =
+    scope === 'home'
+      ? t('product.homeWelcome')
+      : scope === 'store'
+        ? t('product.shopWelcome')
+        : t('product.agentWelcome', { name: productName })
+  const placeholderText =
+    scope === 'home'
+      ? t('product.homePlaceholder')
+      : scope === 'store'
+        ? t('product.shopPlaceholder')
+        : t('product.agentChatPlaceholder')
+  const detailLabel = scope === 'product' ? productName : contextLabel
+  const chatEndpoint = productAgentChatEndpoint(scope, productId)
 
   // Unread SSOT sync (optional context — cart rail renders without provider).
   const chatCtx = useOptionalProductAgentChatContext()
@@ -90,8 +265,9 @@ export function ProductAgentChatPanel({
   }, [pathname])
 
   useEffect(() => {
+    if (scope !== 'product' || !productId) return
     rememberProductAgentContext(productId, productName)
-  }, [productId, productName])
+  }, [productId, productName, scope])
 
   useEffect(() => {
     if (status !== 'unauthenticated') return
@@ -100,15 +276,15 @@ export function ProductAgentChatPanel({
       {
         id: 'guest-welcome',
         conversationId: 'guest',
-        senderId: STORE_AGENT_SENDER_ID,
-        senderName: t('product.aiSalesAssistant'),
-        content: t('product.agentWelcome', { name: productName }),
+        senderId: agentSenderId,
+        senderName: roleTitle,
+        content: welcomeText,
         type: 'text',
         status: 'sent',
         timestamp: new Date().toISOString(),
       },
     ])
-  }, [status, guestMessages.length, productName, t])
+  }, [status, guestMessages.length, productName, scope, t, agentSenderId, roleTitle, welcomeText])
 
   const scrollChatToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     const viewport = scrollAreaRef.current?.querySelector<HTMLElement>(
@@ -141,7 +317,7 @@ export function ProductAgentChatPanel({
     setGuestMessages((prev) => [...prev, userMsg])
 
     try {
-      const response = await fetch(`/api/store/products/${productId}/agent-chat`, {
+      const response = await fetch(chatEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content, guest: true }),
@@ -164,8 +340,8 @@ export function ProductAgentChatPanel({
         {
           id: `guest-a-${Date.now()}`,
           conversationId: 'guest',
-          senderId: STORE_AGENT_SENDER_ID,
-          senderName: t('product.aiSalesAssistant'),
+          senderId: agentSenderId,
+          senderName: roleTitle,
           content: reply,
           type: 'text',
           status: 'sent',
@@ -177,7 +353,7 @@ export function ProductAgentChatPanel({
     } finally {
       setGuestSending(false)
     }
-  }, [draft, guestSending, productId, t])
+  }, [draft, guestSending, chatEndpoint, t, agentSenderId, roleTitle])
 
   const handleSend = useCallback(async () => {
     if (!draft.trim() || sending || !isAuthenticated) return
@@ -203,22 +379,27 @@ export function ProductAgentChatPanel({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-purple-500" />
             <div className="min-w-0">
-              <p className="text-sm font-medium truncate">{productName}</p>
-              <p className="text-xs text-muted-foreground">{t('product.aiSalesAssistant')}</p>
+              <p className="truncate text-sm font-medium">{roleTitle}</p>
+              {detailLabel ? (
+                <p className="truncate text-xs text-muted-foreground">{detailLabel}</p>
+              ) : null}
             </div>
           </div>
         </div>
-        {showCartSummary ? (
+        {showCartSummary && productId ? (
           <ProductAgentCartSummaryBar locale={locale} productId={productId} />
         ) : null}
         <ScrollArea ref={scrollAreaRef} className="flex-1 min-h-0">
-          <div className="p-4 space-y-3">
-            <p className="text-xs text-muted-foreground text-center">{t('product.agentChatSignIn')}</p>
+          <div className="space-y-2 px-2 py-2">
+            <p className="text-xs text-muted-foreground text-center">
+              {scope === 'home' ? t('product.homeChatSignIn') : t('product.agentChatSignIn')}
+            </p>
             {guestMessages.map((message) => (
               <MessageBubble
                 key={message.id}
                 message={message as Message}
                 isOwn={message.senderId === 'guest'}
+                compact
               />
             ))}
             {guestError ? <p className="text-sm text-destructive">{guestError}</p> : null}
@@ -228,35 +409,19 @@ export function ProductAgentChatPanel({
             <div ref={endRef} />
           </div>
         </ScrollArea>
-        <div className="border-t p-3 shrink-0 bg-background">
-          <div className="flex items-end gap-2">
-            <Textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={t('product.agentChatPlaceholder', {
-                defaultValue: 'Ask about this product…',
-              })}
-              className="min-h-[44px] max-h-28 resize-none"
-              rows={2}
-              disabled={guestSending}
-              maxLength={500}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  void handleGuestSend()
-                }
-              }}
-            />
-            <Button
-              type="button"
-              size="icon"
-              disabled={!draft.trim() || guestSending}
-              onClick={() => void handleGuestSend()}
-              aria-label={t('product.chat')}
-            >
-              {guestSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            </Button>
-          </div>
+        <div className="shrink-0 border-t border-border/60 px-2 pb-2 pt-2">
+          <AgentPromptBar
+            value={draft}
+            onChange={setDraft}
+            onSend={() => void handleGuestSend()}
+            placeholder={placeholderText}
+            disabled={guestSending}
+            sending={guestSending}
+            quickLabel={t('product.quickMenu')}
+            quickOptions={quickOptions}
+            onPick={seedDraft}
+            sendLabel={t('product.chat')}
+          />
         </div>
       </div>
     )
@@ -277,8 +442,10 @@ export function ProductAgentChatPanel({
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-purple-500" />
           <div className="min-w-0">
-            <p className="text-sm font-medium truncate">{subject || productName}</p>
-            <p className="text-xs text-muted-foreground">{t('product.aiSalesAssistant')}</p>
+            <p className="truncate text-sm font-medium">{roleTitle}</p>
+            {detailLabel ? (
+              <p className="truncate text-xs text-muted-foreground">{detailLabel}</p>
+            ) : null}
           </div>
         </div>
         {conversation && (
@@ -291,7 +458,7 @@ export function ProductAgentChatPanel({
         )}
       </div>
 
-      {showCartSummary ? (
+      {showCartSummary && productId ? (
         <ProductAgentCartSummaryBar locale={locale} productId={productId} />
       ) : null}
 
@@ -305,7 +472,7 @@ export function ProductAgentChatPanel({
       )}
 
       <ScrollArea ref={scrollAreaRef} className="flex-1 min-h-0">
-        <div className="p-4 space-y-3">
+        <div className="space-y-2 px-2 py-2">
           {messagesLoading && messages.length === 0 && conversation && (
             <div className="text-sm text-muted-foreground text-center py-8">
               {t('product.agentChatLoading')}
@@ -316,14 +483,15 @@ export function ProductAgentChatPanel({
               message={{
                 id: 'local-welcome',
                 conversationId: '',
-                senderId: STORE_AGENT_SENDER_ID,
-                senderName: t('product.aiSalesAssistant'),
-                content: t('product.agentWelcome', { name: productName }),
+                senderId: agentSenderId,
+                senderName: roleTitle,
+                content: welcomeText,
                 type: 'text',
                 status: 'sent',
                 timestamp: new Date().toISOString(),
               }}
               isOwn={false}
+              compact
             />
           )}
           {messages.map((message) => (
@@ -331,6 +499,7 @@ export function ProductAgentChatPanel({
               key={message.id}
               message={message}
               isOwn={message.senderId === session.user.id}
+              compact
             />
           ))}
           {streamingContent !== null && (
@@ -338,48 +507,34 @@ export function ProductAgentChatPanel({
               message={{
                 id: 'streaming-agent',
                 conversationId: conversation?.id || '',
-                senderId: STORE_AGENT_SENDER_ID,
-                senderName: t('product.aiSalesAssistant'),
+                senderId: agentSenderId,
+                senderName: roleTitle,
                 content: stripProductCardMarkersForDisplay(streamingContent),
                 type: 'text',
                 status: 'sending',
                 timestamp: new Date().toISOString(),
               }}
               isOwn={false}
+              compact
             />
           )}
           <div ref={endRef} />
         </div>
       </ScrollArea>
 
-      <div className="border-t p-3 shrink-0 bg-background">
-        <div className="flex items-end gap-2">
-          <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={t('product.agentChatPlaceholder', {
-              defaultValue: 'Ask about this product…',
-            })}
-            className="min-h-[44px] max-h-28 resize-none"
-            rows={2}
-            disabled={sending}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                void handleSend()
-              }
-            }}
-          />
-          <Button
-            type="button"
-            size="icon"
-            disabled={!draft.trim() || sending}
-            onClick={() => void handleSend()}
-            aria-label={t('product.chat')}
-          >
-            <Send className="h-4 w-4" />
-          </Button>
-        </div>
+      <div className="shrink-0 border-t border-border/60 px-2 pb-2 pt-2">
+        <AgentPromptBar
+          value={draft}
+          onChange={setDraft}
+          onSend={() => void handleSend()}
+          placeholder={placeholderText}
+          disabled={sending}
+          sending={sending}
+          quickLabel={t('product.quickMenu')}
+          quickOptions={quickOptions}
+          onPick={seedDraft}
+          sendLabel={t('product.chat')}
+        />
       </div>
     </div>
   )

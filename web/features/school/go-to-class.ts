@@ -3,6 +3,8 @@ import 'server-only'
 import { getSharedPgPool } from '@/lib/database/shared-pg-pool'
 import { setNxPx } from '@/lib/redis/set-nx'
 import { isOnClassPage } from '@/lib/school/class-presence'
+import { readUserVisibility } from '@/lib/redis/user-visible'
+import { publishToUserTunnel } from '@/lib/tunnel/publisher'
 import { createNotification } from '@/features/notifications/services/notification-service'
 import {
   NotificationChannel,
@@ -57,13 +59,28 @@ export async function notifyGoToClass(
       skipped += 1
       continue
     }
-    if (await isOnClassPage(classId, userId)) {
+    const visibility = await readUserVisibility(userId)
+    if ((await isOnClassPage(classId, userId)) && visibility === 'visible') {
       skipped += 1
       continue
     }
     const { claimed } = await setNxPx(`school:go-to-class:${classId}:${userId}`, DEDUPE_MS)
     if (!claimed) {
       skipped += 1
+      continue
+    }
+    if (visibility === 'visible') {
+      await publishToUserTunnel(userId, 'calls:incoming', {
+        callId: classId,
+        conversationId: classId,
+        classId,
+        fromUserId: row.teacher_user_id,
+        fromUserName: 'Class',
+        media: 'video',
+        reason: 'room-open',
+        actionUrl: `/school/${slug}/live`,
+      }).catch(() => {})
+      sent += 1
       continue
     }
     try {

@@ -11,8 +11,9 @@ import { readFirebaseWebConfig } from '@/lib/firebase-public-env'
  * - Missing or placeholder config answers `self.RING_FIREBASE_CONFIG = null;` and the SW no-ops.
  * - /api/* is excluded from proxy.ts, so no locale redirect or auth gate touches this route.
  * - These values are the same public web config already shipped in the client bundle.
+ * Cache-Control: no-store keeps the response fresh. Do not export `dynamic`:
+ * Next 16 cacheComponents rejects that segment config.
  */
-export const dynamic = 'force-dynamic'
 
 export function GET() {
   const config = readFirebaseWebConfig({

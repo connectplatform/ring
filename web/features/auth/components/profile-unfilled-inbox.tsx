@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -41,21 +42,49 @@ function dismissalsOf(user: AuthUser): string[] {
   return raw.filter((id): id is string => typeof id === 'string')
 }
 
+function BlockCloseButton({
+  onDismiss,
+  busy,
+}: {
+  onDismiss: () => void
+  busy: boolean
+}) {
+  const t = useTranslations('modules.profile')
+  return (
+    <button
+      type="button"
+      onClick={onDismiss}
+      disabled={busy}
+      aria-label={t('closeAndDismiss')}
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+    >
+      <X className="h-4 w-4" />
+    </button>
+  )
+}
+
 function BlockFrame({
   title,
   tabLabel,
+  onDismiss,
+  busy,
   children,
 }: {
   title: string
   tabLabel: string
+  onDismiss: () => void
+  busy: boolean
   children: React.ReactNode
 }) {
   const t = useTranslations('modules.profile')
   return (
-    <section className={cn(davinciGlassSurface, 'space-y-3 p-4')}>
-      <div>
-        <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground">{t('fromTab', { tab: tabLabel })}</p>
+    <section className={cn(davinciGlassSurface, 'space-y-2 p-3')}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{title}</p>
+          <p className="text-xs text-muted-foreground">{t('fromTab', { tab: tabLabel })}</p>
+        </div>
+        <BlockCloseButton onDismiss={onDismiss} busy={busy} />
       </div>
       {children}
     </section>
@@ -64,29 +93,18 @@ function BlockFrame({
 
 function BlockActions({
   onSave,
-  onDismiss,
   busy,
-  showSave = true,
   saveDisabled = false,
 }: {
-  onSave?: () => void
-  onDismiss: () => void
+  onSave: () => void
   busy: boolean
-  showSave?: boolean
   saveDisabled?: boolean
 }) {
   const t = useTranslations('modules.profile')
   return (
-    <div className="flex flex-wrap gap-2">
-      {showSave && onSave ? (
-        <Button type="button" size="sm" onClick={onSave} disabled={busy || saveDisabled}>
-          {t('save')}
-        </Button>
-      ) : null}
-      <Button type="button" size="sm" variant="outline" onClick={onDismiss} disabled={busy}>
-        {t('closeAndDismiss')}
-      </Button>
-    </div>
+    <Button type="button" size="sm" onClick={onSave} disabled={busy || saveDisabled}>
+      {t('save')}
+    </Button>
   )
 }
 
@@ -107,12 +125,6 @@ export function ProfileUnfilledInbox({
   const [busyId, setBusyId] = useState<string | null>(null)
   const [nameDraft, setNameDraft] = useState(textOf(user.name))
   const [bioDraft, setBioDraft] = useState(textOf(user.bio))
-  const [whatsappDraft, setWhatsappDraft] = useState(
-    textOf(user.communication?.whatsappNumber),
-  )
-  const [instagramDraft, setInstagramDraft] = useState(
-    textOf(user.communication?.instagramUsername),
-  )
   const [districtDraft, setDistrictDraft] = useState(textOf(user.cultural?.district))
 
   const dismissed = useMemo(() => new Set(dismissalsOf(user)), [user])
@@ -132,7 +144,12 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'name',
           node: (
-            <BlockFrame title={t('addName')} tabLabel={t('overview')}>
+            <BlockFrame
+              title={t('addName')}
+              tabLabel={t('overview')}
+              busy={busyId === 'name'}
+              onDismiss={() => void run('name', () => onDismiss('name'))}
+            >
               <Input
                 value={nameDraft}
                 onChange={(event) => setNameDraft(event.target.value)}
@@ -141,7 +158,6 @@ export function ProfileUnfilledInbox({
               <BlockActions
                 busy={busyId === 'name'}
                 saveDisabled={!nameDraft.trim()}
-                onDismiss={() => void run('name', () => onDismiss('name'))}
                 onSave={() =>
                   void run('name', () => onSave({ name: nameDraft.trim() }))
                 }
@@ -154,15 +170,15 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'username',
           node: (
-            <BlockFrame title={t('username')} tabLabel={t('communications')}>
+            <BlockFrame
+              title={t('username')}
+              tabLabel={t('communications')}
+              busy={busyId === 'username'}
+              onDismiss={() => void run('username', () => onDismiss('username'))}
+            >
               <Button type="button" size="sm" onClick={onOpenUsername}>
                 {t('setUsername')}
               </Button>
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'username'}
-                onDismiss={() => void run('username', () => onDismiss('username'))}
-              />
             </BlockFrame>
           ),
         }
@@ -171,7 +187,12 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'photo',
           node: (
-            <BlockFrame title={t('addPhoto')} tabLabel={t('overview')}>
+            <BlockFrame
+              title={t('addPhoto')}
+              tabLabel={t('overview')}
+              busy={busyId === 'photo'}
+              onDismiss={() => void run('photo', () => onDismiss('photo'))}
+            >
               <Input
                 type="file"
                 accept="image/*"
@@ -179,11 +200,6 @@ export function ProfileUnfilledInbox({
                   const file = event.target.files?.[0]
                   if (file) onAvatarFile(file)
                 }}
-              />
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'photo'}
-                onDismiss={() => void run('photo', () => onDismiss('photo'))}
               />
             </BlockFrame>
           ),
@@ -193,15 +209,15 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'email',
           node: (
-            <BlockFrame title={t('email')} tabLabel={t('communications')}>
+            <BlockFrame
+              title={t('email')}
+              tabLabel={t('communications')}
+              busy={busyId === 'email'}
+              onDismiss={() => void run('email', () => onDismiss('email'))}
+            >
               <Button type="button" size="sm" onClick={onOpenEmail}>
                 {t('linkEmail')}
               </Button>
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'email'}
-                onDismiss={() => void run('email', () => onDismiss('email'))}
-              />
             </BlockFrame>
           ),
         }
@@ -210,17 +226,13 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'phone',
           node: (
-            <BlockFrame title={t('phone') || 'Phone'} tabLabel={t('communications')}>
-              <PhoneOtpPanel
-                initialPhone={user.phoneNumber || user.communication?.phoneNumber || null}
-                phoneVerifiedAt={user.phoneVerifiedAt || null}
-              />
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'phone'}
-                onDismiss={() => void run('phone', () => onDismiss('phone'))}
-              />
-            </BlockFrame>
+            <PhoneOtpPanel
+              initialPhone={user.phoneNumber || user.communication?.phoneNumber || null}
+              phoneVerifiedAt={user.phoneVerifiedAt || null}
+              dismissDisabled={busyId === 'phone'}
+              onDismiss={() => void run('phone', () => onDismiss('phone'))}
+              className={cn(davinciGlassSurface, 'border-0')}
+            />
           ),
         }
       : null,
@@ -228,67 +240,15 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'telegram',
           node: (
-            <BlockFrame title={t('telegramAccount')} tabLabel={t('communications')}>
+            <BlockFrame
+              title={t('telegramAccount')}
+              tabLabel={t('communications')}
+              busy={busyId === 'telegram'}
+              onDismiss={() => void run('telegram', () => onDismiss('telegram'))}
+            >
               <Button type="button" size="sm" onClick={onOpenTelegram}>
                 {t('addTelegramAccount')}
               </Button>
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'telegram'}
-                onDismiss={() => void run('telegram', () => onDismiss('telegram'))}
-              />
-            </BlockFrame>
-          ),
-        }
-      : null,
-    !textOf(user.communication?.whatsappNumber)
-      ? {
-          id: 'whatsapp',
-          node: (
-            <BlockFrame title={t('whatsappAccount')} tabLabel={t('communications')}>
-              <Input
-                value={whatsappDraft}
-                onChange={(event) => setWhatsappDraft(event.target.value)}
-                placeholder={t('inputPlaceholder', { platform: 'WhatsApp' })}
-              />
-              <BlockActions
-                busy={busyId === 'whatsapp'}
-                saveDisabled={!whatsappDraft.trim()}
-                onDismiss={() => void run('whatsapp', () => onDismiss('whatsapp'))}
-                onSave={() =>
-                  void run('whatsapp', () =>
-                    onSave({
-                      communication: { whatsappNumber: whatsappDraft.trim() },
-                    }),
-                  )
-                }
-              />
-            </BlockFrame>
-          ),
-        }
-      : null,
-    !textOf(user.communication?.instagramUsername)
-      ? {
-          id: 'instagram',
-          node: (
-            <BlockFrame title={t('instagramAccount')} tabLabel={t('communications')}>
-              <Input
-                value={instagramDraft}
-                onChange={(event) => setInstagramDraft(event.target.value)}
-                placeholder={t('inputPlaceholder', { platform: 'Instagram' })}
-              />
-              <BlockActions
-                busy={busyId === 'instagram'}
-                saveDisabled={!instagramDraft.trim()}
-                onDismiss={() => void run('instagram', () => onDismiss('instagram'))}
-                onSave={() =>
-                  void run('instagram', () =>
-                    onSave({
-                      communication: { instagramUsername: instagramDraft.trim() },
-                    }),
-                  )
-                }
-              />
             </BlockFrame>
           ),
         }
@@ -297,7 +257,12 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'bio',
           node: (
-            <BlockFrame title={t('bio')} tabLabel={t('professional')}>
+            <BlockFrame
+              title={t('bio')}
+              tabLabel={t('professional')}
+              busy={busyId === 'bio'}
+              onDismiss={() => void run('bio', () => onDismiss('bio'))}
+            >
               <Textarea
                 value={bioDraft}
                 onChange={(event) => setBioDraft(event.target.value)}
@@ -306,7 +271,6 @@ export function ProfileUnfilledInbox({
               <BlockActions
                 busy={busyId === 'bio'}
                 saveDisabled={!bioDraft.trim()}
-                onDismiss={() => void run('bio', () => onDismiss('bio'))}
                 onSave={() => void run('bio', () => onSave({ bio: bioDraft.trim() }))}
               />
             </BlockFrame>
@@ -317,13 +281,13 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'organization',
           node: (
-            <BlockFrame title={t('organization')} tabLabel={t('professional')}>
+            <BlockFrame
+              title={t('organization')}
+              tabLabel={t('professional')}
+              busy={busyId === 'organization'}
+              onDismiss={() => void run('organization', () => onDismiss('organization'))}
+            >
               <OrganizationEntitySelect value="" onSaved={() => undefined} />
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'organization'}
-                onDismiss={() => void run('organization', () => onDismiss('organization'))}
-              />
             </BlockFrame>
           ),
         }
@@ -332,13 +296,13 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'position',
           node: (
-            <BlockFrame title={t('position')} tabLabel={t('professional')}>
+            <BlockFrame
+              title={t('position')}
+              tabLabel={t('professional')}
+              busy={busyId === 'position'}
+              onDismiss={() => void run('position', () => onDismiss('position'))}
+            >
               <PositionTagCloud value="" onSaved={() => undefined} />
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'position'}
-                onDismiss={() => void run('position', () => onDismiss('position'))}
-              />
             </BlockFrame>
           ),
         }
@@ -347,13 +311,13 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'skills',
           node: (
-            <BlockFrame title={t('skillsExpertise')} tabLabel={t('professional')}>
+            <BlockFrame
+              title={t('skillsExpertise')}
+              tabLabel={t('professional')}
+              busy={busyId === 'skills'}
+              onDismiss={() => void run('skills', () => onDismiss('skills'))}
+            >
               <SkillsTagCloud value={[]} onSaved={() => undefined} />
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'skills'}
-                onDismiss={() => void run('skills', () => onDismiss('skills'))}
-              />
             </BlockFrame>
           ),
         }
@@ -362,15 +326,15 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'country',
           node: (
-            <BlockFrame title={t('country')} tabLabel={t('regional')}>
+            <BlockFrame
+              title={t('country')}
+              tabLabel={t('regional')}
+              busy={busyId === 'country'}
+              onDismiss={() => void run('country', () => onDismiss('country'))}
+            >
               <Button type="button" size="sm" variant="outline" onClick={onOpenLocation}>
                 {t('selectLocation')}
               </Button>
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'country'}
-                onDismiss={() => void run('country', () => onDismiss('country'))}
-              />
             </BlockFrame>
           ),
         }
@@ -379,15 +343,15 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'timezone',
           node: (
-            <BlockFrame title={t('timezone')} tabLabel={t('regional')}>
+            <BlockFrame
+              title={t('timezone')}
+              tabLabel={t('regional')}
+              busy={busyId === 'timezone'}
+              onDismiss={() => void run('timezone', () => onDismiss('timezone'))}
+            >
               <Button type="button" size="sm" variant="outline" onClick={onOpenTimezone}>
                 {t('selectTimezone')}
               </Button>
-              <BlockActions
-                showSave={false}
-                busy={busyId === 'timezone'}
-                onDismiss={() => void run('timezone', () => onDismiss('timezone'))}
-              />
             </BlockFrame>
           ),
         }
@@ -396,12 +360,16 @@ export function ProfileUnfilledInbox({
       ? {
           id: 'district',
           node: (
-            <BlockFrame title={t('district')} tabLabel={t('regional')}>
+            <BlockFrame
+              title={t('district')}
+              tabLabel={t('regional')}
+              busy={busyId === 'district'}
+              onDismiss={() => void run('district', () => onDismiss('district'))}
+            >
               <DistrictSelect value={districtDraft} onChange={setDistrictDraft} />
               <BlockActions
                 busy={busyId === 'district'}
                 saveDisabled={!districtDraft.trim()}
-                onDismiss={() => void run('district', () => onDismiss('district'))}
                 onSave={() =>
                   void run('district', () =>
                     onSave({ cultural: { district: districtDraft.trim() } }),

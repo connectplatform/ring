@@ -1,0 +1,50 @@
+{
+  "title": "Intro — Ring Platform",
+  "description": "Presentación breve de las funciones de Ring Platform",
+  "badge": "Intro",
+  "hero": {
+    "title": "Presentación breve de las funciones de Ring Platform",
+    "subtitle": "Un recorrido corto por el stack de código abierto: comunidades, oportunidades, tienda, noticias, mensajería y docs en un clon de Ring."
+  },
+  "features": {
+    "title": "Lo que incluye un clon de Ring",
+    "subtitle": "Activa los módulos que necesita este despliegue. El resto no estorba.",
+    "entities": {
+      "mark": "◎",
+      "title": "Entidades",
+      "description": "Publica organizaciones, vendedores y perfiles de comunidad que los miembros puedan explorar y en los que puedan confiar."
+    },
+    "opportunities": {
+      "mark": "◈",
+      "title": "Oportunidades",
+      "description": "Publica proyectos, roles y colaboraciones, y emparéjalos con las personas que pueden actuar."
+    },
+    "store": {
+      "mark": "⇄",
+      "title": "Tienda",
+      "description": "Opera un catálogo multivendedor con pago, pedidos y gabinetes de vendedor cuando el comercio está activo."
+    },
+    "news": {
+      "mark": "✦",
+      "title": "Noticias",
+      "description": "Comparte historias, briefings y actualizaciones de la estación con un rail público de artículo y lecturas relacionadas."
+    },
+    "messages": {
+      "mark": "⧉",
+      "title": "Mensajería",
+      "description": "Mantén conversaciones, notificaciones y contacto entre miembros dentro del mismo Ring."
+    },
+    "docs": {
+      "mark": "◇",
+      "title": "Docs",
+      "description": "Lee la biblioteca oficial y las notas de funciones para que operadores y miembros compartan una sola fuente de verdad."
+    }
+  },
+  "cta": {
+    "title": "Sigue desde aquí",
+    "subtitle": "Abre la biblioteca de funciones, la documentación o la página Acerca de este despliegue.",
+    "features": "Funciones",
+    "docs": "Documentación",
+    "about": "Acerca de"
+  }
+}

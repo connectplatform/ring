@@ -55,6 +55,10 @@ export async function updateOrderStatus(formData: FormData) {
       const { ensureNovaPostShipment } = await import('@/lib/shipping/nova-post-shipment')
       await ensureNovaPostShipment(orderId)
     }
+    if (status === 'canceled') {
+      const { cancelNovaPostShipments } = await import('@/lib/shipping/nova-post-shipment')
+      await cancelNovaPostShipments(orderId)
+    }
     await StoreOrdersService.adminUpdateOrderStatus(orderId, status)
 
     if (status === 'canceled') {

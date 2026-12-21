@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { useTranslations } from 'next-intl'
+import { useSafeNamespaceTranslator } from '@/features/admin/safe-admin-messages'
 import { filterAdminNavByRole } from '@/features/admin/admin-nav-config'
 import { buildModulesAdminLabels, resolveAdminNavLabel } from '@/features/admin/admin-labels'
 import { getAdminNavIconComponent } from '@/features/admin/admin-nav-icons'
@@ -39,7 +39,7 @@ const DEFAULT_LABELS: Record<string, string> = {
 }
 
 export function useAdminNavMenu(role: unknown, locale: Locale) {
-  const tAdmin = useTranslations('modules.admin')
+  const tAdmin = useSafeNamespaceTranslator('modules.admin')
   const labels = useMemo(
     () => buildModulesAdminLabels((key, ...args) => tAdmin(key as never, ...(args as never[]))),
     [tAdmin],

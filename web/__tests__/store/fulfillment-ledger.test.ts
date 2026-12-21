@@ -26,6 +26,8 @@ import {
   stockOperationAllowed,
   paymentExceedsRemaining,
   supplierRemainingOwed,
+  shipmentIsBeforePickup,
+  carrierReturnMode,
   warehouseIdsForShipment,
   type WarehouseAvailability,
 } from '@/features/store/services/fulfillment-ledger'
@@ -69,6 +71,25 @@ describe('fulfillment ledger', () => {
       storeId: 'west',
     })
     expect(pickFulfillmentWarehouse({ quantity: 6, warehouses })).toBeNull()
+  })
+
+  it('uses priority after the default warehouse and before code', () => {
+    const ranked: WarehouseAvailability[] = [
+      ...warehouses,
+      {
+        id: 'north',
+        name: 'North',
+        code: 'north',
+        storeId: 'north',
+        active: true,
+        available: 5,
+        priority: 1,
+      },
+    ]
+    expect(pickFulfillmentWarehouse({ quantity: 3, warehouses: ranked })).toEqual({
+      warehouseId: 'north',
+      storeId: 'north',
+    })
   })
 
   it('names the shortfall from the largest single warehouse', () => {
@@ -182,6 +203,28 @@ describe('fulfillment ledger', () => {
     expect(redacted.recipient.phone).toBe('[redacted]')
     expect(redacted.message).not.toContain('user@example.com')
     expect(readCarrierShipment({ items: [{ number: '59000000000001', status: 'ready' }] }).number).toBe('59000000000001')
+  })
+
+  it('tries a lower priority number before warehouse code', () => {
+    const ranked: WarehouseAvailability[] = warehouses.map((row) => {
+      if (row.id === 'west') return { ...row, priority: 1 }
+      if (row.id === 'east') return { ...row, available: 5 }
+      return row
+    })
+    expect(pickFulfillmentWarehouse({ quantity: 3, warehouses: ranked })).toEqual({
+      warehouseId: 'west',
+      storeId: 'west',
+    })
+  })
+
+  it('deletes only shipments that have not been picked up', () => {
+    expect(shipmentIsBeforePickup('ReadyToShip')).toBe(true)
+    expect(shipmentIsBeforePickup('')).toBe(true)
+    expect(shipmentIsBeforePickup('On the way')).toBe(false)
+    expect(carrierReturnMode('Returned')).toBe('resellable')
+    expect(carrierReturnMode('Refused')).toBe('resellable')
+    expect(carrierReturnMode('Damaged')).toBe('damaged')
+    expect(carrierReturnMode('ReadyToShip')).toBeNull()
   })
 
   it('uses one warehouse max and closes set without a confirmed warehouse', () => {

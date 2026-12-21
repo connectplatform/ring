@@ -18,7 +18,7 @@ import {
   type AdminEntityUserRef,
 } from '@/features/admin/entities/services/admin-entity-access'
 
-export type EntityRepresentativeRole = 'ADMIN' | 'MEMBER'
+export type EntityRepresentativeRole = 'ADMIN' | 'MEMBER' | 'warehouse-manager'
 
 export interface EntityRepresentative {
   user: AdminEntityUserRef
@@ -27,7 +27,7 @@ export interface EntityRepresentative {
 
 const representativeSchema = z.object({
   userId: z.string().trim().min(1),
-  role: z.enum(['ADMIN', 'MEMBER']),
+  role: z.enum(['ADMIN', 'MEMBER', 'warehouse-manager']),
 })
 
 export const setRepresentativesSchema = z
@@ -37,7 +37,7 @@ export const setRepresentativesSchema = z
 export const transferOwnerSchema = z.object({ userId: z.string().trim().min(1) }).strict()
 
 type EntityRow = Record<string, unknown> & { id: string }
-type StoredRoles = Record<string, 'OWNER' | 'ADMIN' | 'MEMBER'>
+type StoredRoles = Record<string, 'OWNER' | 'ADMIN' | 'MEMBER' | 'warehouse-manager'>
 
 async function loadEntityForAdmin(entityId: string): Promise<EntityRow> {
   const result = await db().findDocById<EntityRow>('entities', entityId)
@@ -55,7 +55,9 @@ function readRoles(row: EntityRow): StoredRoles {
   const raw = (row.memberRoles ?? {}) as Record<string, unknown>
   const out: StoredRoles = {}
   for (const [userId, role] of Object.entries(raw)) {
-    if (role === 'OWNER' || role === 'ADMIN' || role === 'MEMBER') out[userId] = role
+    if (role === 'OWNER' || role === 'ADMIN' || role === 'MEMBER' || role === 'warehouse-manager') {
+      out[userId] = role
+    }
   }
   return out
 }
@@ -67,7 +69,10 @@ async function listRepresentatives(row: EntityRow): Promise<EntityRepresentative
   const users = await loadUserRefs(ids)
   return ids.map((id) => ({
     user: users.get(id) ?? { id, name: null, email: null, photoURL: null },
-    role: roles[id] === 'ADMIN' ? 'ADMIN' : 'MEMBER',
+    role:
+      roles[id] === 'ADMIN' || roles[id] === 'warehouse-manager'
+        ? roles[id]
+        : 'MEMBER',
   }))
 }
 

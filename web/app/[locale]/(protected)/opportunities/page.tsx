@@ -69,7 +69,22 @@ export async function generateMetadata({
     if (typed && typeof typed === 'object') path = `opportunities.${typeToken}`
   }
 
-  // Generate correct i18n-aware metadata for the /opportunities list route.
+  let count = 0
+  try {
+    const { getOpportunitiesForRole } = await import(
+      '@/features/opportunities/services/get-opportunities'
+    )
+    const { UserRolesArray } = await import('@/features/auth/user-role')
+    const result = await getOpportunitiesForRole({
+      userRole: UserRolesArray.visitor,
+      limit: 1000,
+    })
+    count = result.opportunities.length
+  } catch {
+    count = 0
+  }
+
+  // Public list: indexable. Count fills seo.json {{count}} so crawlers never see the token.
   return buildLocalizedMetadata({
     locale,
     path,
@@ -77,7 +92,8 @@ export async function generateMetadata({
       path === 'opportunities.list' || !typeToken
         ? '/opportunities'
         : `/opportunities?types=${encodeURIComponent(typeToken)}`,
-    robots: { index: false, follow: false }, // Opt-out of indexing for this page
+    variables: { count },
+    robots: { index: true, follow: true },
   })
 }
 

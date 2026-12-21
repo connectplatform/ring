@@ -170,13 +170,11 @@
     ],
     "platformMenu": {
       "items": [
-        "opportunities",
-        "entities",
-        "store",
-        "nft",
-        "games",
         "news",
-        "docs"
+        "features",
+        "docs",
+        "opportunities",
+        "orders"
       ],
       "exclude": [],
       "extra": []
@@ -406,9 +404,7 @@
       "apiMaxRequests": 100
     },
     "cors": {
-      "allowedOrigins": [
-        "https://your-domain.com"
-      ],
+      "allowedOrigins": [],
       "allowCredentials": true
     },
     "csp": {

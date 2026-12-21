@@ -79,6 +79,29 @@ function galleryEntries(gallery: unknown): EntityGalleryImage[] {
   return entries
 }
 
+/**
+ * Gallery URLs dropped by a saved replacement.
+ * Logo and storeLogo stay even when the same URL leaves the gallery.
+ */
+export function removedGalleryFileUrls(
+  previous: unknown,
+  next: unknown,
+  keepUrls: Array<string | null | undefined> = [],
+): string[] {
+  const kept = new Set(
+    keepUrls.map((url) => (typeof url === 'string' ? url.trim() : '')).filter(Boolean),
+  )
+  const nextUrls = new Set(galleryEntries(next).map((entry) => entry.url))
+  const removed: string[] = []
+  const seen = new Set<string>()
+  for (const url of galleryEntries(previous).map((entry) => entry.url)) {
+    if (nextUrls.has(url) || kept.has(url) || seen.has(url)) continue
+    seen.add(url)
+    removed.push(url)
+  }
+  return removed
+}
+
 function coverUrl(entry: EntityGalleryImage | undefined): string {
   if (!entry) return ''
   return pickImageSrc({ url: entry.url, derivatives: entry.derivatives }, 'og') || entry.url

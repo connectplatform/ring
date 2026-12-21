@@ -19,8 +19,13 @@ import {
   isProductAgentChatOpenParam,
   PRODUCT_AGENT_CHAT_OPEN_PARAM,
 } from '@/features/store/lib/product-agent-chat-url'
+import {
+  productAgentChatEndpoint,
+  type ProductAgentChatScope,
+} from '@/features/store/lib/product-agent-chat-endpoint'
 
 type ProductAgentChatContextValue = {
+  scope: ProductAgentChatScope
   productId: string
   productName: string
   open: boolean
@@ -43,12 +48,14 @@ type ProductAgentChatContextValue = {
 const ProductAgentChatContext = createContext<ProductAgentChatContextValue | null>(null)
 
 export function ProductAgentChatProvider({
-  productId,
-  productName,
+  productId = '',
+  productName = '',
+  scope = 'product',
   children,
 }: {
-  productId: string
-  productName: string
+  productId?: string
+  productName?: string
+  scope?: ProductAgentChatScope
   children: ReactNode
 }) {
   const { data: session, status } = useSession()
@@ -89,13 +96,14 @@ export function ProductAgentChatProvider({
   // Lookup only. Does not create a thread; a visit must not land in Messages.
   const bootstrappedRef = useRef(false)
   useEffect(() => {
-    if (status !== 'authenticated' || !session?.user?.id || !productId) return
+    if (status !== 'authenticated' || !session?.user?.id) return
+    if (scope === 'product' && !productId) return
     if (bootstrappedRef.current || conversationIdRef.current) return
     bootstrappedRef.current = true
     let cancelled = false
     apiClient
       .get<{ conversation?: { id: string; unreadCount?: number } }>(
-        `/api/store/products/${productId}/agent-chat`,
+        productAgentChatEndpoint(scope, productId),
         { timeout: 12000, retries: 1 },
       )
       .then((res) => {
@@ -108,7 +116,7 @@ export function ProductAgentChatProvider({
     return () => {
       cancelled = true
     }
-  }, [status, session?.user?.id, productId, registerConversation])
+  }, [status, session?.user?.id, productId, scope, registerConversation])
 
   // Seen semantics: opening the chat clears prior unread; closing clears
   // anything that arrived while it was open and rendered by the panel.
@@ -145,6 +153,7 @@ export function ProductAgentChatProvider({
 
   const value = useMemo(
     () => ({
+      scope,
       productId,
       productName,
       open,
@@ -155,7 +164,7 @@ export function ProductAgentChatProvider({
       registerConversation,
       markRead,
     }),
-    [productId, productName, open, conversationId, unreadCount, registerConversation, markRead],
+    [scope, productId, productName, open, conversationId, unreadCount, registerConversation, markRead],
   )
 
   return <ProductAgentChatContext.Provider value={value}>{children}</ProductAgentChatContext.Provider>

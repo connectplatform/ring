@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, connection } from 'next/server'
 import { auth } from '@/auth'
 import { getCurrentProjectUserDataService } from '@/features/auth/services/project-user-data-service'
 import type { UserFavorite } from '@/features/auth/types'
+import { getPlatformIdentity } from '@/lib/ring-config-core'
 
 const VALID_TYPES = new Set<UserFavorite['favoriteType']>([
   'product',
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const service = getCurrentProjectUserDataService()
-    const projectSlug = process.env.NEXT_PUBLIC_PROJECT_SLUG || 'ring-platform.org'
+    const projectSlug = process.env.NEXT_PUBLIC_PROJECT_SLUG || getPlatformIdentity().domain
     const favorites = await service.getUserFavorites(
       session.user.id,
       projectSlug,
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
   }
 
   const globalUserId = session.user.id
-  const projectSlug = process.env.NEXT_PUBLIC_PROJECT_SLUG || 'ring-platform.org'
+  const projectSlug = process.env.NEXT_PUBLIC_PROJECT_SLUG || getPlatformIdentity().domain
   const service = getCurrentProjectUserDataService()
 
   try {

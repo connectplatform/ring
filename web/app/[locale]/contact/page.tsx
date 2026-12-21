@@ -54,8 +54,10 @@ export default async function ContactPage(props: LocalePageProps<ContactPagePara
 
   setRequestLocale(locale)
 
-  const ringSeoBranding = getRingSeoBranding()
   const contactInfo = getSystemConfigSnapshot().contact
+  const searchParams = await props.searchParams
+  const sent = searchParams.sent === '1'
+  const errorCode = typeof searchParams.error === 'string' ? searchParams.error : ''
   const platformVars = {
     platform: getRingSeoBranding().siteName,
     description: getSystemConfigSnapshot().seo?.siteDescription ?? '',
@@ -64,6 +66,8 @@ export default async function ContactPage(props: LocalePageProps<ContactPagePara
   const t = await getTranslations('contact')
   const session = await auth()
   const partners = contactInfo?.partners ?? []
+  const phoneHref = contactInfo?.phone ? `tel:${contactInfo.phone.replace(/[^\d+]/g, '')}` : null
+  const emailHref = contactInfo?.email ? `mailto:${contactInfo.email}` : null
 
   return (
     <AboutWrapper locale={locale}>
@@ -80,19 +84,43 @@ export default async function ContactPage(props: LocalePageProps<ContactPagePara
             <p className="mb-6 text-sm leading-relaxed text-muted-foreground sm:text-base">
               {t('description')}
             </p>
-            <Suspense fallback={<div>{t('loadingForm')}</div>}>
-              <ContactForm
-                entityId="contact_page"
-                entityName="Contact Page"
-                initialUserInfo={{
-                  name: session?.user?.name || '',
-                  email: session?.user?.email || '',
-                }}
-              />
-            </Suspense>
+            <noscript>
+              <p className="mb-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {t.has('noscriptLead') ? t('noscriptLead') : t('description')}
+              </p>
+            </noscript>
+            <div id="contact-form">
+              {sent ? (
+                <p className="mb-4 text-sm leading-relaxed text-foreground sm:text-base">
+                  {t('form.success')}
+                </p>
+              ) : null}
+              {errorCode ? (
+                <p className="mb-4 text-sm leading-relaxed text-destructive sm:text-base">
+                  {errorCode === 'rate'
+                    ? t('form.rateLimited')
+                    : errorCode === 'invalid'
+                      ? t('form.allFieldsRequired')
+                      : t('form.sendFailed')}
+                </p>
+              ) : null}
+              {sent ? null : (
+                <Suspense fallback={<div>{t('loadingForm')}</div>}>
+                  <ContactForm
+                    entityId="contact_page"
+                    entityName="Contact Page"
+                    htmlPost
+                    initialUserInfo={{
+                      name: session?.user?.name || '',
+                      email: session?.user?.email || '',
+                    }}
+                  />
+                </Suspense>
+              )}
+            </div>
           </div>
 
-          {(contactInfo?.address || contactInfo?.phone || contactInfo?.email) && (
+          {(contactInfo?.address || contactInfo?.phone || contactInfo?.email || contactInfo?.hours) && (
             <div className={cn(davinciGlassSurface, 'p-4 sm:p-5')}>
               <h2 className="mb-4 text-xl font-semibold sm:text-2xl">
                 {t('contactInformation')}
@@ -102,14 +130,25 @@ export default async function ContactPage(props: LocalePageProps<ContactPagePara
                   {contactInfo.address}
                 </p>
               )}
-              {contactInfo?.phone && (
+              {contactInfo?.phone && phoneHref && (
                 <p className="mb-2 text-sm text-muted-foreground sm:text-base">
-                  {t('phoneLabel')}: {contactInfo.phone}
+                  {t('phoneLabel')}:{' '}
+                  <a className="underline underline-offset-2" href={phoneHref}>
+                    {contactInfo.phone}
+                  </a>
                 </p>
               )}
-              {contactInfo?.email && (
+              {contactInfo?.email && emailHref && (
+                <p className="mb-2 text-sm text-muted-foreground sm:text-base">
+                  {t('emailLabel')}:{' '}
+                  <a className="underline underline-offset-2" href={emailHref}>
+                    {contactInfo.email}
+                  </a>
+                </p>
+              )}
+              {contactInfo?.hours && (
                 <p className="text-sm text-muted-foreground sm:text-base">
-                  {t('emailLabel')}: {contactInfo.email}
+                  {t.has('hoursLabel') ? t('hoursLabel') : 'Hours'}: {contactInfo.hours}
                 </p>
               )}
             </div>

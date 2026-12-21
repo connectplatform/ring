@@ -38,13 +38,11 @@ export type ResolvedPlatformMenuItem = {
 
 /** Community default — user pages (wallet, messages, settings) stay on the avatar menu. */
 export const DEFAULT_PLATFORM_MENU_IDS: readonly string[] = [
-  'opportunities',
-  'entities',
-  'store',
-  'nft',
-  'games',
   'news',
+  'features',
   'docs',
+  'opportunities',
+  'orders',
 ]
 
 const CATALOG: readonly PlatformMenuCatalogEntry[] = [
@@ -114,8 +112,15 @@ const CATALOG: readonly PlatformMenuCatalogEntry[] = [
     featurePath: 'news.enabled',
   },
   {
+    id: 'features',
+    labelKeys: ['sidebar.features', 'menu.features.title'],
+    descriptionKeys: ['menu.features.description'],
+    icon: 'sparkles',
+    href: (locale) => ROUTES.DOCS_FEATURES(locale),
+  },
+  {
     id: 'docs',
-    labelKeys: ['docs', 'sidebar.documentation'],
+    labelKeys: ['sidebar.documentation', 'docs'],
     descriptionKeys: ['menu.docs.description'],
     icon: 'file-text',
     href: (locale) => ROUTES.DOCS(locale),
@@ -199,8 +204,8 @@ export function getResolvedPlatformMenuItems(
 
   const exclude = new Set([...(cfg.exclude ?? []), ...(options?.excludeIds ?? [])])
   const ordered = [...(cfg.items?.length ? cfg.items : DEFAULT_PLATFORM_MENU_IDS)]
-  // Buyer orders sit with Store in the [...] menu. Clones that list store get
-  // orders after it unless they exclude or place the id themselves.
+  // Signed-in buyers see My orders. Default catalog already lists orders;
+  // clones that still list store get orders after it unless they place the id.
   if (options?.signedIn && !ordered.includes('orders') && ordered.includes('store')) {
     ordered.splice(ordered.indexOf('store') + 1, 0, 'orders')
   }

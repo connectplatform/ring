@@ -64,7 +64,7 @@
       "pitch": "Ring Platform es la implementación de referencia detrás de cada ring impulsado por Ring: Entities verificadas, Opportunities por niveles, Store multi-vendor, wallet y pagos integrados, Messenger, News y matching de oportunidades con IA — construido sobre React 19, Next.js 16, Auth.js v5 y una capa de datos PostgreSQL-first.",
       "ringdomCta": "Ver en GitHub",
       "ringdomUrl": "https://github.com/connectplatform/ring",
-      "appPublisher": "Publicado por Sonoratek LLC (Arizona) 🇺🇦 — nuestro regalo al mundo, con gratitud a quienes ayudaron a Ucrania a demostrar su derecho a la independencia",
+      "appPublisher": "Publicado por Andriy Sorokin, de Cherkasy, Ucrania — la plataforma gratuita Ring para la red de cada comunidad",
       "description": "Compare la compatibilidad y los precios en un solo flujo, valide las señales de confianza y pase del piloto a la producción, con rutas empresariales según demanda.",
       "features": [
         "Store System — multi-vendor e-commerce with WayForPay, wallet rails, orders, and settlements",
@@ -236,9 +236,9 @@
       }
     },
     "appPublisher": {
-      "title": "Sonoratek LLC — Publisher de la app",
-      "heroLegalName": "Sonoratek LLC",
-      "subtitle": "Sonoratek LLC (Tempe, Arizona) publica Ring Platform — con gratitud a quienes ayudaron a Ucrania a demostrar su derecho a la independencia 🇺🇦",
+      "title": "Andriy Sorokin — Publisher de la app",
+      "heroLegalName": "Andriy Sorokin",
+      "subtitle": "Andriy Sorokin, de Cherkasy, Ucrania, publica la plataforma gratuita Ring — con gratitud a quienes ayudaron a Ucrania a demostrar su derecho a la independencia 🇺🇦",
       "impactStats": {
         "globalDeployments": "Despliegues globales",
         "peopleServed": "Personas atendidas",

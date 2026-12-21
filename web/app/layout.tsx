@@ -30,6 +30,8 @@ const CLIENT_LOCALE_CONFIG = getClientLocaleConfig()
 const CLIENT_LOCALE_CONFIG_JSON = JSON.stringify(CLIENT_LOCALE_CONFIG)
 const LEGACY_BROWSER_GATE_JSON = JSON.stringify(LEGACY_BROWSER_GATE)
 const SUPPORTED_LOCALE_PATTERN = SUPPORTED_LOCALES.join('|')
+/** Load the first-party shim only when a required API is missing. Modern engines fetch 0 bytes. */
+const LEGACY_POLYFILL_LOADER = `(function(){try{var need=typeof Object.hasOwn!=="function"||typeof Array.prototype.at!=="function"||typeof String.prototype.at!=="function"||typeof String.prototype.replaceAll!=="function"||(typeof Promise!=="undefined"&&typeof Promise.allSettled!=="function");if(!need)return;if(document.readyState==="loading"){document.write('<script src="/scripts/legacy-polyfills.js"><\\/script>');return;}var s=document.createElement("script");s.src="/scripts/legacy-polyfills.js";s.async=false;document.head.appendChild(s);}catch(e){}})();`
 
 // --- Fonts ---
 // Inter 4.0, Latin subset, vendored in public/fonts/inter-latin (same glyph range
@@ -46,7 +48,8 @@ const inter = localFont({
   ],
   display: 'swap',
   variable: '--font-inter',
-  preload: true,
+  // Keep 400/500/600/700 for UI, but do not preload all four on first paint.
+  preload: false,
 })
 
 // --- Metadata ---
@@ -102,61 +105,100 @@ const SIDEBAR_COOKIE_SCRIPT = `(function(){try{var m=document.cookie.match(/${SI
 const HTML_LANG_FROM_PATH_SCRIPT = `(function(){try{var m=location.pathname.match(/^\\/(${SUPPORTED_LOCALE_PATTERN})(\\/|$)/);if(m)document.documentElement.lang=m[1];}catch(e){}})();`
 
 /**
- * Legacy browser gate — detects ancient browsers and shows a friendly
- * "please upgrade" page in the user's locale. Should rarely trigger in 2026
- * but kept as a safety net for older devices.
+ * Soft compat banner. Never replaces document.body. Official interactive floor
+ * matches Next.js 16: Chrome/Edge 111+, Safari 16.4+, Firefox 111+.
  */
 const LEGACY_BROWSER_SCRIPT = `
 (function() {
-  var isModernBrowser = (
-    typeof globalThis !== 'undefined' &&
-    typeof Promise !== 'undefined' &&
-    Promise.allSettled &&
-    typeof Symbol !== 'undefined' &&
-    typeof Proxy !== 'undefined' &&
-    typeof WeakMap !== 'undefined'
-  );
-  if (!isModernBrowser) {
-    var cfg = window.__RING_LOCALE_CONFIG__ || { defaultLocale: '${DEFAULT_LOCALE}', supportedLocales: [] };
-    var translations = ${LEGACY_BROWSER_GATE_JSON};
-    var detectLocale = function() {
-      var path = window.location.pathname;
-      var match = path.match(new RegExp('^/(${SUPPORTED_LOCALE_PATTERN})(/|$)'));
-      if (match && translations[match[1]]) return match[1];
+  var DISMISS_KEY = 'ring-upgrade-banner';
+  function readMajor(ua, re) {
+    var m = ua.match(re);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+  function belowBaseline() {
+    var ua = navigator.userAgent || '';
+    var edge = readMajor(ua, /Edg\\/(\\d+)/);
+    if (edge) return edge < 111;
+    var firefox = readMajor(ua, /Firefox\\/(\\d+)/);
+    if (firefox) return firefox < 111;
+    var chrome = readMajor(ua, /Chrome\\/(\\d+)/);
+    if (chrome && ua.indexOf('Edg/') === -1) return chrome < 111;
+    var safari = ua.match(/Version\\/(\\d+)\\.(\\d+)/);
+    if (safari && ua.indexOf('Safari') !== -1 && ua.indexOf('Chrome') === -1) {
+      var major = parseInt(safari[1], 10);
+      var minor = parseInt(safari[2], 10);
+      return major < 16 || (major === 16 && minor < 4);
+    }
+    var ios = ua.match(/OS (\\d+)[._](\\d+)/);
+    if (ios && (ua.indexOf('iPhone') !== -1 || ua.indexOf('iPad') !== -1)) {
+      var iosMajor = parseInt(ios[1], 10);
+      var iosMinor = parseInt(ios[2], 10);
+      return iosMajor < 16 || (iosMajor === 16 && iosMinor < 4);
+    }
+    return !(typeof Promise !== 'undefined' && Promise.allSettled && typeof Symbol !== 'undefined');
+  }
+  try {
+    if (window.localStorage && localStorage.getItem(DISMISS_KEY) === '1') return;
+  } catch (e) {}
+  if (!belowBaseline()) return;
+  var cfg = window.__RING_LOCALE_CONFIG__ || { defaultLocale: '${DEFAULT_LOCALE}', supportedLocales: [] };
+  var translations = ${LEGACY_BROWSER_GATE_JSON};
+  var detectLocale = function() {
+    var path = window.location.pathname;
+    var match = path.match(new RegExp('^/(${SUPPORTED_LOCALE_PATTERN})(/|$)'));
+    if (match && translations[match[1]]) return match[1];
+    try {
       var stored = localStorage.getItem('ring-locale');
       if (stored && cfg.supportedLocales.indexOf(stored) >= 0) return stored;
-      var browserLang = (navigator.language || cfg.defaultLocale).toLowerCase();
-      for (var i = 0; i < cfg.supportedLocales.length; i++) {
-        var code = cfg.supportedLocales[i];
-        if (browserLang.indexOf(code) === 0) return code;
-      }
-      return cfg.defaultLocale;
+    } catch (e) {}
+    var browserLang = (navigator.language || cfg.defaultLocale).toLowerCase();
+    for (var i = 0; i < cfg.supportedLocales.length; i++) {
+      var code = cfg.supportedLocales[i];
+      if (browserLang.indexOf(code) === 0) return code;
+    }
+    return cfg.defaultLocale;
+  };
+  var locale = detectLocale();
+  var t = translations[locale] || translations[cfg.defaultLocale] || translations.en;
+  function mountBanner() {
+    if (!document.body || document.getElementById('ring-upgrade-banner')) return;
+    var bar = document.createElement('div');
+    bar.id = 'ring-upgrade-banner';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', t.title);
+    bar.style.cssText = 'position:sticky;top:0;z-index:9999;padding:12px 16px;background:#1f2937;color:#f9fafb;font:14px/1.4 sans-serif;';
+    var title = document.createElement('strong');
+    title.appendChild(document.createTextNode(t.title));
+    var desc = document.createElement('div');
+    desc.appendChild(document.createTextNode(t.description + ' ' + t.chrome + '; ' + t.safari + '; ' + t.firefox));
+    var actions = document.createElement('div');
+    actions.style.marginTop = '8px';
+    var chrome = document.createElement('a');
+    chrome.href = 'https://www.google.com/chrome/';
+    chrome.appendChild(document.createTextNode(t.downloadChrome));
+    chrome.style.cssText = 'color:#93c5fd;margin-right:12px;';
+    var firefox = document.createElement('a');
+    firefox.href = 'https://www.mozilla.org/firefox/';
+    firefox.appendChild(document.createTextNode(t.downloadFirefox));
+    firefox.style.cssText = 'color:#93c5fd;margin-right:12px;';
+    var dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.appendChild(document.createTextNode(t.dismiss || 'Dismiss'));
+    dismiss.style.cssText = 'background:transparent;color:#f9fafb;border:1px solid #9ca3af;padding:4px 8px;cursor:pointer;';
+    dismiss.onclick = function() {
+      try { localStorage.setItem(DISMISS_KEY, '1'); } catch (e) {}
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
     };
-    var locale = detectLocale();
-    var t = translations[locale] || translations[cfg.defaultLocale];
-    document.addEventListener('DOMContentLoaded', function() {
-      document.body.innerHTML =
-        '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white">' +
-          '<div style="max-width:600px;text-align:center;background:rgba(255,255,255,0.95);padding:40px;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,0.3);color:#1a202c">' +
-            '<div style="font-size:64px;margin-bottom:20px">🌐</div>' +
-            '<h1 style="font-size:32px;font-weight:700;margin:0 0 16px 0;color:#2d3748">' + t.title + '</h1>' +
-            '<p style="font-size:18px;line-height:1.6;margin:0 0 24px 0;color:#4a5568">' + t.description + '</p>' +
-            '<div style="background:#f7fafc;padding:20px;border-radius:8px;margin-bottom:24px">' +
-              '<p style="font-size:14px;font-weight:600;margin:0 0 12px 0;color:#2d3748">' + t.minimumRequirements + '</p>' +
-              '<ul style="list-style:none;padding:0;margin:0;text-align:left;font-size:14px;color:#4a5568">' +
-                '<li style="margin:8px 0">✅ ' + t.chrome + '</li>' +
-                '<li style="margin:8px 0">✅ ' + t.safari + '</li>' +
-                '<li style="margin:8px 0">✅ ' + t.firefox + '</li>' +
-              '</ul>' +
-            '</div>' +
-            '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">' +
-              '<a href="https://www.google.com/chrome/" style="display:inline-block;padding:12px 24px;background:#667eea;color:white;text-decoration:none;border-radius:8px;font-weight:600">' + t.downloadChrome + '</a>' +
-              '<a href="https://www.mozilla.org/firefox/" style="display:inline-block;padding:12px 24px;background:#764ba2;color:white;text-decoration:none;border-radius:8px;font-weight:600">' + t.downloadFirefox + '</a>' +
-            '</div>' +
-          '</div>' +
-        '</div>';
-    });
+    actions.appendChild(chrome);
+    actions.appendChild(firefox);
+    actions.appendChild(dismiss);
+    bar.appendChild(title);
+    bar.appendChild(desc);
+    bar.appendChild(actions);
+    document.body.insertBefore(bar, document.body.firstChild);
   }
+  if (document.body) mountBanner();
+  else document.addEventListener('DOMContentLoaded', mountBanner);
 })();
 `
 
@@ -257,6 +299,11 @@ export default function RootLayout({
           id="ring-legacy-browser-gate"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{ __html: LEGACY_BROWSER_SCRIPT }}
+        />
+        <Script
+          id="ring-legacy-polyfills"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: LEGACY_POLYFILL_LOADER }}
         />
       </head>
       <body className="font-inter antialiased">

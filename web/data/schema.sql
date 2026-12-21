@@ -3863,6 +3863,13 @@ CREATE INDEX idx_analytics_events_curtain_type ON public.analytics_events USING 
 
 
 --
+-- Name: idx_analytics_events_entity_payload; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_analytics_events_entity_payload ON public.analytics_events USING btree (((data -> 'payload'::text) ->> 'entityId'::text), ((data ->> 'eventType'::text)), created_at DESC) WHERE ((data ->> 'eventType'::text) = ANY (ARRAY['entity_page_view'::text, 'entity_contact_inquiry'::text]));
+
+
+--
 -- Name: idx_analytics_events_data_gin; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8025,6 +8032,7 @@ INSERT INTO public.schema_versions (version, description, applied_at, applied_by
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('059', 'store_categories: admin-editable product categories (fallback ring-config storeCategories)', '2026-11-27 17:56:02.923907+02', 'ring_user');
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('060', 'mood_playlists: JSONB collection for profile mood player playlists', '2026-12-16 11:08:13.869649+02', 'ring_user');
 INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('061', 'newsletter: newsletter_lists, newsletter_subscribers, newsletter_campaigns, newsletter_deliveries + default lists', '2026-12-16 11:08:13.878378+02', 'ring_user');
+INSERT INTO public.schema_versions (version, description, applied_at, applied_by) VALUES ('062', 'Entity page analytics: partial index on payload entityId for entity_page_view and entity_contact_inquiry', '2026-12-16 19:00:00+02', 'ring_user');
 
 
 --
@@ -8055,3 +8063,22 @@ INSERT INTO schema_versions (version, description)
 SELECT '4.1.0',
        'Flattened SSOT: schema.sql absorbs prior schema + data/migrations (see seeds for the latest numbered version)'
 WHERE NOT EXISTS (SELECT 1 FROM schema_versions WHERE version = '4.1.0');
+
+-- ============================================================================
+-- 062 entity page analytics index (idempotent tail — fresh installs and re-runs)
+-- ============================================================================
+CREATE INDEX IF NOT EXISTS idx_analytics_events_entity_payload
+  ON public.analytics_events (
+    (data->'payload'->>'entityId'),
+    (data->>'eventType'),
+    created_at DESC
+  )
+  WHERE (data->>'eventType') IN ('entity_page_view', 'entity_contact_inquiry');
+
+INSERT INTO schema_versions (version, description, applied_by)
+SELECT '062',
+       'Entity page analytics: partial index on payload entityId for entity_page_view and entity_contact_inquiry',
+       current_user
+WHERE NOT EXISTS (
+  SELECT 1 FROM schema_versions WHERE version = '062'
+);

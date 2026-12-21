@@ -24,8 +24,6 @@ import {
 } from 'lucide-react'
 import { ROUTES } from '@/constants/routes'
 import UnifiedLoginComponent from '@/features/auth/components/unified-login-component'
-import { NotificationCenter } from '@/features/notifications/components/notification-center'
-
 import { signIn, useSession } from "next-auth/react"
 import { useAuth } from "@/hooks/use-auth"
 
