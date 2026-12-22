@@ -1,6 +1,7 @@
 import { auth } from '@/auth'
-import { redirect } from 'next/navigation'
+import { unstable_rethrow } from 'next/navigation'
 import { headers } from 'next/headers'
+import { localizedRedirect } from '@/lib/i18n-server-redirect'
 import { ROUTES } from '@/constants/routes'
 import { getTranslations } from 'next-intl/server'
 import { getVendorEntity } from '@/features/entities/services/vendor-entity'
@@ -47,7 +48,7 @@ export default async function AddProductPage({
 
     if (!session?.user?.id) {
       logger.info('VendorProductsAddPage: No session, redirecting to login');
-      redirect(ROUTES.LOGIN(validLocale));
+      localizedRedirect({ locale: validLocale, href: '/login' });
     }
 
     try {
@@ -64,7 +65,7 @@ export default async function AddProductPage({
 
     const vendorEntity = await getVendorEntity(session.user.id);
     if (!vendorEntity) {
-      redirect(ROUTES.VENDOR_START(validLocale));
+      localizedRedirect({ locale: validLocale, href: '/vendor/start' });
     }
 
     const merchantConfig = await getMerchantConfigByEntityId(vendorEntity.id)
@@ -104,6 +105,7 @@ export default async function AddProductPage({
     </ProductFormWrapper>
   );
   } catch (e) {
+    unstable_rethrow(e);
     logger.error('VendorProductsAddPage: Error:', e);
     return (
       <>

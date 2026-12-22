@@ -19,16 +19,25 @@ import {
 } from '@/features/refcodes/constants'
 import { acceptPrefersMarkdown } from '@/lib/docs/docs-agent-accept'
 import { authUsesSecureCookies, hasAuthSessionCookie } from '@/lib/auth/auth-cookie-names'
-import { proxyAuthGate } from '@/lib/auth/proxy-session-gate'
+import { loginGateSearchParams, proxyAuthGate } from '@/lib/auth/proxy-session-gate'
+import {
+  isOnboardingRedirectExempt,
+  PROXY_NEEDS_ONBOARDING_REDIRECT,
+  proxyOnboardingRedirectPath,
+  proxySuspendedRedirectPath,
+} from '@/lib/auth/proxy-jwt-redirects'
 import { readProxySessionToken } from '@/lib/auth/read-proxy-session-token'
 import { publicOrigin } from '@/lib/proxy-intl'
 
 /**
- * next-intl + optimistic session-cookie gate for (protected), admin, and confidential routes.
+ * next-intl + optimistic session-cookie gate for (protected), admin, confidential,
+ * /account, and /store/settings.
  * /profile and /settings keep the `from` query. Other protected paths use `callbackUrl`.
  * The needsOnboarding redirect stays off (PROXY_NEEDS_ONBOARDING_REDIRECT) until the
  * cookieName+salt token read is verified on a clone.
- * Role checks and account status stay in layouts via auth(). Do not wrap this function in auth().
+ * A decoded JWT with accountStatus SUSPENDED is a 307 to the suspended page.
+ * Role checks and the live account-status read stay in layouts via auth().
+ * Do not wrap this function in auth().
  * Next.js 16: proxy.ts replaces middleware.ts.
  */
 export default async function proxy(req: NextRequest) {
@@ -95,28 +104,39 @@ export default async function proxy(req: NextRequest) {
     const authGate = proxyAuthGate(stripped)
     if (authGate && !isLoggedIn && !isLanguageSwitch) {
       const url = new URL(ROUTES.LOGIN(locale as Locale), publicOrigin(intlReq))
-      if (stripped === '/profile' || stripped === '/settings') {
-        url.searchParams.set('from', pathname)
-      } else if (authGate === 'callbackUrl') {
-        url.searchParams.set('callbackUrl', `${stripped}${intlReq.nextUrl.search}`)
-      }
+      const query = loginGateSearchParams({
+        gate: authGate,
+        stripped,
+        pathname,
+        search: intlReq.nextUrl.search,
+      })
+      query.forEach((value, key) => {
+        url.searchParams.set(key, value)
+      })
       return NextResponse.redirect(url)
     }
 
-    // Incomplete vitals → /login/onboarding. Off until readProxySessionToken is
-    // verified on a real clone: the previous getToken() call omitted cookieName
-    // and salt, so this redirect never fired against clone-prefixed cookies.
-    const PROXY_NEEDS_ONBOARDING_REDIRECT = false
-    const onboardingExempt =
-      stripped.startsWith('/login') ||
-      stripped.startsWith('/auth') ||
-      stripped.startsWith('/register') ||
-      stripped === '/'
-    if (PROXY_NEEDS_ONBOARDING_REDIRECT && isLoggedIn && !onboardingExempt && !isLanguageSwitch) {
+    // One local JWT decode for a present cookie. No auth() and no database.
+    // Suspension wins over the still-disabled vitals redirect. A null decode
+    // falls through; this function does not clear or rewrite the cookie.
+    if (isLoggedIn && !isLanguageSwitch) {
       const token = await readProxySessionToken(intlReq)
-      if (token?.needsOnboarding === true) {
-        const url = new URL(`/${locale}/login/onboarding`, publicOrigin(intlReq))
-        url.searchParams.set('from', pathname)
+      const suspendedPath = proxySuspendedRedirectPath(token, stripped, locale as Locale)
+      if (suspendedPath) {
+        return NextResponse.redirect(new URL(suspendedPath, publicOrigin(intlReq)))
+      }
+      // Incomplete vitals → /login/onboarding. Off until readProxySessionToken is
+      // verified on a real clone: the previous getToken() call omitted cookieName
+      // and salt, so this redirect never fired against clone-prefixed cookies.
+      if (
+        PROXY_NEEDS_ONBOARDING_REDIRECT &&
+        !isOnboardingRedirectExempt(stripped) &&
+        token?.needsOnboarding === true
+      ) {
+        const url = new URL(
+          proxyOnboardingRedirectPath(locale as Locale, pathname),
+          publicOrigin(intlReq),
+        )
         return NextResponse.redirect(url)
       }
     }

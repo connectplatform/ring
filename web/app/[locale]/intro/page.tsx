@@ -1,3 +1,4 @@
+import fs from 'fs'
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
@@ -8,6 +9,7 @@ import { routing } from '@/i18n/routing'
 import type { Locale } from '@/i18n/shared'
 import { buildLocalizedMetadata } from '@/lib/seo-metadata'
 import { ROUTES } from '@/constants/routes'
+import { resolveDocFilePath } from '@/lib/docs/docs-path'
 import AboutWrapper from '@/components/wrappers/about-wrapper'
 import { cn } from '@/lib/utils'
 import {
@@ -63,6 +65,9 @@ export default async function IntroPage({ params }: Props) {
 
   const messages = await buildMessages(locale)
   const t = (messages.intro || {}) as Msg
+  const featuresHubPath = resolveDocFilePath(locale, ['features']).filePath
+  const featuresHub = Boolean(featuresHubPath && fs.existsSync(featuresHubPath))
+  const featuresHref = featuresHub ? ROUTES.DOCS_FEATURES(locale) : ROUTES.DOCS(locale)
 
   return (
     <AboutWrapper locale={locale}>
@@ -122,7 +127,7 @@ export default async function IntroPage({ params }: Props) {
             <p className="mb-8 text-base text-muted-foreground sm:text-lg">{t.cta?.subtitle}</p>
             <div className="flex flex-col justify-center gap-3 sm:flex-row">
               <Link
-                href={toAppHref(ROUTES.DOCS_FEATURES(locale))}
+                href={toAppHref(featuresHref)}
                 className={cn(
                   davinciCtaPrimary,
                   'inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold sm:text-base',

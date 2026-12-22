@@ -114,7 +114,7 @@ const BASE_MANIFEST: PrimaryNavManifest = {
     {
       id: 'features',
       kind: 'href',
-      href: (locale) => ROUTES.DOCS_FEATURES(locale),
+      href: (locale) => ROUTES.INTRO(locale),
       labelKeys: ['sidebar.features'],
       icon: 'sparkles',
       activeMatch: 'pathname',

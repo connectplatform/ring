@@ -7,9 +7,9 @@
  * while it handles the postponed `NEXT_REDIRECT` digest.
  *
  * This module is a pure path classifier. It does not read the filesystem and
- * it does not call `auth()`. A present cookie still falls through to the
- * layout guards, which remain the authority for the session, SUSPENDED
- * accounts, and roles.
+ * it does not call `auth()`. A present cookie still falls through. Role checks
+ * stay in the layout guards. A JWT `SUSPENDED` claim is handled by the proxy
+ * after this gate; the live database read stays in SessionAuthGuard.
  */
 
 export type ProxyAuthGate = 'callbackUrl' | 'bare'
@@ -45,6 +45,7 @@ const CALLBACK_PREFIXES = [
   '/profile',
   '/refcodes',
   '/settings',
+  '/store/settings',
   '/tasks',
   '/vendor',
   '/wallet',
@@ -73,6 +74,7 @@ export function proxyAuthGate(strippedPathname: string): ProxyAuthGate | null {
   if (path === '/login' || path.startsWith('/login/')) return null
   if (matchesPrefix(path, '/admin')) return 'bare'
   if (matchesPrefix(path, '/confidential')) return 'bare'
+  if (matchesPrefix(path, '/account')) return 'bare'
   if (isPublicReadProtectedGroupPath(path)) return null
   if (CALLBACK_PREFIXES.some((prefix) => matchesPrefix(path, prefix))) return 'callbackUrl'
   if (path.startsWith('/entities/status')) return null
@@ -88,4 +90,23 @@ export function proxyAuthGate(strippedPathname: string): ProxyAuthGate | null {
     return 'callbackUrl'
   }
   return null
+}
+
+/**
+ * Query for the logged-out login redirect. `/profile` and `/settings` keep `from`.
+ * `callbackUrl` keeps the stripped path. `bare` adds no query.
+ */
+export function loginGateSearchParams(args: {
+  gate: ProxyAuthGate
+  stripped: string
+  pathname: string
+  search: string
+}): URLSearchParams {
+  const params = new URLSearchParams()
+  if (args.stripped === '/profile' || args.stripped === '/settings') {
+    params.set('from', args.pathname)
+  } else if (args.gate === 'callbackUrl') {
+    params.set('callbackUrl', `${args.stripped}${args.search}`)
+  }
+  return params
 }

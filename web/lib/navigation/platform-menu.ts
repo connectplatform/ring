@@ -116,7 +116,7 @@ const CATALOG: readonly PlatformMenuCatalogEntry[] = [
     labelKeys: ['sidebar.features', 'menu.features.title'],
     descriptionKeys: ['menu.features.description'],
     icon: 'sparkles',
-    href: (locale) => ROUTES.DOCS_FEATURES(locale),
+    href: (locale) => ROUTES.INTRO(locale),
   },
   {
     id: 'docs',

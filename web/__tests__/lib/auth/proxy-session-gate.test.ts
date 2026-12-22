@@ -5,6 +5,7 @@ import fs from 'fs'
 import path from 'path'
 import {
   isPublicReadProtectedGroupPath,
+  loginGateSearchParams,
   proxyAuthGate,
 } from '@/lib/auth/proxy-session-gate'
 import {
@@ -45,6 +46,7 @@ describe('proxyAuthGate', () => {
       { dir: '(protected)', prefix: '', gate: 'callbackUrl' },
       { dir: 'admin', prefix: '/admin', gate: 'bare' },
       { dir: 'confidential', prefix: '/confidential', gate: 'bare' },
+      { dir: '(account)', prefix: '', gate: 'bare' },
     ]
     const misses: string[] = []
     for (const { dir, prefix, gate } of cases) {
@@ -76,6 +78,28 @@ describe('proxyAuthGate', () => {
     expect(proxyAuthGate('/admin')).toBe('bare')
     expect(proxyAuthGate('/confidential/entities')).toBe('bare')
     expect(proxyAuthGate('/profile')).toBe('callbackUrl')
+    expect(proxyAuthGate('/account')).toBe('bare')
+    expect(proxyAuthGate('/account/suspended')).toBe('bare')
+    expect(proxyAuthGate('/store/settings')).toBe('callbackUrl')
+    expect(proxyAuthGate('/store')).toBeNull()
+  })
+
+  it('sends a bare gate to login with no return query', () => {
+    const bare = loginGateSearchParams({
+      gate: 'bare',
+      stripped: '/account/suspended',
+      pathname: '/account/suspended',
+      search: '',
+    })
+    expect(bare.toString()).toBe('')
+    const store = loginGateSearchParams({
+      gate: 'callbackUrl',
+      stripped: '/store/settings',
+      pathname: '/store/settings',
+      search: '',
+    })
+    expect(store.get('callbackUrl')).toBe('/store/settings')
+    expect(store.get('from')).toBeNull()
   })
 })
 

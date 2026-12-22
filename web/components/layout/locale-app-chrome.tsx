@@ -19,6 +19,7 @@ import { EnabledLocalesProvider } from '@/components/providers/enabled-locales-p
 import { getUserOnboardingPendingSegments } from '@/features/onboarding/server'
 import { UserOnboardingGate } from '@/features/onboarding/components/user-onboarding-gate'
 import { LoginBackButton } from '@/features/auth/components/login-back-button'
+import { MinimalShellSignOut } from '@/components/layout/minimal-shell-sign-out'
 import type { Locale } from '@/i18n/shared'
 import type { JsonRecord } from '@/lib/i18n/merge-messages'
 import type { MessageScope } from '@/lib/i18n/message-scope-resolver'
@@ -88,8 +89,9 @@ export async function LocaleAppChrome({
         {variant === 'full' ? <CurtainHost /> : null}
         {variant === 'minimal' ? (
           <div className="flex min-h-screen flex-col bg-background">
-            <header className="border-b px-6 py-4">
+            <header className="flex items-center justify-between border-b px-6 py-4">
               <span className="text-sm font-semibold tracking-tight">{getBrandName()}</span>
+              <MinimalShellSignOut />
             </header>
             <main className="flex flex-1 items-center justify-center p-6">{children}</main>
           </div>

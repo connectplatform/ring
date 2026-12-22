@@ -1,6 +1,7 @@
 import { auth } from '@/auth'
-import { redirect } from 'next/navigation'
+import { unstable_rethrow } from 'next/navigation'
 import { headers } from 'next/headers'
+import { localizedRedirect } from '@/lib/i18n-server-redirect'
 import { ROUTES } from '@/constants/routes'
 import { routing } from '@/i18n/routing'
 import type { Locale } from '@/i18n/shared'
@@ -46,7 +47,7 @@ export default async function VendorProductsPage({
 
     if (!session?.user?.id) {
       logger.info('VendorProductsPage: No session, redirecting to login');
-      redirect(ROUTES.LOGIN(validLocale));
+      localizedRedirect({ locale: validLocale, href: '/login' });
     }
 
     try {
@@ -63,7 +64,7 @@ export default async function VendorProductsPage({
 
     const vendorEntity = await getVendorEntity(session.user.id);
     if (!vendorEntity) {
-      redirect(ROUTES.VENDOR_START(validLocale));
+      localizedRedirect({ locale: validLocale, href: '/vendor/start' });
     }
 
     const products = await getProductsByVendor(vendorEntity.id)
@@ -80,6 +81,7 @@ export default async function VendorProductsPage({
       </VendorProductsWrapper>
     );
   } catch (e) {
+    unstable_rethrow(e);
     logger.error('VendorProductsPage: Error:', e);
     return (
       <>

@@ -11,4 +11,11 @@ describe('getResolvedPlatformMenuItems orders', () => {
     expect(signedIn).toContain('orders')
     expect(signedIn).toEqual(['news', 'features', 'docs', 'opportunities', 'orders'])
   })
+
+  it('points community Features at /intro', () => {
+    const features = getResolvedPlatformMenuItems(locale, { signedIn: true }).find(
+      (item) => item.id === 'features',
+    )
+    expect(features?.href).toBe('/intro')
+  })
 })

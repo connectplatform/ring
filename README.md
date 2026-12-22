@@ -5,21 +5,21 @@
 <h1 align="center">Ring</h1>
 
 <p align="center">
-  Open-source software for a group that wants to match people with real chances — and leave the noise out.
+  Open-source digitalization ecosystem software for a group that wants to match people with real chances  and leave the noise out.
 </p>
 
 <p align="center">
-  <a href="https://ring-platform.org">Docs</a> ·
+  <a href="https://ring-platform.org/docs">Docs</a> ·
   <a href="web/README.md">Web app guide</a> ·
   <a href="https://ring-platform.org/changelog">Changelog</a> ·
   <a href="web/LICENSE">Apache 2.0</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react" alt="React 19" />
-  <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js" alt="Next.js 16" />
-  <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Auth.js-v5-purple?style=flat-square" alt="Auth.js" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react" alt="React 19" /> 
+  <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js" alt="Next.js 16" /> 
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript" alt="TypeScript" /> 
+  <img src="https://img.shields.io/badge/Auth.js-v5-purple?style=flat-square" alt="Auth.js" /> 
   <img src="https://img.shields.io/badge/Solana-SPL-9945FF?style=flat-square" alt="Solana SPL" />
 </p>
 

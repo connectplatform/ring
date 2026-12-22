@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { headers } from 'next/headers'
 import { auth } from '@/auth'
-import { redirect } from 'next/navigation'
+import { unstable_rethrow } from 'next/navigation'
+import { localizedRedirect } from '@/lib/i18n-server-redirect'
 import { ROUTES } from '@/constants/routes'
 import { LocalePageProps } from '@/utils/page-props'
 import { setRequestLocale } from 'next-intl/server'
@@ -82,8 +83,7 @@ export default async function StoreSettingsPage(
 
     if (!session) {
       logger.info('StoreSettingsPage: No session, redirecting to localized login')
-      redirect(ROUTES.LOGIN(validLocale))
-      // Note: redirect() ends execution.
+      localizedRedirect({ locale: validLocale, href: '/login' })
     }
 
     // Step 2: Optionally ensure the user's DB document exists (idempotent).
@@ -125,6 +125,7 @@ export default async function StoreSettingsPage(
       </StoreWrapper>
     )
   } catch (e) {
+    unstable_rethrow(e)
     // Top-level error: session, logic, or dynamic import errors handled here.
     logger.error('StoreSettingsPage: Error:', e)
 
