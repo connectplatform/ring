@@ -12,6 +12,11 @@ export const UPLOAD_PURPOSES = [
   'mood:track',
   'refmagic:temp-docx',
   'verification:document',
+  'news:image',
+  'news:gallery',
+  'news:video',
+  'news:audio',
+  'file:document',
 ] as const
 
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number]

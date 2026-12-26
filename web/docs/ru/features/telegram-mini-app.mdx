@@ -21,7 +21,7 @@ audience: both
 
 ## Как включить
 
-1. Задайте `TELEGRAM_MINI_APP_BOT_TOKEN` (или используйте `ADMIN_BOT_TOKEN`) как runtime-секрет.
+1. Задайте `TELEGRAM_MINI_APP_BOT_TOKEN` как runtime-секрет. Без него Ring берёт первый заданный из `TELEGRAM_MINI_APP_BOT_TOKEN`, `TELEGRAM_BOT_TOKEN`, `ADMIN_BOT_TOKEN`, `TELEGRAM_LOGIN_BOT_TOKEN`, `N9LIFE_BOT_TOKEN`, именно в этом порядке, поэтому посторонний `TELEGRAM_BOT_TOKEN` имеет приоритет над `ADMIN_BOT_TOKEN`.
 2. В ring-config клона задайте `telegramMiniApp.enabled`, `botUsername`, `appShortName` и `tabs`.
 3. Для команд бота: `telegramMiniApp.publicBot.enabled: true`.
 4. Для сообщений о заказах: `features.notifications.telegram.orders.enabled: true`.

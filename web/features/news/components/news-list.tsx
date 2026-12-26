@@ -2,6 +2,8 @@
 
 import React, { useCallback, useMemo, useTransition } from 'react';
 import { NewsCard } from './news-card';
+import { NewsBrowseChrome } from './news-browse-chrome';
+import { useOptionalNewsBrowse } from './news-browse-context';
 import { NewsArticle, NewsFilters, NewsCategoryInfo } from '@/features/news/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,23 +34,31 @@ export function NewsList({
   locale = 'en'
 }: NewsListProps) {
   const t = useTranslations('modules.news');
+  const browse = useOptionalNewsBrowse();
   const [, startTransition] = useTransition();
 
-  const [filters, setFilters] = React.useState<NewsFilters>({
+  const [internalFilters, setInternalFilters] = React.useState<NewsFilters>({
     status: 'published',
     limit,
     sortBy: 'publishedAt',
     sortOrder: 'desc',
   });
-  const [searchTerm, setSearchTerm] = React.useState('');
+  const [internalSearch, setInternalSearch] = React.useState('');
+
+  const filters = browse?.filters ?? internalFilters;
+  const searchTerm = browse?.searchTerm ?? internalSearch;
+  const resolvedCategories = browse?.categories?.length ? browse.categories : categories;
+  const lockedCategory = browse?.lockedCategory;
+  const browseMode = Boolean(browse);
 
   const filterFingerprint = useMemo(
     () =>
       buildFilterFingerprint('news', {
         ...filters,
+        category: lockedCategory || filters.category,
         search: searchTerm,
       } as Record<string, unknown>),
-    [filters, searchTerm],
+    [filters, lockedCategory, searchTerm],
   );
 
   const fetchNewsPage = useCallback(
@@ -57,7 +67,12 @@ export function NewsList({
       queryParams.set('pagination', 'cursor');
       queryParams.set('limit', String(filters.limit ?? limit));
 
-      Object.entries(filters).forEach(([key, value]) => {
+      const requestFilters: NewsFilters = {
+        ...filters,
+        category: lockedCategory || filters.category,
+      };
+
+      Object.entries(requestFilters).forEach(([key, value]) => {
         if (value !== undefined && value !== null && value !== '' && key !== 'offset') {
           if (Array.isArray(value)) {
             queryParams.set(key, value.join(','));
@@ -88,7 +103,7 @@ export function NewsList({
         filters.limit ?? limit,
       );
     },
-    [filters, limit, searchTerm],
+    [filters, limit, lockedCategory, searchTerm],
   );
 
   const {
@@ -108,28 +123,35 @@ export function NewsList({
 
   const handleSearchChange = useCallback((value: string) => {
     startTransition(() => {
-      setSearchTerm(value);
+      if (browse) browse.setSearchTerm(value);
+      else setInternalSearch(value);
     });
-  }, [startTransition]);
+  }, [browse, startTransition]);
 
   const handleFilterChange = useCallback((key: keyof NewsFilters, value: unknown) => {
     startTransition(() => {
-      setFilters((prev) => ({
+      const updater = (prev: NewsFilters) => ({
         ...prev,
         [key]: value,
-      }));
+      });
+      if (browse) browse.setFilters(updater);
+      else setInternalFilters(updater);
     });
-  }, [startTransition]);
+  }, [browse, startTransition]);
 
   const handleSearch = useCallback(() => {
     startTransition(() => {
-      setSearchTerm((current) => current.trim());
+      const trim = (current: string) => current.trim();
+      if (browse) browse.setSearchTerm(trim);
+      else setInternalSearch(trim);
     });
-  }, [startTransition]);
+  }, [browse, startTransition]);
 
   return (
     <div className={`space-y-6 ${className}`}>
-      {(showSearch || showFilters) && (
+      {browseMode ? <NewsBrowseChrome /> : null}
+
+      {!browseMode && (showSearch || showFilters) && (
         <div className="space-y-4">
           {showSearch && (
             <div className="flex gap-2">
@@ -162,7 +184,7 @@ export function NewsList({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t('allCategories')}</SelectItem>
-                  {categories.map((category) => (
+                  {resolvedCategories.map((category) => (
                     <SelectItem key={category.id} value={category.id}>
                       {category.icon} {t.has(`categories.${category.id}` as 'categories.other') ? t(`categories.${category.id}` as 'categories.other') : category.name}
                     </SelectItem>
@@ -199,7 +221,7 @@ export function NewsList({
       )}
 
       {articles.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="flex flex-col gap-6">
           {articles.map((article) => (
             <NewsCard key={article.id} article={article} locale={locale} />
           ))}

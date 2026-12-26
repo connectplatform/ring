@@ -88,6 +88,7 @@
     "sliderLabel": "v{current} of {total}"
   },
   "filters": {
+    "filterAction": "Фильтр",
     "searchPlaceholder": "Поиск новостей...",
     "sortBy": "Сортировать",
     "latest": "Последние",

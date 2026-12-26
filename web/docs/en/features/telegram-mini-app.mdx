@@ -21,7 +21,7 @@ audience: both
 
 ## Turning it on
 
-1. Set `TELEGRAM_MINI_APP_BOT_TOKEN` (or reuse `ADMIN_BOT_TOKEN`) as a runtime secret.
+1. Set `TELEGRAM_MINI_APP_BOT_TOKEN` as a runtime secret. Without it, Ring uses the first one set of `TELEGRAM_MINI_APP_BOT_TOKEN`, `TELEGRAM_BOT_TOKEN`, `ADMIN_BOT_TOKEN`, `TELEGRAM_LOGIN_BOT_TOKEN`, `N9LIFE_BOT_TOKEN`, in that order, so an unrelated `TELEGRAM_BOT_TOKEN` wins over `ADMIN_BOT_TOKEN`.
 2. In the clone ring-config set `telegramMiniApp.enabled`, `botUsername`, `appShortName` and `tabs`.
 3. For bot commands set `telegramMiniApp.publicBot.enabled: true`.
 4. For order messages set `features.notifications.telegram.orders.enabled: true`.

@@ -67,6 +67,16 @@
         "public.idx_newsletter_campaigns_list",
         "public.idx_newsletter_deliveries_campaign"
       ]
+    },
+    {
+      "id": "062",
+      "file": "062_entity_page_analytics_index.sql",
+      "expandOnly": true,
+      "includedInSnapshot": true,
+      "legacyVersions": ["062"],
+      "requires": [
+        "public.idx_analytics_events_entity_payload"
+      ]
     }
   ]
 }

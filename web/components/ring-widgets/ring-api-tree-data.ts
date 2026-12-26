@@ -340,6 +340,7 @@ export const API_TREE_FAMILIES: ApiFamilyNode[] = [
       ep('mcp/v1/store/vendors/[id]/approve', 'MCP approve vendor', 'Approve a vendor.', ['POST']),
       ep('mcp/v1/store/vendors/[id]/suspend', 'MCP suspend vendor', 'Suspend a vendor.', ['POST']),
       ep('mcp/v1/images/generate', 'MCP images', 'Generate images via MCP.', ['POST']),
+      ep('mcp/v1/uploads', 'MCP uploads', 'Upload a file or media via MCP (ring-file-upload, ring-media-upload).', ['POST']),
       ep('mcp/v1/videos/generate', 'MCP videos', 'Generate videos via MCP.', ['POST']),
     ],
   },

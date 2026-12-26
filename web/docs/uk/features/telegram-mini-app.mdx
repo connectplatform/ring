@@ -21,7 +21,7 @@ audience: both
 
 ## Як увімкнути
 
-1. Задайте `TELEGRAM_MINI_APP_BOT_TOKEN` (або використайте `ADMIN_BOT_TOKEN`) як runtime-секрет.
+1. Задайте `TELEGRAM_MINI_APP_BOT_TOKEN` як runtime-секрет. Без нього Ring бере перший заданий із `TELEGRAM_MINI_APP_BOT_TOKEN`, `TELEGRAM_BOT_TOKEN`, `ADMIN_BOT_TOKEN`, `TELEGRAM_LOGIN_BOT_TOKEN`, `N9LIFE_BOT_TOKEN`, саме в цьому порядку, тож сторонній `TELEGRAM_BOT_TOKEN` має пріоритет над `ADMIN_BOT_TOKEN`.
 2. У ring-config клону задайте `telegramMiniApp.enabled`, `botUsername`, `appShortName` і `tabs`.
 3. Для команд бота: `telegramMiniApp.publicBot.enabled: true`.
 4. Для повідомлень про замовлення: `features.notifications.telegram.orders.enabled: true`.

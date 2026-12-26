@@ -88,6 +88,7 @@
     "sliderLabel": "v{current} of {total}"
   },
   "filters": {
+    "filterAction": "Filter",
     "searchPlaceholder": "Search news articles...",
     "sortBy": "Sort by",
     "latest": "Latest",

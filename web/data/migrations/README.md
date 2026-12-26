@@ -47,6 +47,7 @@ Legacy `001_email_crm_schema.sql` is skipped during flatten (depends on removed 
 | `058_email_crm_owner.sql` | Member AI CRM: `email_crm_channels` (encrypted mailbox creds), `mcp_access_keys` (hashed member keys), `email_crm_usage` (AI billing ledger), owner indexes on CRM tables |
 | `059_store_categories.sql` | Admin-editable store categories: `store_categories` (slug, per-locale labels, sortOrder, active) plus `store_products` category index. Empty table falls back to ring-config `store.storeCategories` |
 | `061_newsletter_subscriptions.sql` | Newsletter module: newsletter_lists (seeds weekly-news, monthly), newsletter_subscribers, newsletter_campaigns, newsletter_deliveries (idempotent campaign:channel:subscriber log). Gated by ring-config newsletter.enabled |
+| `062_entity_page_analytics_index.sql` | Partial index on `analytics_events` for `entity_page_view` and `entity_contact_inquiry`, keyed by `data.payload.entityId` |
 | `2026-06-13-notification_preferences.sql` | Notification preferences |
 
 Operator runbooks: [EMAIL-CRM-OPS.md](./EMAIL-CRM-OPS.md), [RING-MAILER-OPS.md](./RING-MAILER-OPS.md).

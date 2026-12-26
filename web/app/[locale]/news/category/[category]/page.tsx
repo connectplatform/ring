@@ -11,10 +11,9 @@ import {
 } from '@/features/news/lib/platform-category-info'
 import { ROUTES } from '@/constants/routes'
 import { NewsList } from '@/features/news/components/news-list'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ArrowLeft, Rss } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { isValidLocale, defaultLocale, type Locale } from '@/i18n/shared'
 import { SUPPORTED_LOCALES } from '@/lib/locale-config'
 import { routing } from '@/i18n/routing'
@@ -151,17 +150,29 @@ export default async function CategoryPage({
   }
 
   const t = await loadTranslations(validLocale)
-  const { articles, totalCount, categoryInfo: catInfo } = await getCategoryArticles(category as NewsCategory)
+  const { articles, categoryInfo: catInfo } = await getCategoryArticles(category as NewsCategory)
 
   // Get localized category name
   const localizedCategoryName = t.news?.categories?.[category as NewsCategory] || catInfo.name
 
   return (
-    <NewsPageWrapper locale={validLocale} categoryInfo={categoryInfo} translations={t}>
+    <NewsPageWrapper
+      locale={validLocale}
+      categoryInfo={categoryInfo}
+      translations={t}
+      browse
+      lockedCategory={category}
+      browseTitle={localizedCategoryName}
+      limit={20}
+      categories={Object.entries(categoryInfo).map(([slug, info]) => ({
+        id: slug,
+        slug,
+        name: info.name,
+        icon: info.icon,
+      }))}
+    >
       <>
-        <div className="container mx-auto px-0 py-0">
-        {/* Back Button */}
-        <div className="mb-6">
+        <div className="mb-4">
           <Link href={ROUTES.NEWS(validLocale)}>
             <Button variant="ghost" className="pl-0">
               <ArrowLeft className="h-4 w-4 mr-2" />
@@ -170,66 +181,13 @@ export default async function CategoryPage({
           </Link>
         </div>
 
-        {/* Category Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-4">
-            <span className="text-3xl">{catInfo.icon}</span>
-            <div>
-              <h1 className="text-3xl font-bold">{localizedCategoryName}</h1>
-              <p className="text-muted-foreground mt-1">{catInfo.description}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Badge className={`${catInfo.color} text-white`}>
-                {totalCount} {t.news?.articles || 'articles'}
-              </Badge>
-            </div>
-
-            {/* RSS Feed Link */}
-            <Button variant="outline" size="sm" asChild>
-              <a
-                href={`/api/news/rss?category=${category}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2"
-              >
-                <Rss className="h-4 w-4" />
-                RSS Feed
-              </a>
-            </Button>
-          </div>
-        </div>
-
-        {/* Articles List */}
-        {articles.length > 0 ? (
-          <NewsList
-            initialArticles={articles}
-            showFilters={true}
-            showSearch={true}
-            limit={20}
-            locale={validLocale}
-          />
-        ) : (
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center py-12">
-              <div className="text-6xl mb-4">📭</div>
-              <h3 className="text-xl font-semibold mb-2">
-                {t.news?.noArticles || 'No articles yet'}
-              </h3>
-              <p className="text-muted-foreground text-center mb-6">
-                There are no published articles in this category yet.
-                Check back later for updates.
-              </p>
-              <Button asChild>
-                <Link href={ROUTES.NEWS(validLocale)}>
-                  {t.news?.backToNews || 'Back to News'}
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+        <NewsList
+          initialArticles={articles}
+          showFilters={false}
+          showSearch={false}
+          limit={20}
+          locale={validLocale}
+        />
 
         {/* Related Categories */}
         <div className="mt-16">
@@ -262,7 +220,6 @@ export default async function CategoryPage({
                 </Card>
               ))}
           </div>
-        </div>
         </div>
       </>
     </NewsPageWrapper>

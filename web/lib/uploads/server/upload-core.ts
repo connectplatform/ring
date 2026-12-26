@@ -521,6 +521,87 @@ const policies: Record<string, UploadPolicy> = {
       return `${sanitizeSegment('refmagic')}/outputs/${actor.userId}/${safeBasename}`
     },
   },
+  // ring-mcp upload purposes (POST /api/mcp/v1/uploads). Public objects, service actor.
+  'news:image': {
+    purpose: 'news:image',
+    authMode: 'authenticated',
+    requiresRole: ['admin', 'superadmin'],
+    maxSizeBytes: 10 * 1024 * 1024,
+    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+    keyBuilder: async ({ actor, tenantPrefix, file }) => {
+      const ext = sanitizeExtension(file.name)
+      return `${tenantPrefix}/news/image/${actor.userId || 'mcp'}_${Date.now()}_${buildObjectId()}.${ext || 'bin'}`
+    },
+  },
+  'news:gallery': {
+    purpose: 'news:gallery',
+    authMode: 'authenticated',
+    requiresRole: ['admin', 'superadmin'],
+    maxSizeBytes: 10 * 1024 * 1024,
+    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+    keyBuilder: async ({ actor, tenantPrefix, file }) => {
+      const ext = sanitizeExtension(file.name)
+      return `${tenantPrefix}/news/gallery/${actor.userId || 'mcp'}_${Date.now()}_${buildObjectId()}.${ext || 'bin'}`
+    },
+  },
+  'news:video': {
+    purpose: 'news:video',
+    authMode: 'authenticated',
+    requiresRole: ['admin', 'superadmin'],
+    maxSizeBytes: 50 * 1024 * 1024,
+    allowedTypes: ['video/mp4', 'video/webm', 'video/quicktime'],
+    keyBuilder: async ({ actor, tenantPrefix, file }) => {
+      const ext = sanitizeExtension(file.name)
+      return `${tenantPrefix}/news/video/${actor.userId || 'mcp'}_${Date.now()}_${buildObjectId()}.${ext || 'mp4'}`
+    },
+  },
+  'news:audio': {
+    purpose: 'news:audio',
+    authMode: 'authenticated',
+    requiresRole: ['admin', 'superadmin'],
+    maxSizeBytes: 50 * 1024 * 1024,
+    allowedTypes: [
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/ogg',
+      'audio/webm',
+      'audio/mp4',
+      'audio/x-m4a',
+      'audio/aac',
+      'audio/flac',
+    ],
+    keyBuilder: async ({ actor, tenantPrefix, file }) => {
+      const ext = sanitizeExtension(file.name)
+      return `${tenantPrefix}/news/audio/${actor.userId || 'mcp'}_${Date.now()}_${buildObjectId()}.${ext || 'mp3'}`
+    },
+  },
+  'file:document': {
+    purpose: 'file:document',
+    authMode: 'authenticated',
+    requiresRole: ['admin', 'superadmin'],
+    maxSizeBytes: 25 * 1024 * 1024,
+    allowedTypes: [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'text/plain',
+      'text/csv',
+      'text/markdown',
+      'application/zip',
+      'application/json',
+    ],
+    keyBuilder: async ({ actor, tenantPrefix, file }) => {
+      const ext = sanitizeExtension(file.name)
+      const name = sanitizeNameWithoutExtension(file.name)
+      return `${tenantPrefix}/files/${actor.userId || 'mcp'}_${Date.now()}_${buildObjectId()}_${sanitizeSegment(name)}.${ext || 'bin'}`
+    },
+  },
   'verification:document': {
     purpose: 'verification:document',
     authMode: 'authenticated',
