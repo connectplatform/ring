@@ -23,5 +23,19 @@
   "success": "Kommentar wurde veröffentlicht",
   "deleteConfirm": "Möchten Sie diesen Kommentar wirklich löschen?",
   "editSuccess": "Kommentar wurde aktualisiert",
-  "deleteSuccess": "Kommentar wurde gelöscht"
+  "deleteSuccess": "Kommentar wurde gelöscht",
+  "beFirstToComment": "Seien Sie der Erste, der kommentiert",
+  "comments": "Kommentare",
+  "hideReplies": "Antworten ausblenden",
+  "showReplies": "Antworten anzeigen",
+  "loadingMoreComments": "Weitere Kommentare werden geladen…",
+  "writeComment": "Kommentar schreiben…",
+  "writeReply": "Antwort schreiben…",
+  "content": "Inhalt",
+  "delete": "Löschen",
+  "edit": "Bearbeiten",
+  "posted": "Kommentar gepostet",
+  "posting": "Wird gepostet…",
+  "report": "Melden",
+  "startAfter": "Starten Sie die Diskussion"
 }

@@ -27,10 +27,15 @@ import { getTranslations } from 'next-intl/server';
 import NewsArticleWrapper from '@/components/wrappers/news-article-wrapper';
 import { NewsLikeButton } from '@/features/interactions/components/like-button';
 import { AuthorBioCard } from '@/features/news/components/author-bio-card';
-import { SocialShare } from '@/features/news/components/social-share';
+import { SocialShare, type SocialShareChannels } from '@/features/news/components/social-share';
 import { CommentsOverlayButton } from '@/components/comments/comments-overlay-button';
 import { NewsArticleHeader } from '@/features/news/components/news-article-header';
 import { calculateReadingTimeWithImages } from '@/features/news/utils/reading-time';
+import { getNewsAuthorProfile } from '@/features/news/services/get-news-author-profile';
+import {
+  getNewsCategoriesWithStats,
+} from '@/features/news/services/get-news-categories-with-stats';
+import { getNewsCategoryStatsDisplay } from '@/lib/ring-config-core';
 import { auth } from '@/auth';
 import { canViewNewsArticle, buildNewsVisibilityFilters } from '@/features/news/lib/news-visibility-filter';
 import { assertKnownUserRole, UserRolesArray } from '@/features/auth/user-role';
@@ -310,10 +315,48 @@ export default async function NewsArticlePage(
       const likeStatus = await getNewsLikeStatus(article.id);
       userHasLiked = likeStatus.isLiked;
       likeCount = likeStatus.likeCount;
-      console.log('NewsArticlePage: Like status fetched', { userHasLiked, likeCount });
     } catch (error) {
       // Could show warning for analytics/debug in the future
       console.log('NewsArticlePage: Error checking like status:', error);
+    }
+  }
+
+  // --- Author profile (avatar + ring-username for the author blocks)
+  const authorProfile = await getNewsAuthorProfile(article.authorId);
+
+  // --- Categories with server-computed stats (category-selector FsModal)
+  // Parallel-safe: both use React cache() for request deduplication.
+  const [categoriesWithStats] = await Promise.all([
+    getNewsCategoriesWithStats(),
+  ]);
+  const categoryStatsDisplay = getNewsCategoryStatsDisplay();
+
+  // --- Share gating: networks activated in the user's communication channels
+  // - telegram: communication.telegramId (verified numeric id = linked SSOT)
+  // - x: socialMedia.twitter handle; linkedin: socialMedia.linkedin profile
+  // Guests get an empty set — only "copy link" renders.
+  let shareChannels: SocialShareChannels = {};
+  if (session?.user?.id) {
+    try {
+      const userDoc = await db().readDoc<Record<string, unknown>>(
+        'users',
+        session.user.id,
+      );
+      if (userDoc.success && userDoc.data) {
+        const d = userDoc.data;
+        const communication = (d.communication ?? {}) as Record<string, unknown>;
+        const socialMedia = (d.socialMedia ?? d.social_media ?? {}) as Record<
+          string,
+          unknown
+        >;
+        shareChannels = {
+          telegram: /^\d{3,}$/.test(String(communication.telegramId ?? '').trim()),
+          x: !!String(socialMedia.twitter ?? '').trim(),
+          linkedin: !!String(socialMedia.linkedin ?? '').trim(),
+        };
+      }
+    } catch (error) {
+      console.log('NewsArticlePage: Error reading share channels:', error);
     }
   }
 
@@ -403,13 +446,16 @@ export default async function NewsArticlePage(
           views: article.views,
           likes: article.likes,
           authorName: article.authorName,
+          authorAvatar: authorProfile?.photoURL ?? undefined,
+          authorUsername: authorProfile?.username ?? undefined,
           publishedAt: publishedDate,
         }}
       >
-        <div className="container mx-auto px-0 py-0">
+        <div className="mx-auto w-full max-w-4xl">
           {/* 
-            Custom News Article Header (title, meta, badges, reading time, author, etc).
-            All translations pulled via t/tr above.
+            Custom News Article Header — vertical wallet-class flow
+            (title → date/read-time → category selector + tags → mobile
+            author block → glass excerpt → optional hero image).
           */}
           <NewsArticleHeader
             article={{
@@ -419,6 +465,8 @@ export default async function NewsArticlePage(
               featuredImage: article.featuredImage,
               featuredImageAsset: article.featuredImageAsset,
               authorName: article.authorName,
+              authorAvatar: authorProfile?.photoURL ?? undefined,
+              authorUsername: authorProfile?.username ?? undefined,
               publishedAt: publishedDate,
               views: article.views,
               likes: likeCount,
@@ -431,26 +479,35 @@ export default async function NewsArticlePage(
               byAuthor: tr('byAuthor', 'By'),
               featured: tr('featured', 'Featured'),
               backToNews: tr('backToNews', 'Back to News'),
+              minRead: tr('minRead', 'min read'),
             }}
+            categories={categoriesWithStats}
+            statsDisplay={categoryStatsDisplay}
             blurDataUrl={article.featuredImageAsset?.derivatives?.blur}
             userHasLiked={userHasLiked}
             likeCount={likeCount}
-            showReadingProgress={true} // TODO: Consider toggling via searchParams in future for A/B exp.
+            showReadingProgress={true}
           />
 
-          {/* 
-            Layout: Main content with sidebar TOC in desktop.
-            Uses CSS grid for responsive adaptive structure.
-          */}
-          <div className="max-w-4xl mx-auto mt-8 px-4 md:px-6">
-            <div>
-              {/* --------- MAIN ARTICLE COLUMN --------- */}
-              <article className="min-w-0">
+          <div className="mt-8">
+            {/* --------- MAIN ARTICLE COLUMN --------- */}
+            <article className="min-w-0">
+                {/* Main article content — Markdown SSOT via NewsMarkdownView */}
+                <div className="article-content prose prose-lg prose-slate max-w-none mb-8 font-serif leading-relaxed">
+                  <RegisterMoodPlayerElements />
+                  <NewsMarkdownView
+                    content={article.content || ''}
+                    versions={article.versions}
+                    className="text-foreground"
+                  />
+                </div>
+
                 {/* 
-                  Interactive actions bar: Like, Comments, Social Sharing 
-                  TODO: Migrate to a reusable UI section component if used elsewhere.
+                  Interactive actions bar — bottom of the article: Like,
+                  Comments, Revise, Social Sharing (networks gated by the
+                  user's linked communication channels).
                 */}
-                <div className="flex flex-wrap items-center gap-4 mb-8 pb-4 border-b border-border/30">
+                <div className="mb-10 flex flex-wrap items-center gap-4 border-y border-border/40 py-4">
                   {/* Like button, hydrated by NewsLikeButton (client component), SSR initial state */}
                   <NewsLikeButton
                     targetId={article.id || ''}
@@ -460,7 +517,7 @@ export default async function NewsArticlePage(
                     size="sm"
                     className="hover:text-red-500 hover:border-red-500/50"
                   />
-                  {/* Comments entry/counter */}
+                  {/* Comments entry/counter (live overlay with tunnel updates) */}
                   <CommentsOverlayButton
                     targetId={article.id || ''}
                     targetType="news"
@@ -473,25 +530,16 @@ export default async function NewsArticlePage(
                     status={article.status}
                     authorId={article.authorId}
                   />
-                  {/* Social sharing widget (copy link, share to social, etc) */}
+                  {/* Social sharing widget (only linked channels + copy link) */}
                   <div className="ml-auto">
                     <SocialShare
                       title={article.title}
                       url={canonicalUrl}
                       description={article.excerpt}
                       hashtags={article.tags}
+                      channels={shareChannels}
                     />
                   </div>
-                </div>
-
-                {/* Main article content — Markdown SSOT via NewsMarkdownView */}
-                <div className="article-content prose prose-lg prose-slate max-w-none mb-8 font-serif leading-relaxed">
-                  <RegisterMoodPlayerElements />
-                  <NewsMarkdownView
-                    content={article.content || ''}
-                    versions={article.versions}
-                    className="text-foreground"
-                  />
                 </div>
 
                 {/* 
@@ -531,25 +579,6 @@ export default async function NewsArticlePage(
                 />
 
                 {/* 
-                  Tags display section: each tag as outline badge.
-                  Only renders if tags exist.
-                */}
-                {article.tags.length > 0 && (
-                  <div className="mb-8">
-                    <h3 className="text-lg font-semibold mb-3">
-                      {tr('tags', 'Tags')}
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {article.tags.map((tag) => (
-                        <Badge key={tag} variant="outline">
-                          #{tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* 
                   Optional gallery preview (if .gallery present and not empty).
                   Renders grid of images.
                 */}
@@ -580,7 +609,26 @@ export default async function NewsArticlePage(
                 )}
 
                 {/* 
-                  Author bio component.
+                  Bottom tags row: each tag as outline badge (preserved).
+                  Only renders if tags exist.
+                */}
+                {article.tags.length > 0 && (
+                  <div className="mb-8">
+                    <h3 className="text-lg font-semibold mb-3">
+                      {tr('tags', 'Tags')}
+                    </h3>
+                    <div className="flex flex-wrap gap-2">
+                      {article.tags.map((tag) => (
+                        <Badge key={tag} variant="outline">
+                          #{tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 
+                  Author bio component (preserved at the bottom).
                   TODO: Enrich bio details from users collection if available in data model.
                   TODO: Consider React 19 async component for SSR user fetch if not SSR-blocking.
                 */}
@@ -650,7 +698,6 @@ export default async function NewsArticlePage(
               </div>
             )}
           </div>
-        </div>
       </NewsArticleWrapper>
       </CurtainPageProvider>
     </>

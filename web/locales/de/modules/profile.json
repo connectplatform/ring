@@ -451,5 +451,6 @@
   "linkEmailSendCode": "Code senden",
   "linkEmailVerify": "Code bestätigen",
   "linkEmailChangeAddress": "Andere E-Mail",
-  "linkEmailSuccess": "E-Mail verknüpft"
+  "linkEmailSuccess": "E-Mail verknüpft",
+  "authorNews": "News"
 }

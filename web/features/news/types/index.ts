@@ -151,6 +151,8 @@ export interface NewsCategoryInfo {
   icon: string;
   /** URL/filter slug; falls back to id when absent in older docs. */
   slug?: string;
+  /** Optional category image (selector widget); absent in most docs. */
+  image?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

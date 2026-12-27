@@ -50,6 +50,7 @@ import {
 import type { ContentCommit } from '@/lib/versioning';
 import { NewsMarkdownView } from '@/features/news/lib/news-markdown-view';
 import { resolveNewsBodyMode } from '@/features/news/lib/render-news-markdown';
+import { cn } from '@/lib/utils';
 
 const NewsRichEditor = dynamic(
   () =>
@@ -252,6 +253,8 @@ export function ArticleEditor({
   const [generateFeaturedOpen, setGenerateFeaturedOpen] = useState(false);
   const [generateGalleryOpen, setGenerateGalleryOpen] = useState(false);
   const [generateArticleOpen, setGenerateArticleOpen] = useState(false);
+  /** 'featured' | 'gallery' — shows upload spinner and disables triggers. */
+  const [imageUploading, setImageUploading] = useState<'featured' | 'gallery' | null>(null);
   const versionCommits: ContentCommit[] = (article?.versions?.commits ?? []) as ContentCommit[];
   const tipIndex = Math.max(0, versionCommits.length - 1);
   const [viewingCommitIndex, setViewingCommitIndex] = useState(tipIndex);
@@ -511,6 +514,7 @@ export function ArticleEditor({
   };
 
   const handleImageUpload = async (file: File, type: 'featured' | 'gallery') => {
+    setImageUploading(type);
     try {
       const uploadForm = new FormData();
       uploadForm.append('file', file);
@@ -563,6 +567,8 @@ export function ArticleEditor({
           gallery: [...prev.gallery, fallbackAsset],
         }));
       }
+    } finally {
+      setImageUploading(null);
     }
   };
 
@@ -588,9 +594,9 @@ export function ArticleEditor({
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <Link 
+        <Link
           href={resolvedBackHref}
-          className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
+          className="flex items-center gap-2 text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           {audience === 'member' ? 'Back to My News' : 'Back to Articles'}
@@ -644,53 +650,49 @@ export function ArticleEditor({
 
       {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Editor */}
+        {/* Main Editor — boundary-free (no card chrome) to save space */}
         <div className="lg:col-span-2 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Article Content</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Title */}
-              <div className="space-y-2">
-                <Label htmlFor="title">Title *</Label>
-                <Input
-                  id="title"
-                  value={formData.title}
-                  onChange={(e) => handleInputChange('title', e.target.value)}
-                  placeholder="Enter article title..."
-                  className="text-lg font-semibold"
-                />
-              </div>
+          <section className="space-y-4">
+            {/* Title */}
+            <div className="space-y-2">
+              <Label htmlFor="title">Title *</Label>
+              <Input
+                id="title"
+                value={formData.title}
+                onChange={(e) => handleInputChange('title', e.target.value)}
+                placeholder="Enter article title..."
+                className="text-lg font-semibold"
+              />
+            </div>
 
-              {/* Slug */}
-              <div className="space-y-2">
-                <Label htmlFor="slug">URL Slug *</Label>
-                <Input
-                  id="slug"
-                  value={formData.slug}
-                  onChange={(e) => handleInputChange('slug', e.target.value)}
-                  placeholder="article-url-slug"
-                />
-                <p className="text-sm text-gray-500">
-                  URL: /{locale}/news/{formData.slug}
-                </p>
-              </div>
+            {/* Slug */}
+            <div className="space-y-2">
+              <Label htmlFor="slug">URL Slug *</Label>
+              <Input
+                id="slug"
+                value={formData.slug}
+                onChange={(e) => handleInputChange('slug', e.target.value)}
+                placeholder="article-url-slug"
+              />
+              <p className="text-sm text-muted-foreground">
+                URL: /{locale}/news/{formData.slug}
+              </p>
+            </div>
 
-              {/* Excerpt */}
-              <div className="space-y-2">
-                <Label htmlFor="excerpt">Excerpt *</Label>
-                <Textarea
-                  id="excerpt"
-                  value={formData.excerpt}
-                  onChange={(e) => handleInputChange('excerpt', e.target.value)}
-                  placeholder="Brief description of the article..."
-                  rows={3}
-                />
-                <p className="text-sm text-gray-500">
-                  {formData.excerpt.length}/300 characters
-                </p>
-              </div>
+            {/* Excerpt */}
+            <div className="space-y-2">
+              <Label htmlFor="excerpt">Excerpt *</Label>
+              <Textarea
+                id="excerpt"
+                value={formData.excerpt}
+                onChange={(e) => handleInputChange('excerpt', e.target.value)}
+                placeholder="Brief description of the article..."
+                rows={3}
+              />
+              <p className="text-sm text-muted-foreground">
+                {formData.excerpt.length}/300 characters
+              </p>
+            </div>
 
               {/* Content — NewsRichEditor (Markdown SSOT + widgets) */}
               <div className="space-y-2">
@@ -755,17 +757,12 @@ export function ArticleEditor({
                     className="min-h-[320px]"
                   />
                 )}
-                <p className="text-sm text-gray-500">{tNews('editor.markdownHint')}</p>
+                <p className="text-sm text-muted-foreground">{tNews('editor.markdownHint')}</p>
               </div>
-            </CardContent>
-          </Card>
+          </section>
 
-          {/* SEO Settings */}
-          <Card>
-            <CardHeader>
-              <CardTitle>SEO Settings</CardTitle>
-            </CardHeader>
-            <CardContent>
+          {/* SEO Settings — boundary-free (no card chrome) to save space */}
+          <section>
               <Tabs defaultValue="basic" className="w-full">
                 <TabsList className="grid w-full grid-cols-3">
                   <TabsTrigger value="basic">Basic SEO</TabsTrigger>
@@ -882,8 +879,7 @@ export function ArticleEditor({
                   </div>
                 </TabsContent>
               </Tabs>
-            </CardContent>
-          </Card>
+          </section>
         </div>
 
         {/* Sidebar */}
@@ -1059,7 +1055,7 @@ export function ArticleEditor({
             }}
           />
 
-          {/* Featured Image */}
+          {/* Featured Image — glass upload zone (whole tile is the file trigger) */}
           <Card>
             <CardHeader>
               <CardTitle>Featured Image</CardTitle>
@@ -1067,9 +1063,9 @@ export function ArticleEditor({
             <CardContent className="space-y-4">
               {formData.featuredImage ? (
                 <div className="relative">
-                  <img 
-                    src={formData.featuredImage} 
-                    alt="Featured" 
+                  <img
+                    src={formData.featuredImage}
+                    alt="Featured"
                     className="w-full h-32 object-cover rounded"
                   />
                   <Button
@@ -1088,29 +1084,59 @@ export function ArticleEditor({
                   </Button>
                 </div>
               ) : (
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center space-y-3">
-                  <Upload className="h-8 w-8 mx-auto text-gray-400 mb-2" />
-                  <p className="text-sm text-gray-500">Upload or generate featured image</p>
-                  <div className="flex flex-col gap-2 items-center">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleImageUpload(file, 'featured');
-                      }}
-                    />
-                    <Button type="button" variant="outline" size="sm" onClick={() => setGenerateFeaturedOpen(true)}>
-                      <Sparkles className="h-4 w-4 mr-2" />
-                      Generate image
-                    </Button>
-                  </div>
-                </div>
+                <label
+                  className={cn(
+                    'flex cursor-pointer flex-col items-center gap-3 rounded-xl p-5 text-center',
+                    'border-2 border-dashed transition-colors',
+                    'border-[color-mix(in_oklch,var(--davinci-beam)_35%,transparent)]',
+                    'bg-[color-mix(in_oklch,var(--davinci-beam)_6%,transparent)]',
+                    'hover:bg-[color-mix(in_oklch,var(--davinci-beam)_12%,transparent)]',
+                    imageUploading === 'featured' && 'pointer-events-none opacity-60',
+                  )}
+                >
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleImageUpload(file, 'featured');
+                      e.target.value = '';
+                    }}
+                  />
+                  {imageUploading === 'featured' ? (
+                    <Loader2 className="h-8 w-8 animate-spin text-[var(--davinci-beam)]" />
+                  ) : (
+                    <Upload className="h-8 w-8 text-[var(--davinci-beam)]" />
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {imageUploading === 'featured'
+                      ? 'Uploading…'
+                      : 'Upload or generate featured image'}
+                  </p>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-1.5 text-sm font-medium">
+                    <Upload className="h-4 w-4" />
+                    Upload
+                  </span>
+                </label>
+              )}
+              {!formData.featuredImage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={imageUploading === 'featured'}
+                  onClick={() => setGenerateFeaturedOpen(true)}
+                >
+                  <Sparkles className="h-4 w-4 mr-2" />
+                  Generate image
+                </Button>
               )}
             </CardContent>
           </Card>
 
-          {/* Gallery */}
+          {/* Gallery — glass upload zone (whole tile is the file trigger) */}
           <Card>
             <CardHeader>
               <CardTitle>Gallery</CardTitle>
@@ -1119,9 +1145,9 @@ export function ArticleEditor({
               <div className="grid grid-cols-2 gap-2">
                 {formData.gallery.map((image, index) => (
                   <div key={image.fileId || image.url || index} className="relative">
-                    <img 
-                      src={image.url} 
-                      alt={`Gallery ${index + 1}`} 
+                    <img
+                      src={image.url}
+                      alt={`Gallery ${index + 1}`}
                       className="w-full h-20 object-cover rounded"
                     />
                     <Button
@@ -1135,25 +1161,54 @@ export function ArticleEditor({
                   </div>
                 ))}
               </div>
-              
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center space-y-2">
-                <Upload className="h-6 w-6 mx-auto text-gray-400 mb-2" />
-                <p className="text-xs text-gray-500">Upload or generate gallery image</p>
+
+              <label
+                className={cn(
+                  'flex cursor-pointer flex-col items-center gap-2 rounded-xl p-4 text-center',
+                  'border-2 border-dashed transition-colors',
+                  'border-[color-mix(in_oklch,var(--davinci-beam)_35%,transparent)]',
+                  'bg-[color-mix(in_oklch,var(--davinci-beam)_6%,transparent)]',
+                  'hover:bg-[color-mix(in_oklch,var(--davinci-beam)_12%,transparent)]',
+                  imageUploading === 'gallery' && 'pointer-events-none opacity-60',
+                )}
+              >
                 <input
                   type="file"
                   accept="image/*"
                   multiple
+                  className="sr-only"
                   onChange={(e) => {
                     const files = Array.from(e.target.files || []);
-                    files.forEach(file => handleImageUpload(file, 'gallery'));
+                    files.forEach((file) => void handleImageUpload(file, 'gallery'));
+                    e.target.value = '';
                   }}
-                  className="mt-1 text-xs"
                 />
-                <Button type="button" variant="outline" size="sm" onClick={() => setGenerateGalleryOpen(true)}>
-                  <Sparkles className="h-4 w-4 mr-1" />
-                  Generate
-                </Button>
-              </div>
+                {imageUploading === 'gallery' ? (
+                  <Loader2 className="h-6 w-6 animate-spin text-[var(--davinci-beam)]" />
+                ) : (
+                  <Upload className="h-6 w-6 text-[var(--davinci-beam)]" />
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {imageUploading === 'gallery'
+                    ? 'Uploading…'
+                    : 'Upload or generate gallery image'}
+                </p>
+                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-1.5 text-xs font-medium">
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload
+                </span>
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                disabled={imageUploading === 'gallery'}
+                onClick={() => setGenerateGalleryOpen(true)}
+              >
+                <Sparkles className="h-4 w-4 mr-2" />
+                Generate image
+              </Button>
             </CardContent>
           </Card>
         </div>

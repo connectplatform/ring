@@ -145,5 +145,9 @@
     "latest": "ПОСЛЕДНИЕ",
     "current": "Актуальное",
     "topByViews": "Топ по просмотрам"
-  }
+  },
+  "minRead": "мин чтения",
+  "categoriesSelectorTitle": "Категории новостей",
+  "categoriesSelectorDescription": "Выберите категорию, чтобы просмотреть её статьи",
+  "currentCategory": "Текущая"
 }

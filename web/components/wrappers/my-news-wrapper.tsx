@@ -20,6 +20,8 @@ interface MyNewsWrapperProps {
   blogUsername?: string | null
   siteBaseUrl?: string
   stats?: MyNewsRailStats | null
+  /** Render the right rail (default true). Disable on focused editor pages. */
+  showRail?: boolean
 }
 
 export default function MyNewsWrapper({
@@ -31,6 +33,7 @@ export default function MyNewsWrapper({
   blogUsername = null,
   siteBaseUrl = '',
   stats = null,
+  showRail = true,
 }: MyNewsWrapperProps) {
   const [mounted, setMounted] = useState(false)
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false)
@@ -59,6 +62,22 @@ export default function MyNewsWrapper({
 
   if (!mounted) {
     return <div className="min-h-[40vh]">{children}</div>
+  }
+
+  // Rail disabled (focused editor): center pane fills the shell with an
+  // in-pane compact DaVinci header instead of the rail title block.
+  if (!showRail) {
+    return (
+      <RingRightRailLayout flushCenterPane contentClassName="pb-24 lg:pb-8">
+        <DavinciCenterPane contentClassName="space-y-6">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+            <p className="text-sm text-muted-foreground">{description}</p>
+          </div>
+          {children}
+        </DavinciCenterPane>
+      </RingRightRailLayout>
+    )
   }
 
   return (

@@ -451,5 +451,6 @@
   "linkEmailSendCode": "Отправить код",
   "linkEmailVerify": "Подтвердить код",
   "linkEmailChangeAddress": "Другой email",
-  "linkEmailSuccess": "Email привязан"
+  "linkEmailSuccess": "Email привязан",
+  "authorNews": "Новости"
 }

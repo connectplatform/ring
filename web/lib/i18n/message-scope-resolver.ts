@@ -4,6 +4,7 @@ import { pathnameWithoutLocaleClient } from '@/lib/pathname-without-locale'
 export type MessageScope =
   | 'public-home'
   | 'public'
+  | 'public-profile'
   | 'public-store'
   | 'public-news'
   | 'authenticated'
@@ -224,6 +225,7 @@ function unique(ids: LocaleFileId[]): LocaleFileId[] {
 export const MESSAGE_SCOPES: readonly MessageScope[] = [
   'public-home',
   'public',
+  'public-profile',
   'public-store',
   'public-news',
   'authenticated',
@@ -245,6 +247,10 @@ export function getLocaleFileIdsForScope(scope: MessageScope): LocaleFileId[] {
       return unique(PUBLIC_HOME)
     case 'public':
       return unique([...PUBLIC_HOME, ...PUBLIC_CONTENT])
+    case 'public-profile':
+      // Personal page /[username] (+ subroutes incl. blog /[username]/[slug]):
+      // profile + news dictionaries without the whole authenticated bundle.
+      return unique([...PUBLIC_HOME, ...PUBLIC_CONTENT, 'modProfile', 'modNews'])
     case 'public-store':
       return unique([...PUBLIC_HOME, ...PUBLIC_CONTENT, ...PUBLIC_STORE_EXTRA])
     case 'public-news':
@@ -325,15 +331,73 @@ export function resolveMessageScope(pathname: string): MessageScope {
   ) {
     return 'authenticated'
   }
-  // /[username] profile — falls through to `return 'public'` below
   if (normalized.startsWith('/store/checkout') || normalized.startsWith('/store/settings')) {
     return 'authenticated'
   }
+  // Dynamic /[username] personal page (only top-level dynamic segment) and its
+  // subroutes (player / games / img / blog [slug]) — load the profile
+  // dictionary without the whole authenticated bundle.
+  if (isPersonalPagePath(normalized)) return 'public-profile'
   if (normalized === '/') return 'public-home'
   if (normalized.startsWith('/store') || normalized.startsWith('/marketplace')) return 'public-store'
   if (normalized.startsWith('/news')) return 'public-news'
   if (normalized.startsWith('/dao')) return 'public'
   return 'public'
+}
+
+/**
+ * Static top-level route names that can never be personal usernames.
+ * Anything else resolving to a single segment (or one of the known
+ * /[username] subroutes) is the dynamic /[username] surface.
+ */
+const PERSONAL_PAGE_RESERVED = new Set([
+  'login',
+  'tg-mini-app',
+  'account',
+  'admin',
+  'confidential',
+  'docs',
+  'intro',
+  'settings',
+  'warehouses',
+  'profile',
+  'wallet',
+  'refcodes',
+  'vendor',
+  'entities',
+  'opportunities',
+  'contacts',
+  'notifications',
+  'messages',
+  'meetups',
+  'pets',
+  'places',
+  'editor',
+  'publications',
+  'my-news',
+  'my-jobs',
+  'my-orders',
+  'favorites',
+  'membership',
+  'store',
+  'marketplace',
+  'news',
+  'dao',
+  'img',
+  'games',
+  'player',
+])
+
+export function isPersonalPagePath(pathname: string): boolean {
+  const p = pathnameWithoutLocaleClient(pathname || '/')
+  const segments = p.split('/').filter(Boolean)
+  if (segments.length === 0) return false
+  if (segments.length > 2) return false
+  const first = segments[0]
+  if (PERSONAL_PAGE_RESERVED.has(first)) return false
+  // Two segments = /[username]/sub (player, games, img) or the blog article
+  // /[username]/[slug]; all static two-segment routes are reserved above.
+  return true
 }
 
 export function isPrivateMessageScope(scope: MessageScope): boolean {

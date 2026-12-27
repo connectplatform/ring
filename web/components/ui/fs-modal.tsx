@@ -25,6 +25,24 @@ export const FS_MODAL_CENTER_PANE_GAP = '0.75rem'
 
 export type FsModalLayout = 'default' | 'centerPane'
 
+/**
+ * Desktop/iPad (`sm+`) card width tier for `layout="default"` FsModal.
+ * Mobile stays fullscreen regardless. Default `'lg'` preserves the
+ * historical `sm:max-w-lg` shell.
+ */
+export type FsModalDesktopSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl'
+
+const FS_MODAL_DESKTOP_MAX_W: Record<FsModalDesktopSize, string> = {
+  sm: 'sm:max-w-sm',
+  md: 'sm:max-w-md',
+  lg: 'sm:max-w-lg',
+  xl: 'sm:max-w-xl',
+  '2xl': 'sm:max-w-2xl',
+  '3xl': 'sm:max-w-3xl',
+  '4xl': 'sm:max-w-4xl',
+  '5xl': 'sm:max-w-5xl',
+}
+
 export interface FsModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -83,6 +101,11 @@ export interface FsModalProps {
   layout?: FsModalLayout
   /** Override rail width used for desktop center-pane inset (px). */
   centerPaneRailPx?: number
+  /**
+   * Desktop/iPad card width tier (`sm:max-w-*`). Ignored on mobile (always
+   * fullscreen) and by `layout="centerPane"` (always pane-flush).
+   */
+  desktopSize?: FsModalDesktopSize
 }
 
 /**
@@ -119,6 +142,7 @@ export function FsModal({
   onInteractOutside,
   layout = 'default',
   centerPaneRailPx = FS_MODAL_CENTER_PANE_RAIL_PX,
+  desktopSize = 'lg',
 }: FsModalProps) {
   const isCenterPane = layout === 'centerPane'
 
@@ -160,7 +184,7 @@ export function FsModal({
             : 'z-[9200] flex max-h-[100dvh] flex-col gap-0 overflow-hidden p-0',
           chromeBackdrop && '!border-0 !bg-transparent !shadow-none !p-0',
           !isCenterPane &&
-            'max-sm:min-h-[100dvh] max-sm:rounded-none max-sm:pt-10 sm:max-w-lg',
+            `max-sm:min-h-[100dvh] max-sm:rounded-none max-sm:pt-10 ${FS_MODAL_DESKTOP_MAX_W[desktopSize]}`,
           isCenterPane &&
             cn(
               // Kill Dialog default centering for all breakpoints.

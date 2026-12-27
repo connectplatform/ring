@@ -124,7 +124,7 @@ export function TableOfContents({ content, className = '' }: TableOfContentsProp
               >
                 <Button
                   variant="ghost"
-                  className={`justify-start text-left w-full h-auto py-1 px-2 text-sm hover:bg-accent ${
+                  className={`justify-start text-left w-full h-auto py-1 px-2 text-sm whitespace-normal hover:bg-accent ${
                     activeId === item.id ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground'
                   }`}
                   onClick={() => scrollToHeading(item.id)}

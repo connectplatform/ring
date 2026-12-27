@@ -9,15 +9,32 @@ import { LinkedinIcon } from '@/components/ui/icons/linkedin-icon'
 
 import { useToast } from '@/hooks/use-toast'
 
+/**
+ * Which share networks the current user has activated (linked) in their
+ * communication channels. Computed server-side from the user document:
+ * - telegram: `communication.telegramId` present (verified link SSOT)
+ * - x: `socialMedia.twitter` handle present
+ * - linkedin: `socialMedia.linkedin` profile present
+ * Unlisted networks are hidden; "copy link" is always available.
+ */
+export interface SocialShareChannels {
+  telegram?: boolean
+  x?: boolean
+  linkedin?: boolean
+  facebook?: boolean
+}
+
 interface SocialShareProps {
   title: string
   url: string
   description?: string
   hashtags?: string[]
+  /** Linked communication channels; omit to show all networks (legacy callers). */
+  channels?: SocialShareChannels
   className?: string
 }
 
-export function SocialShare({ title, url, description, hashtags = [], className = '' }: SocialShareProps) {
+export function SocialShare({ title, url, description, hashtags = [], channels, className = '' }: SocialShareProps) {
   const { toast } = useToast()
 
   const encodedTitle = encodeURIComponent(title)
@@ -31,6 +48,15 @@ export function SocialShare({ title, url, description, hashtags = [], className 
     linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
     telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedTitle}`
   }
+
+  // Gated network list: only channels activated in the user's communication
+  // settings. Legacy callers without `channels` keep the full set.
+  const networkButtons = [
+    { key: 'x' as const, icon: TwitterIcon, sr: 'Share on X', enabled: channels ? channels.x === true : true },
+    { key: 'facebook' as const, icon: FacebookIcon, sr: 'Share on Facebook', enabled: channels ? channels.facebook === true : true },
+    { key: 'linkedin' as const, icon: LinkedinIcon, sr: 'Share on LinkedIn', enabled: channels ? channels.linkedin === true : true },
+    { key: 'telegram' as const, icon: Send, sr: 'Share on Telegram', enabled: channels ? channels.telegram === true : true },
+  ].filter((network) => network.enabled)
 
   const copyToClipboard = async () => {
     try {
@@ -50,47 +76,22 @@ export function SocialShare({ title, url, description, hashtags = [], className 
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <span className="text-sm font-medium text-muted-foreground mr-2">Share:</span>
+      {networkButtons.length > 0 && (
+        <span className="text-sm font-medium text-muted-foreground mr-2">Share:</span>
+      )}
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => window.open(shareLinks.twitter, '_blank', 'width=600,height=400')}
-        className="hover:bg-blue-50 hover:border-blue-200"
-      >
-        <TwitterIcon className="h-4 w-4 text-blue-500" />
-        <span className="sr-only">Share on Twitter</span>
-      </Button>
-
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => window.open(shareLinks.facebook, '_blank', 'width=600,height=400')}
-        className="hover:bg-blue-50 hover:border-blue-200"
-      >
-        <FacebookIcon className="h-4 w-4 text-blue-600" />
-        <span className="sr-only">Share on Facebook</span>
-      </Button>
-
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => window.open(shareLinks.linkedin, '_blank', 'width=600,height=400')}
-        className="hover:bg-blue-50 hover:border-blue-200"
-      >
-        <LinkedinIcon className="h-4 w-4 text-blue-700" />
-        <span className="sr-only">Share on LinkedIn</span>
-      </Button>
-
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => window.open(shareLinks.telegram, '_blank', 'width=600,height=400')}
-        className="hover:bg-blue-50 hover:border-blue-200"
-      >
-        <Send className="h-4 w-4 text-blue-500" />
-        <span className="sr-only">Share on Telegram</span>
-      </Button>
+      {networkButtons.map((network) => (
+        <Button
+          key={network.key}
+          variant="outline"
+          size="sm"
+          onClick={() => window.open(shareLinks[network.key], '_blank', 'width=600,height=400')}
+          className="hover:bg-blue-50 hover:border-blue-200"
+        >
+          <network.icon className="h-4 w-4 text-blue-500" />
+          <span className="sr-only">{network.sr}</span>
+        </Button>
+      ))}
 
       <Button
         variant="outline"

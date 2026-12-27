@@ -16,6 +16,8 @@ export interface NewsAuthorProfile {
   photoURL: string | null
   bio?: string
   role: string
+  /** Ring username handle (author block on mobile shows @username when present). */
+  username?: string | null
   createdAt: Date
   socialLinks?: {
     twitter?: string | null
@@ -71,6 +73,7 @@ export const getNewsAuthorProfile = cache(
           null,
         bio: (d.bio as string | undefined) ?? (d.description as string | undefined),
         role: (d.role as string) ?? 'member',
+        username: (d.username as string | null) ?? null,
         createdAt: d.createdAt
           ? new Date(d.createdAt as string)
           : EMPTY_DATE,

@@ -423,6 +423,21 @@ export const isSupportEnabled = cache(
 );
 
 /**
+ * News category-selector statistic display (Layer1 SSOT).
+ * Rendered at the bottom of each category block in the article category
+ * FsModal; mirrored for operator review on /admin/news.
+ */
+export const getNewsCategoryStatsDisplay = cache(
+  (config: RingConfig = getSystemConfigSnapshot()): { showArticleCount: boolean; showViews: boolean } => {
+    const stats = config.features?.news?.categoryStats
+    return {
+      showArticleCount: stats?.showArticleCount !== false,
+      showViews: stats?.showViews === true,
+    }
+  }
+);
+
+/**
  * Converts features config into strict boolean flags for server-side logic.
  * - Flattens 'enabled' keys from legacy/complex objects.
  * - Only returns SERVER_FEATURE_KEYS and expertServicesMarketplace flag.

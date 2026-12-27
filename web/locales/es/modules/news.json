@@ -125,5 +125,9 @@
     "helpResources": "Ayuda y recursos",
     "helpResourcesDescription": "Conozca las funciones y novedades de la plataforma",
     "viewDocumentation": "Abrir la documentación"
-  }
+  },
+  "minRead": "min de lectura",
+  "categoriesSelectorTitle": "Categorías de noticias",
+  "categoriesSelectorDescription": "Elige una categoría para ver sus artículos",
+  "currentCategory": "Actual"
 }

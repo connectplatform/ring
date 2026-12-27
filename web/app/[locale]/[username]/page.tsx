@@ -42,6 +42,9 @@ import Image from 'next/image'
 import { CurtainPageProvider } from '@/features/curtain/components/curtain-page-context'
 import { listProfilePlaylistsForOwner } from '@/features/mood-player/service'
 import { PublicProfilePlaylists } from '@/features/mood-player/components/public-profile-playlists'
+import { getMyArticles } from '@/features/news/services/news-service'
+import { NewsCard } from '@/features/news/components/news-card'
+import { canViewNewsArticle } from '@/features/news/lib/news-visibility-filter'
 
 type PublicProfileParams = { username: string }
 
@@ -175,6 +178,24 @@ export default async function PublicProfilePage(
     session?.user?.id && !isOwner ? await hasBlockedUser(user.id) : false
   const showGuestMessageCta = !session?.user?.id && contactAllowed && !viewAsVisitor
 
+  // Published news by this user — existing one-per-row NewsCard widget.
+  // blog-only posts stay on the blog surface (/{username}/{slug}); the rest
+  // honor the visitor visibility ladder.
+  let authorNews: Awaited<ReturnType<typeof getMyArticles>>['data'] = []
+  try {
+    const newsResult = await getMyArticles(user.id, { status: 'published', limit: 6 })
+    authorNews = (newsResult.data ?? [])
+      .filter((article) => article.visibility !== 'blog-only')
+      .filter((article) =>
+        canViewNewsArticle(article, {
+          userRole: isOwner && !viewAsVisitor ? session?.user?.role as string : visitorRole,
+          userId: session?.user?.id,
+        }),
+      )
+  } catch {
+    authorNews = []
+  }
+
   return (
     <CurtainPageProvider authorUserId={user.id} pageKind="profile">
     <UserProfileWrapper locale={validLocale} username={username}>
@@ -287,6 +308,21 @@ export default async function PublicProfilePage(
           visitorEmail={session?.user?.email || ''}
           signInHref={ROUTES.LOGIN(validLocale)}
         />
+
+        {authorNews.length > 0 ? (
+          <section className="mt-10">
+            <h2 className="text-xl font-medium">{t('authorNews') || 'News'}</h2>
+            <div className="mt-4 space-y-6">
+              {authorNews.map((article) => (
+                <NewsCard
+                  key={article.id}
+                  article={article}
+                  locale={validLocale}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {nftOn && initialListings ? (
           <section className="mt-10">

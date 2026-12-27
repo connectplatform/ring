@@ -145,5 +145,9 @@
     "latest": "ОСТАННІ",
     "current": "Актуальне",
     "topByViews": "Топ за переглядами"
-  }
+  },
+  "minRead": "хв читання",
+  "categoriesSelectorTitle": "Категорії новин",
+  "categoriesSelectorDescription": "Оберіть категорію, щоб переглянути її статті",
+  "currentCategory": "Поточна"
 }

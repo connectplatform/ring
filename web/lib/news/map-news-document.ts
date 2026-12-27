@@ -85,6 +85,7 @@ export function mapNewsCategoryDocument(row: { id: string; data?: Record<string,
     color: String(d.color ?? 'bg-gray-500'),
     icon: String(d.icon ?? '📰'),
     slug: String(d.slug ?? row.id),
+    image: typeof d.image === 'string' && d.image.trim() ? d.image : undefined,
     createdAt: d.createdAt as NewsCategoryInfo['createdAt'],
     updatedAt: d.updatedAt as NewsCategoryInfo['updatedAt'],
   }

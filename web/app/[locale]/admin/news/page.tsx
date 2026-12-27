@@ -16,6 +16,7 @@ import { buildModulesAdminLabels } from '@/features/admin/admin-labels';
 import { isPlatformAdmin } from '@/features/auth/user-role';
 import { connection } from 'next/server';
 import { getNewsStats } from '@/features/news/services/get-news-stats';
+import { getNewsCategoryStatsDisplay } from '@/lib/ring-config-core';
 
 async function getNewsArticles(): Promise<NewsArticle[]> {
   try {
@@ -85,12 +86,28 @@ export default async function AdminNewsPage({
   const adminLabels = buildModulesAdminLabels(t);
   const newsStats = await getNewsStats();
 
+  // Layer1 SSOT review: category-selector statistic display (ring-config).
+  const categoryStatsDisplay = getNewsCategoryStatsDisplay();
+
   return (
     <AdminWrapper locale={validLocale} pageContext="news" labels={adminLabels} newsStats={newsStats}>
       <div className="container mx-auto px-0 py-0">
         <div className="mb-8">
           <h1 className="mb-2 text-3xl font-bold text-foreground">{t('newsManagement')}</h1>
           <p className="text-muted-foreground">{t('newsManagementDescription')}</p>
+        </div>
+
+        <div className="mb-8 rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-sm">
+          <div className="mb-1 font-semibold">Category selector statistics (ring-config)</div>
+          <p className="text-muted-foreground">
+            Article count: <span className="font-medium text-foreground">{categoryStatsDisplay.showArticleCount ? 'shown' : 'hidden'}</span>
+            {' · '}
+            Views: <span className="font-medium text-foreground">{categoryStatsDisplay.showViews ? 'shown' : 'hidden'}</span>
+            {' · '}
+            <span className="text-xs">
+              set via <code>features.news.categoryStats</code> in ring-config
+            </span>
+          </p>
         </div>
 
         <NewsSubmissionsReady articles={articles} locale={validLocale} />

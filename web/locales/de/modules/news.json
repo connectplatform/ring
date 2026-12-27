@@ -125,5 +125,9 @@
     "helpResources": "Hilfe und Ressourcen",
     "helpResourcesDescription": "Erfahren Sie mehr über Funktionen und Updates der Plattform",
     "viewDocumentation": "Dokumentation öffnen"
-  }
+  },
+  "minRead": "Min. Lesezeit",
+  "categoriesSelectorTitle": "Nachrichtenkategorien",
+  "categoriesSelectorDescription": "Wählen Sie eine Kategorie, um ihre Artikel zu sehen",
+  "currentCategory": "Aktuell"
 }

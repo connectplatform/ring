@@ -145,5 +145,9 @@
     "latest": "LATEST",
     "current": "Current",
     "topByViews": "Top by views"
-  }
+  },
+  "minRead": "min read",
+  "categoriesSelectorTitle": "News categories",
+  "categoriesSelectorDescription": "Choose a category to browse its articles",
+  "currentCategory": "Current"
 }

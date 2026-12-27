@@ -82,6 +82,7 @@ export default async function MemberNewsCreatePage({
       userName={session.user.name || 'Author'}
       blogUsername={username || null}
       siteBaseUrl={getSiteBaseUrl()}
+      showRail={false}
     >
       <ArticleEditor
         mode="create"

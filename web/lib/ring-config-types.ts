@@ -871,6 +871,17 @@ export interface RingConfig {
        * Precedence: explicit call/API param > env NEWS_AUTO_TRANSLATE > this flag > false.
        */
       autoTranslate?: boolean
+      /**
+       * Category-selector statistic display (Layer1 SSOT, shown for review on
+       * /admin/news). Stats render at the bottom of each category block in the
+       * news article category-selector FsModal.
+       */
+      categoryStats?: {
+        /** Article count per category (default true). */
+        showArticleCount?: boolean
+        /** Total views per category (default false). */
+        showViews?: boolean
+      }
     }
     admin?: {
       enabled?: boolean
