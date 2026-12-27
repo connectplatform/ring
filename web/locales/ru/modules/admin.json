@@ -1302,5 +1302,9 @@
     "loadMore": "Загрузить ещё",
     "range": "Период"
   },
-  "crmSubscriptions": "Подписки"
+  "crmSubscriptions": "Подписки",
+  "crmProspects": "Проспекты",
+  "crmOutreach": "Аутрич",
+  "crmPipeline": "Воронка",
+  "crmRoadmap": "Дорожная карта"
 }

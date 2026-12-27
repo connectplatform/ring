@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse, connection} from 'next/server';
 import { auth } from '@/auth';
 import { assertKnownUserRole, isSuperadmin } from '@/features/auth/user-role';
+import {
+  canPreviewUnpublishedNewsArticle,
+  isPublishedNewsStatus,
+} from '@/features/news/lib/news-visibility-filter';
 import { canCreateNewsArticle } from '@/features/news/lib/news-permissions';
 import { revalidatePath } from 'next/cache';
 import { computePaginationCursor } from '@/lib/pagination/cursor-pagination';
@@ -111,6 +115,23 @@ export async function GET(request: NextRequest) {
     }
 
     let articles: NewsRow[] = (result.data ?? []).filter((article) => article.title);
+
+    // Unpublished rows (draft, archived, deleted) are listed only for platform
+    // admins, or for the author when the request asks for that author's own
+    // articles (?authorId=<self>), which is how /my-news style lists work.
+    // Everyone else gets published rows only, whatever ?status= says.
+    if (!isSuperAdmin && !(userRole && canPreviewUnpublishedNewsArticle({}, { userRole }))) {
+      const ownAuthorScope =
+        Boolean(session?.user?.id) && filters.authorId === session?.user?.id;
+      articles = articles.filter((article) => {
+        if (isPublishedNewsStatus(article.status)) return true;
+        if (!ownAuthorScope) return false;
+        return canPreviewUnpublishedNewsArticle(
+          { authorId: String(article.authorId ?? '') },
+          { userId: session?.user?.id, userRole },
+        );
+      });
+    }
 
     // Filter by search term if provided (client-side filtering for now)
     let filteredArticles = articles;

@@ -423,6 +423,44 @@ export const isSupportEnabled = cache(
 );
 
 /**
+ * CRM custom orders tab (/admin/crm/orders).
+ * Default false in L1; clones that ship an orders overlay set crm.ordersEnabled: true.
+ */
+export const isCrmOrdersEnabled = cache(
+  (config: RingConfig = getSystemConfigSnapshot()): boolean => {
+    return config.crm?.ordersEnabled === true
+  }
+);
+
+/**
+ * CRM Campaign Tracker (prospects, pools, outreach queue, pipeline, roadmap).
+ * Default false: admin routes return 404 and tabs stay hidden until crmCampaigns.enabled: true.
+ */
+export const isCrmCampaignsEnabled = cache(
+  (config: RingConfig = getSystemConfigSnapshot()): boolean => {
+    return config.crmCampaigns?.enabled === true
+  }
+);
+
+export const getCrmCampaignsConfig = cache(
+  (config: RingConfig = getSystemConfigSnapshot()): {
+    enabled: boolean
+    defaultChannelId?: string
+    batchPaceMs: number
+  } => {
+    const c = config.crmCampaigns ?? {}
+    const pace = typeof c.batchPaceMs === "number" && c.batchPaceMs >= 1000 && c.batchPaceMs <= 30000
+      ? c.batchPaceMs
+      : 3500
+    return {
+      enabled: c.enabled === true,
+      defaultChannelId: c.defaultChannelId,
+      batchPaceMs: pace,
+    }
+  }
+);
+
+/**
  * News category-selector statistic display (Layer1 SSOT).
  * Rendered at the bottom of each category block in the article category
  * FsModal; mirrored for operator review on /admin/news.

@@ -12,6 +12,7 @@ import type { AdminPageContext } from '@/features/admin/admin-nav-config'
 import { ROUTES } from '@/constants/routes'
 import type { Locale } from '@/i18n/shared'
 import { cn } from '@/lib/utils'
+import { isCrmCampaignsEnabled, isCrmOrdersEnabled } from '@/lib/ring-config-core'
 
 export type CrmPageContext = Extract<
   AdminPageContext,
@@ -24,6 +25,10 @@ export type CrmPageContext = Extract<
   | 'crm-task-escrows'
   | 'crm-settings'
   | 'crm-subscriptions'
+  | 'crm-prospects'
+  | 'crm-outreach'
+  | 'crm-pipeline'
+  | 'crm-roadmap'
 >
 
 const CRM_TABS: Array<{
@@ -32,8 +37,12 @@ const CRM_TABS: Array<{
   labelKey: string
   /** Platform-only tabs are hidden from members (their routes stay admin-only). */
   adminOnly?: boolean
+  /** Optional config gate evaluated per clone. */
+  enabled?: () => boolean
 }> = [
-  { id: 'crm-orders', href: ROUTES.ADMIN_CRM_ORDERS, labelKey: 'crmOrders', adminOnly: true },
+  { id: 'crm-orders', href: ROUTES.ADMIN_CRM_ORDERS, labelKey: 'crmOrders', adminOnly: true, enabled: isCrmOrdersEnabled },
+  { id: 'crm-prospects', href: ROUTES.ADMIN_CRM_PROSPECTS, labelKey: 'crmProspects', adminOnly: true, enabled: isCrmCampaignsEnabled },
+  { id: 'crm-outreach', href: ROUTES.ADMIN_CRM_OUTREACH, labelKey: 'crmOutreach', adminOnly: true, enabled: isCrmCampaignsEnabled },
   { id: 'crm-inbox', href: ROUTES.ADMIN_CRM_INBOX, labelKey: 'emailInbox' },
   { id: 'crm-drafts', href: ROUTES.ADMIN_CRM_DRAFTS, labelKey: 'emailDrafts' },
   { id: 'crm-contacts', href: ROUTES.ADMIN_CRM_CONTACTS, labelKey: 'emailContacts' },
@@ -60,7 +69,7 @@ export function CrmAdminShell({
   const labels = buildModulesAdminLabels((key, ...args) => tAdmin(key as never, ...(args as never[])))
   const { data: session } = useSession()
   const isAdmin = isPlatformAdmin(session?.user?.role)
-  const tabs = CRM_TABS.filter((tab) => isAdmin || !tab.adminOnly)
+  const tabs = CRM_TABS.filter((tab) => (isAdmin || !tab.adminOnly) && (!tab.enabled || tab.enabled()))
 
   return (
     <AdminWrapper

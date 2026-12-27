@@ -48,7 +48,9 @@ export function TableOfContents({ content, className = '' }: TableOfContentsProp
     })
 
     if (items.length === 0) {
-      const markdownHeadings = content.match(/^#{1,6}\s+.+$/gm) || []
+      // Typed as string[]: the empty array literal infers the tuple [], and forEach over
+      // the union with RegExpMatchArray types line as never.
+      const markdownHeadings: string[] = content.match(/^#{1,6}\s+.+$/gm) ?? []
       markdownHeadings.forEach((line, index) => {
         const marks = line.match(/^#+/)?.[0].length || 2
         const text = line.replace(/^#{1,6}\s+/, '').trim()

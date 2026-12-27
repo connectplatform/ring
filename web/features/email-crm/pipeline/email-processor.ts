@@ -586,6 +586,31 @@ export class EmailProcessor extends EventEmitter {
         });
       }
 
+      // CRM Campaign Tracker (Phase A): attribute inbound reply/bounce to prospect & pool (platform mailboxes only)
+      if (!ownerUserId) {
+        try {
+          const { isCrmCampaignsEnabled } = await import('@/lib/ring-config-core');
+          if (isCrmCampaignsEnabled()) {
+            const { attributeInboundEmail } = await import('@/features/crm-campaigns/services/reply-attribution');
+            await attributeInboundEmail({
+              fromEmail: parsed.from.email,
+              fromName: parsed.from.name || undefined,
+              subject: parsed.subject || event.subject || '',
+              bodyText: parsed.bodyTextClean || parsed.bodyText || '',
+              messageId: event.messageId,
+              inReplyTo: parsed.inReplyTo || undefined,
+              references: Array.isArray(parsed.references) ? parsed.references : undefined,
+              threadId,
+            });
+          }
+        } catch (attrErr) {
+          logger.warn('[EmailProcessor] CRM campaign reply attribution skipped', {
+            messageId: event.messageId,
+            error: (attrErr as Error).message,
+          });
+        }
+      }
+
       // Platform-only: member mailboxes never auto-POST unsubscribes on the member's behalf.
       if (
         !ownerUserId &&

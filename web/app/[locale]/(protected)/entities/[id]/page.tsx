@@ -1,3 +1,5 @@
+import { headers } from 'next/headers'
+import { miniAppAwareCallbackPath } from '@/lib/mini-app-request-path'
 import type { Metadata } from 'next'
 import type { Session } from 'next-auth'
 import { getSiteBaseUrl } from '@/lib/ring-config-core'
@@ -122,7 +124,7 @@ export default async function EntityPage(props: LocalePageProps<EntityParams>): 
     if (e instanceof Error) {
       if (e.name === 'EntityAccessDeniedError') {
         if (e.message.includes('Authentication required')) {
-          redirect(`${ROUTES.LOGIN(validLocale)}?callbackUrl=${encodeURIComponent(ROUTES.ENTITY(id, validLocale))}`)
+          redirect(`${ROUTES.LOGIN(validLocale)}?callbackUrl=${encodeURIComponent(miniAppAwareCallbackPath((await headers()).get('x-pathname'), ROUTES.ENTITY(id, validLocale)))}`)
         } else {
           redirect(ROUTES.UNAUTHORIZED(validLocale))
         }

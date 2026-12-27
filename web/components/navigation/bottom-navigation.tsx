@@ -33,6 +33,32 @@ import {
   resolveNavLabel,
 } from '@/lib/navigation/primary-nav'
 import { resolveMobileNavItems } from '@/lib/navigation/mobile-menu-config'
+
+/**
+ * Structural view of a mobile slot for L1 chrome. L2 packs overwrite primary-nav.ts and may
+ * drop kinds they never use (evolvement has no 'sponsor-or-admin'), so chrome must not rely
+ * on the pack union. Every field is optional here; each branch checks item.kind first.
+ */
+type MobileNavItemView = {
+  id: string
+  kind: string
+  activeMatch?: 'pathname' | 'pathname+query' | 'exact'
+  icon?: string
+  labelKeys?: string[]
+  href?: (locale: Locale) => string
+  docsHref?: (locale: Locale) => string
+  labelKeysDocs?: string[]
+  labelKeysAdmin?: string[]
+  iconDocs?: string
+  iconAdmin?: string
+  sponsorHref?: (locale: Locale) => string
+  introHref?: (locale: Locale) => string
+  labelKeysSponsor?: string[]
+  labelKeysIntro?: string[]
+  descriptionKeysIntro?: string[]
+  iconSponsor?: string
+  iconIntro?: string
+}
 import {
   getPlatformMenuConfig,
   getResolvedPlatformMenuItems,
@@ -503,7 +529,8 @@ export default function BottomNavigation() {
    */
   const navItems = useMemo(() => {
     const manifest = getPrimaryNavManifest()
-    return resolveMobileNavItems(manifest.mobile).map((item) => {
+    const mobileItems: readonly MobileNavItemView[] = resolveMobileNavItems(manifest.mobile)
+    return mobileItems.map((item) => {
       if (item.kind === 'href') {
         const href = item.href(locale)
         return {
@@ -582,9 +609,9 @@ export default function BottomNavigation() {
           onClick: canOpenPlatformMenu ? openRingMenu : openLoginModal,
         }
       }
-      const _exhaustive: never = item
-      return _exhaustive
-    })
+      // Unknown kinds from a pack or mobileMenu config are skipped instead of rendered.
+      return null
+    }).filter((item) => item !== null)
   }, [
     adminMenuOpen,
     canOpenPlatformMenu,

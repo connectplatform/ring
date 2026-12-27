@@ -9,6 +9,10 @@ import {
 import { NewsFormData } from '@/features/news/types';
 import { auth } from '@/auth';
 import { isSuperadmin } from '@/features/auth/user-role';
+import {
+  canPreviewUnpublishedNewsArticle,
+  isPublishedNewsStatus,
+} from '@/features/news/lib/news-visibility-filter';
 import { canEditNewsArticle, canDeleteNewsArticle, canSetNewsVisibility } from '@/features/news/lib/news-permissions';
 import { FieldValue } from 'firebase-admin/firestore';
 import { mapNewsDocument } from '@/lib/news/map-news-document';
@@ -58,6 +62,28 @@ export async function GET(
       const session = await auth();
       const userRole = (session?.user as any)?.role;
       if (!isSuperadmin(userRole)) {
+        return NextResponse.json(
+          { success: false, error: 'News article not found' },
+          { status: 404 }
+        );
+      }
+    }
+
+    // Unpublished articles (draft, archived) are returned only to viewers
+    // allowed by the same publication-status gate as /news/[slug]: the author
+    // and platform admins. Visibility rules for published articles are unchanged.
+    if (!isPublishedNewsStatus(article.status) && article.status !== 'deleted') {
+      const mapped = mapNewsDocument({ id: articleId, ...article });
+      const session = await auth();
+      if (
+        !canPreviewUnpublishedNewsArticle(
+          { authorId: mapped.authorId },
+          {
+            userId: session?.user?.id,
+            userRole: session?.user?.role ?? null,
+          },
+        )
+      ) {
         return NextResponse.json(
           { success: false, error: 'News article not found' },
           { status: 404 }

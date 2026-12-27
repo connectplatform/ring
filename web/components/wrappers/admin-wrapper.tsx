@@ -69,6 +69,10 @@ export type ModulesAdminLabels = Partial<{
   emailAnalytics: string
   emailTasks: string
   crmOrders: string
+  crmProspects: string
+  crmOutreach: string
+  crmPipeline: string
+  crmRoadmap: string
   crmTaskEscrows: string
   processes: string
   subscriptions: string

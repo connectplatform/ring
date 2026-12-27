@@ -1,3 +1,5 @@
+import { headers } from 'next/headers'
+import { miniAppAwareCallbackPath } from '@/lib/mini-app-request-path'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { auth } from '@/auth'
@@ -39,7 +41,7 @@ export default async function EditEntityPage({ params }: PageProps) {
 
   const session = await auth()
   if (!session?.user) {
-    redirect(`${ROUTES.LOGIN(locale)}?callbackUrl=${encodeURIComponent(ROUTES.ENTITY_EDIT(id, locale))}`)
+    redirect(`${ROUTES.LOGIN(locale)}?callbackUrl=${encodeURIComponent(miniAppAwareCallbackPath((await headers()).get('x-pathname'), ROUTES.ENTITY_EDIT(id, locale)))}`)
   }
 
   try {

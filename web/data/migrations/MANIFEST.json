@@ -14,15 +14,21 @@
       "file": "052_opportunity_visibility_backfill.sql",
       "expandOnly": true,
       "includedInSnapshot": true,
-      "legacyVersions": ["052"],
-      "requires": ["public.opportunities"]
+      "legacyVersions": [
+        "052"
+      ],
+      "requires": [
+        "public.opportunities"
+      ]
     },
     {
       "id": "051",
       "file": "051_likes_uci_favorites_indexes.sql",
       "expandOnly": true,
       "includedInSnapshot": true,
-      "legacyVersions": ["051"],
+      "legacyVersions": [
+        "051"
+      ],
       "requires": [
         "public.user_favorites",
         "public.idx_likes_user_target",
@@ -38,7 +44,9 @@
       "file": "060_mood_playlists.sql",
       "expandOnly": true,
       "includedInSnapshot": true,
-      "legacyVersions": ["060"],
+      "legacyVersions": [
+        "060"
+      ],
       "requires": [
         "public.mood_playlists",
         "public.idx_mood_playlists_owner",
@@ -53,7 +61,9 @@
       "file": "061_newsletter_subscriptions.sql",
       "expandOnly": true,
       "includedInSnapshot": true,
-      "legacyVersions": ["061"],
+      "legacyVersions": [
+        "061"
+      ],
       "requires": [
         "public.newsletter_lists",
         "public.newsletter_subscribers",
@@ -73,9 +83,42 @@
       "file": "062_entity_page_analytics_index.sql",
       "expandOnly": true,
       "includedInSnapshot": true,
-      "legacyVersions": ["062"],
+      "legacyVersions": [
+        "062"
+      ],
       "requires": [
         "public.idx_analytics_events_entity_payload"
+      ]
+    },
+    {
+      "id": "063",
+      "file": "063_crm_campaigns_prospects.sql",
+      "expandOnly": true,
+      "includedInSnapshot": true,
+      "legacyVersions": [
+        "063"
+      ],
+      "requires": [
+        "public.crm_prospect_pools",
+        "public.crm_prospects",
+        "public.crm_prospect_messages",
+        "public.idx_crm_prospect_pools_slug",
+        "public.idx_crm_prospect_pools_campaign_tag",
+        "public.idx_crm_prospect_pools_status",
+        "public.idx_crm_prospect_pools_owner",
+        "public.idx_crm_prospects_kind",
+        "public.idx_crm_prospects_status",
+        "public.idx_crm_prospects_email",
+        "public.idx_crm_prospects_domain",
+        "public.idx_crm_prospects_linked_entity",
+        "public.idx_crm_prospects_owner",
+        "public.idx_crm_prospects_pool_ids_gin",
+        "public.idx_crm_prospect_messages_prospect",
+        "public.idx_crm_prospect_messages_pool",
+        "public.idx_crm_prospect_messages_status_tag",
+        "public.idx_crm_prospect_messages_recipient",
+        "public.idx_crm_prospect_messages_message_id",
+        "public.idx_crm_prospect_messages_thread"
       ]
     }
   ]

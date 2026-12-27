@@ -1302,5 +1302,9 @@
     "loadMore": "Завантажити ще",
     "range": "Період"
   },
-  "crmSubscriptions": "Підписки"
+  "crmSubscriptions": "Підписки",
+  "crmProspects": "Проспекти",
+  "crmOutreach": "Аутріч",
+  "crmPipeline": "Воронка",
+  "crmRoadmap": "Дорожня карта"
 }

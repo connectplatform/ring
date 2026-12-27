@@ -1298,5 +1298,9 @@
     "loadMore": "Cargar más",
     "range": "Periodo"
   },
-  "crmSubscriptions": "Suscripciones"
+  "crmSubscriptions": "Suscripciones",
+  "crmProspects": "Prospectos",
+  "crmOutreach": "Outreach",
+  "crmPipeline": "Pipeline",
+  "crmRoadmap": "Hoja de ruta"
 }

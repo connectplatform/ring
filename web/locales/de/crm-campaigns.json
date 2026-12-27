@@ -1,0 +1,33 @@
+{
+  "prospects": {
+    "title": "CRM-Kontakte & Kampagnen-Pools",
+    "subtitle": "Organisationen, Personen, Kampagnen-Pools, CSV-Importe und Nachrichtenprotokolle verwalten.",
+    "disabled": "CRM Campaign Tracker ist auf dieser Plattform deaktiviert. Aktivieren Sie crmCampaigns.enabled: true in ring-config und wenden Sie Migration 063 an.",
+    "newPool": "Neuer Pool",
+    "newProspect": "Kontakt hinzufügen",
+    "importCsv": "CSV importieren",
+    "allPools": "Alle Pools",
+    "allKinds": "Alle Typen",
+    "allStatuses": "Alle Status",
+    "searchPlaceholder": "Organisation, Name, E-Mail, Domain suchen...",
+    "noEmail": "Keine E-Mail (Formular/manuell)",
+    "linkEntity": "Entität verknüpfen",
+    "logMessage": "Nachricht protokollieren",
+    "createDraft": "Neuer Entwurf",
+    "dryRun": "Vorschau (Dry Run)",
+    "confirmImport": "Import bestätigen"
+  },
+  "outreach": {
+    "title": "Outreach-Entwurfswarteschlange",
+    "subtitle": "1:1-E-Mails prüfen, bearbeiten und nur nach manueller Bestätigung senden.",
+    "newDraft": "Neuer Entwurf",
+    "save": "Speichern",
+    "queue": "In Warteschlange",
+    "hold": "Pausieren",
+    "sendNow": "Jetzt senden",
+    "guardrailWarning": "Warnungen der Linkless-Prüfung erkannt",
+    "guardrailPass": "Linkless-Prüfung bestanden",
+    "confirmSendTitle": "1:1-Stapelversand bestätigen",
+    "confirmSendDesc": "Es werden nur Entwürfe mit Status queued im Abstand von 3 bis 4 Sekunden gesendet."
+  }
+}

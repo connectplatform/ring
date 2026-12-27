@@ -23,7 +23,7 @@ export interface NewsViewRow {
   id?: string
   visibility?: NewsVisibility | string // Can be undefined, fallback to 'public'
   authorId?: string // Author's userId
-  status?: string // Optional status not used in visibility logic
+  status?: string // Publication status; anything other than 'published' is unpublished
 }
 
 // Main-site discovery ladders — which visibility levels are shown to which roles
@@ -88,6 +88,28 @@ export function buildNewsVisibilityFilters(
 }
 
 /**
+ * Publication-status gate shared by every public news surface
+ * (/news/[slug] page + generateMetadata, GET /api/news/[id], GET /api/news).
+ * Only status 'published' is public. Drafts, archived and deleted posts
+ * (and any unknown status) are readable only by the post's author and
+ * platform admins (admin, superadmin). A missing status counts as published,
+ * matching legacy rows that predate the status field.
+ */
+export function isPublishedNewsStatus(status: unknown): boolean {
+  if (status === undefined || status === null || status === '') return true
+  return status === 'published'
+}
+
+export function canPreviewUnpublishedNewsArticle(
+  article: Pick<NewsViewRow, 'authorId'>,
+  ctx: NewsVisibilityContext,
+): boolean {
+  const userRole = resolveSessionUserRole(ctx.userRole)
+  if (isPlatformAdmin(userRole)) return true
+  return Boolean(ctx.userId && article.authorId && ctx.userId === article.authorId)
+}
+
+/**
  * Enforces per-row access control (used after DB fetch, eg: for by-id/slug pages).
  * Ensures security regardless of DB surface guards.
  * 
@@ -103,6 +125,15 @@ export function canViewNewsArticle(
 ): boolean {
   // Session-only visitor/missing/unknown roles resolve to guest. Do not throw on public news.
   const userRole = resolveSessionUserRole(ctx.userRole)
+  // Unpublished posts (draft, archived, deleted) are hidden from everyone
+  // except the author and platform admins.
+  if (
+    !isPublishedNewsStatus(article.status) &&
+    !canPreviewUnpublishedNewsArticle(article, ctx)
+  ) {
+    return false
+  }
+
   // Default to 'public' visibility if undefined in row data.
   const visibility = (article.visibility ?? 'public') as NewsVisibility
 
@@ -147,6 +178,13 @@ export function canViewBlogArticle(
   const userRole = resolveSessionUserRole(ctx.userRole)
   if (isPlatformAdmin(userRole)) return true
   if (ctx.userId && article.authorId && ctx.userId === article.authorId) return true
+  // Unpublished posts stay private to the author and admins on the blog too.
+  if (
+    !isPublishedNewsStatus(article.status) &&
+    !canPreviewUnpublishedNewsArticle(article, ctx)
+  ) {
+    return false
+  }
   const visibility = (article.visibility ?? 'public') as NewsVisibility
   if (visibility === 'blog-only') return true
   return canViewNewsArticle(article, ctx)

@@ -1,0 +1,33 @@
+{
+  "prospects": {
+    "title": "CRM Prospects & Campaign Pools",
+    "subtitle": "Manage organizations, person contacts, campaign pools, CSV imports, and multi-channel logs.",
+    "disabled": "CRM Campaign Tracker is disabled on this platform. Set crmCampaigns.enabled: true in ring-config and apply migration 063.",
+    "newPool": "New Pool",
+    "newProspect": "Add Prospect",
+    "importCsv": "Import CSV",
+    "allPools": "All Pools",
+    "allKinds": "All Types",
+    "allStatuses": "All Statuses",
+    "searchPlaceholder": "Search organization, name, email, domain...",
+    "noEmail": "No email (form/manual)",
+    "linkEntity": "Link Entity",
+    "logMessage": "Log Message",
+    "createDraft": "New Draft",
+    "dryRun": "Dry Run Preview",
+    "confirmImport": "Confirm Import"
+  },
+  "outreach": {
+    "title": "Outreach Draft Queue",
+    "subtitle": "Review, edit, and send 1:1 emails with human confirmation. No automated sending.",
+    "newDraft": "New Draft",
+    "save": "Save Draft",
+    "queue": "Queue for Send",
+    "hold": "Hold",
+    "sendNow": "Send Now",
+    "guardrailWarning": "Linkless guardrail warnings detected",
+    "guardrailPass": "Linkless guardrails passed",
+    "confirmSendTitle": "Confirm 1:1 Batch Send",
+    "confirmSendDesc": "Only queued drafts will be sent via the selected mailbox with 3 to 4 second pacing."
+  }
+}

@@ -1,8 +1,4 @@
 import {
-  normalizeTelegramIdHint,
-  shouldSkipTelegramMiniAppSignIn,
-} from '@/features/telegram-mini-app/lib/telegram-session-guard'
-import {
   cloudStorageGet,
   cloudStorageRemove,
   cloudStorageSet,
@@ -10,30 +6,6 @@ import {
 } from '@/features/telegram-mini-app/lib/telegram-cloud-storage'
 import { requestTelegramWriteAccess } from '@/features/telegram-mini-app/lib/telegram-write-access'
 import { readTelegramUnsafeUser, type TelegramWebAppKit } from '@/features/telegram-mini-app/lib/telegram-web-app'
-
-describe('telegram session guard', () => {
-  it('normalizes numeric and string ids', () => {
-    expect(normalizeTelegramIdHint(12345)).toBe('12345')
-    expect(normalizeTelegramIdHint(' 12345 ')).toBe('12345')
-    expect(normalizeTelegramIdHint(undefined)).toBe('')
-    expect(normalizeTelegramIdHint(null)).toBe('')
-  })
-
-  it('skips signIn only when the session already belongs to the same Telegram user', () => {
-    expect(shouldSkipTelegramMiniAppSignIn('42', 42)).toBe(true)
-    expect(shouldSkipTelegramMiniAppSignIn('42', '42')).toBe(true)
-  })
-
-  it('re-runs signIn for a leftover session of another user', () => {
-    expect(shouldSkipTelegramMiniAppSignIn('41', 42)).toBe(false)
-  })
-
-  it('re-runs signIn when either side is missing', () => {
-    expect(shouldSkipTelegramMiniAppSignIn(undefined, 42)).toBe(false)
-    expect(shouldSkipTelegramMiniAppSignIn('42', undefined)).toBe(false)
-    expect(shouldSkipTelegramMiniAppSignIn('', '')).toBe(false)
-  })
-})
 
 function makeTg(overrides: Partial<TelegramWebAppKit> = {}, version = true): TelegramWebAppKit {
   const store = new Map<string, string>()

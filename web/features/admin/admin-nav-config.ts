@@ -1,4 +1,5 @@
 import { ROUTES } from '@/constants/routes'
+import { isCrmCampaignsEnabled, isCrmOrdersEnabled } from '@/lib/ring-config-core'
 import type { Locale } from '@/i18n/shared'
 import {
   isPlatformAdmin,
@@ -38,6 +39,10 @@ export type AdminPageContext =
   | 'crm-orders'
   | 'crm-settings'
   | 'crm-subscriptions'
+  | 'crm-prospects'
+  | 'crm-outreach'
+  | 'crm-pipeline'
+  | 'crm-roadmap'
   | 'processes'
   | 'subscriptions'
   | 'web3'
@@ -134,6 +139,10 @@ export type AdminNavLabelKey =
   | 'emailTasks'
   | 'crmTaskEscrows'
   | 'crmOrders'
+  | 'crmProspects'
+  | 'crmOutreach'
+  | 'crmPipeline'
+  | 'crmRoadmap'
   | 'web3Settings'
   | 'web3Overview'
   | 'web3Nft'
@@ -195,7 +204,11 @@ export function filterAdminNavByRole(role: unknown): AdminNavGroup[] {
 
   return ADMIN_NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canAccessAdminNavItem(parsed, item.minRole)),
+    items: group.items.filter((item) => {
+      if (!canAccessAdminNavItem(parsed, item.minRole)) return false
+      if (item.id === 'crm-orders' && !isCrmOrdersEnabled()) return false
+      return true
+    }),
   })).filter((group) => group.items.length > 0)
 }
 
@@ -430,6 +443,10 @@ export function resolveRailSection(pageContext: AdminPageContext): AdminRailSect
     case 'crm-orders':
     case 'crm-settings':
     case 'crm-subscriptions':
+    case 'crm-prospects':
+    case 'crm-outreach':
+    case 'crm-pipeline':
+    case 'crm-roadmap':
       return 'email'
     case 'dao':
       return 'dao'
@@ -494,13 +511,17 @@ export function getRailSubmenu(
       ]
     case 'wiki':
       return [
-        {
-          id: 'wiki-crm-orders',
-          labelKey: 'wikiRailCrmOrders',
-          href: ROUTES.ADMIN_CRM_ORDERS,
-          icon: 'Package',
-          isActive: (p) => p.includes('/admin/crm/orders'),
-        },
+        ...(isCrmOrdersEnabled()
+          ? [
+              {
+                id: 'wiki-crm-orders',
+                labelKey: 'wikiRailCrmOrders' as const,
+                href: ROUTES.ADMIN_CRM_ORDERS,
+                icon: 'Package' as const,
+                isActive: (p: string) => p.includes('/admin/crm/orders'),
+              },
+            ]
+          : []),
         {
           id: 'wiki-news',
           labelKey: 'wikiRailNews',
@@ -633,13 +654,35 @@ export function getRailSubmenu(
     }
     case 'email':
       return [
-        {
-          id: 'crm-orders',
-          labelKey: 'crmOrders',
-          href: ROUTES.ADMIN_CRM_ORDERS,
-          icon: 'ShoppingBag',
-          isActive: (p) => p.includes('/admin/crm/orders'),
-        },
+        ...(isCrmOrdersEnabled()
+          ? [
+              {
+                id: 'crm-orders',
+                labelKey: 'crmOrders' as const,
+                href: ROUTES.ADMIN_CRM_ORDERS,
+                icon: 'ShoppingBag' as const,
+                isActive: (p: string) => p.includes('/admin/crm/orders'),
+              },
+            ]
+          : []),
+        ...(isCrmCampaignsEnabled()
+          ? [
+              {
+                id: 'crm-prospects',
+                labelKey: 'crmProspects' as const,
+                href: ROUTES.ADMIN_CRM_PROSPECTS,
+                icon: 'Users' as const,
+                isActive: (p: string) => p.includes('/admin/crm/prospects'),
+              },
+              {
+                id: 'crm-outreach',
+                labelKey: 'crmOutreach' as const,
+                href: ROUTES.ADMIN_CRM_OUTREACH,
+                icon: 'Mail' as const,
+                isActive: (p: string) => p.includes('/admin/crm/outreach'),
+              },
+            ]
+          : []),
         {
           id: 'inbox',
           labelKey: 'emailInbox',
@@ -933,6 +976,10 @@ export function getRelatedHubs(
     case 'crm-tasks':
     case 'crm-task-escrows':
     case 'crm-orders':
+    case 'crm-prospects':
+    case 'crm-outreach':
+    case 'crm-pipeline':
+    case 'crm-roadmap':
       return pick(['users', 'analytics'])
     case 'web3':
       return pick(['dao', 'refcodes', 'settings'])

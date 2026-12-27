@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, type ComponentProps } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { ContactForm } from '@/components/common/widgets/contact-form'
 import { SerializedEntity } from '@/features/entities/types'
 import { SerializedOpportunity } from '@/features/opportunities/types'
@@ -22,6 +22,7 @@ import { cn, formatDateValue } from '@/lib/utils'
 import type { Locale } from '@/i18n/shared'
 import { Link } from '@/i18n/routing'
 import { ROUTES } from '@/constants/routes'
+import { miniAppAwareHref, miniAppGuruEntityPath } from '@/lib/mini-app-request-path'
 import EntityModerationActions from '@/features/entities/components/entity-moderation-actions'
 import { EntityProfileMedia } from '@/features/entities/components/entity-profile-media'
 import {
@@ -298,6 +299,8 @@ function EntityHeroSection({
   onContact: () => void
   onShare: () => void
 }) {
+  // Mini App: profile rendered at /tg-mini-app/guru/<id> keeps edit/delete under /tg-mini-app.
+  const pathname = usePathname()
   const source = entity as SerializedEntity & EntityDirectorySource
   const fields = entityDirectoryFields(source)
   const typeLabel = entityDirectoryTypeLabel(fields.type, (key) => (t.has(key) ? t(key) : undefined))
@@ -347,13 +350,13 @@ function EntityHeroSection({
             {canManage ? (
               <>
                 <Button asChild variant="secondary" size="sm" className="rounded-full">
-                  <Link href={{ pathname: '/entities/[id]/edit', params: { id: entity.id } }}>
+                  <Link href={miniAppAwareHref(pathname, `/entities/${entity.id}/edit`, miniAppGuruEntityPath) as ComponentProps<typeof Link>['href']}>
                     <Pencil className="mr-1.5 h-3.5 w-3.5" />
                     {t('editEntity')}
                   </Link>
                 </Button>
                 <Button asChild size="sm" className="rounded-full bg-destructive/10 text-destructive hover:bg-destructive/15">
-                  <Link href={{ pathname: '/entities/[id]/delete', params: { id: entity.id } }}>
+                  <Link href={miniAppAwareHref(pathname, `/entities/${entity.id}/delete`, miniAppGuruEntityPath) as ComponentProps<typeof Link>['href']}>
                     <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                     {t('deleteEntity')}
                   </Link>
@@ -370,7 +373,7 @@ function EntityHeroSection({
         </div>
         {canManage && !fields.cover ? (
           <Link
-            href={{ pathname: '/entities/[id]/edit', params: { id: entity.id } }}
+            href={miniAppAwareHref(pathname, `/entities/${entity.id}/edit`, miniAppGuruEntityPath) as ComponentProps<typeof Link>['href']}
             className="mt-3 inline-flex text-sm font-medium text-[var(--davinci-beam)] hover:underline"
           >
             {t('addCover')}

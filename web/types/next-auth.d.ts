@@ -67,6 +67,8 @@ declare module "next-auth/jwt" {
   /** Returned by the `jwt` callback and `getToken`, when using JWT sessions */
   interface JWT {
     userId?: string
+    /** Account status claim read by the proxy suspension redirect (proxySuspendedRedirectPath). */
+    accountStatus?: string
     username?: string
     role?: UserRole
     accessToken?: string

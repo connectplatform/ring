@@ -237,6 +237,10 @@ export class BackendSelector implements IDatabaseService {
       { collection: 'newsletter_subscribers', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'newsletter_campaigns', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       { collection: 'newsletter_deliveries', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
+      // CRM Campaign Tracker (063)
+      { collection: 'crm_prospect_pools', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
+      { collection: 'crm_prospects', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
+      { collection: 'crm_prospect_messages', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       // Telegram admin audit — queried via db() abstraction
       { collection: 'telegram_admin_audit', backend: 'postgresql', priority: BackendPriority.PRIMARY, syncEnabled: false },
       // Actively-queried via db() abstraction (comprehensive sweep 2026-07-07)

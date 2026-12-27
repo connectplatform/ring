@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { signIn, useSession } from 'next-auth/react'
+import { signIn } from 'next-auth/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { withLocale } from '@/constants/routes'
@@ -13,7 +13,6 @@ import { getTelegramWebApp, TELEGRAM_WEB_APP_SCRIPT_SRC } from '../lib/telegram-
 import { isTgMiniAppRootPath } from '../lib/telegram-mini-app-paths'
 import { parseStartParam, readStartParamFromLocation } from '../lib/start-param'
 import { getTelegramMiniAppConfig } from '../lib/telegram-mini-app-config'
-import { shouldSkipTelegramMiniAppSignIn } from '../lib/telegram-session-guard'
 
 /** Bounded wait for `Telegram.WebApp.initData` after the async script loads. */
 const INIT_DATA_WAIT_MS = 2000
@@ -60,9 +59,10 @@ async function waitForInitData(): Promise<string> {
  * config-driven tab nav (or a clone `bottomNav`). Theme and safe-area painting stay
  * in the L1 chrome sync.
  *
- * Session guard: signIn is skipped only when the current session already belongs to the
- * same Telegram user. Any other session (none, another account, a browser login without
- * telegramId) is replaced by the verified Telegram user.
+ * Auth boot: every mount calls signIn('telegram-miniapp') once with the raw initData.
+ * The server verifies the WebAppData HMAC and the new session replaces any previous one,
+ * including a leftover session for another account. initDataUnsafe is never used to
+ * decide whether to sign in.
  */
 export default function TelegramMiniAppShell({
   children,
@@ -79,7 +79,6 @@ export default function TelegramMiniAppShell({
   const router = useRouter()
   const pathname = usePathname() || ''
   const locale = useLocale() as Locale
-  const { data: session, status: sessionStatus } = useSession()
   const [bootError, setBootError] = useState<'authFailed' | null>(null)
   const [ready, setReady] = useState(false)
   const didAuth = useRef(false)
@@ -87,7 +86,6 @@ export default function TelegramMiniAppShell({
   const hasCustomNav = bottomNav != null
   const hasNav = hasCustomNav || resolvedTabs.length > 0
   const navHeight = hasCustomNav && bottomNavHeight ? bottomNavHeight : TG_MINI_APP_TAB_NAV_HEIGHT
-  const sessionTelegramId = (session?.user as { telegramId?: string } | undefined)?.telegramId
 
   useEffect(() => {
     const root = document.documentElement
@@ -100,7 +98,6 @@ export default function TelegramMiniAppShell({
   }, [hasNav, navHeight])
 
   useEffect(() => {
-    if (sessionStatus === 'loading') return
     let cancelled = false
     async function boot() {
       if (didAuth.current) {
@@ -111,19 +108,18 @@ export default function TelegramMiniAppShell({
         const initData = await waitForInitData()
         if (cancelled) return
         if (initData) {
-          const initUserId = getTelegramWebApp()?.initDataUnsafe?.user?.id
-          if (!shouldSkipTelegramMiniAppSignIn(sessionTelegramId, initUserId)) {
-            const res = await signIn('telegram-miniapp', { initData, redirect: false })
-            if (cancelled) return
-            if (res?.error) {
-              setBootError('authFailed')
-              return
-            }
-            router.refresh()
-          }
           didAuth.current = true
+          const res = await signIn('telegram-miniapp', { initData, redirect: false })
+          if (cancelled) return
+          if (res?.error) {
+            didAuth.current = false
+            setBootError('authFailed')
+            return
+          }
+          router.refresh()
         }
       } catch {
+        didAuth.current = false
         if (!cancelled) setBootError('authFailed')
         return
       }
@@ -133,7 +129,7 @@ export default function TelegramMiniAppShell({
     return () => {
       cancelled = true
     }
-  }, [router, sessionStatus, sessionTelegramId])
+  }, [router])
 
   useEffect(() => {
     if (!ready || !routeStartParam || !isTgMiniAppRootPath(pathname)) return

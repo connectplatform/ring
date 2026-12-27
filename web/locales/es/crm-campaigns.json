@@ -1,0 +1,33 @@
+{
+  "prospects": {
+    "title": "Prospectos CRM y Pools de Campaña",
+    "subtitle": "Gestiona organizaciones, contactos, pools de campaña, importaciones CSV y registros multicanal.",
+    "disabled": "CRM Campaign Tracker está desactivado en esta plataforma. Activa crmCampaigns.enabled: true en ring-config y aplica la migración 063.",
+    "newPool": "Nuevo Pool",
+    "newProspect": "Añadir Prospecto",
+    "importCsv": "Importar CSV",
+    "allPools": "Todos los Pools",
+    "allKinds": "Todos los Tipos",
+    "allStatuses": "Todos los Estados",
+    "searchPlaceholder": "Buscar organización, nombre, email, dominio...",
+    "noEmail": "Sin email (formulario/manual)",
+    "linkEntity": "Vincular Entidad",
+    "logMessage": "Registrar Mensaje",
+    "createDraft": "Nuevo Borrador",
+    "dryRun": "Vista previa",
+    "confirmImport": "Confirmar Importación"
+  },
+  "outreach": {
+    "title": "Cola de Borradores Outreach",
+    "subtitle": "Revisa, edita y envía correos 1:1 solo con confirmación humana.",
+    "newDraft": "Nuevo Borrador",
+    "save": "Guardar",
+    "queue": "Poner en cola",
+    "hold": "Retener",
+    "sendNow": "Enviar ahora",
+    "guardrailWarning": "Advertencias de reglas sin enlaces detectadas",
+    "guardrailPass": "Reglas sin enlaces aprobadas",
+    "confirmSendTitle": "Confirmar envío por lotes 1:1",
+    "confirmSendDesc": "Solo se enviarán borradores en estado queued con pausas de 3 a 4 segundos."
+  }
+}

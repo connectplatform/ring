@@ -778,6 +778,23 @@ export interface RingConfig {
   /** Newsletter subscriptions + weekly /news digest (default off). See NewsletterConfig. */
   newsletter?: NewsletterConfig
   /**
+   * CRM shell toggles (SSOT top-level).
+   * ordersEnabled defaults false in L1 (true in clones that ship /admin/crm/orders).
+   */
+  crm?: {
+    ordersEnabled?: boolean
+  }
+  /**
+   * Ring L1 CRM Campaign Tracker (prospects, pools, outreach queue, pipeline, roadmap).
+   * Default off: routes 404 and nav tabs stay hidden until crmCampaigns.enabled is true.
+   */
+  crmCampaigns?: {
+    enabled?: boolean
+    defaultChannelId?: string
+    /** Delay in ms between 1:1 outreach emails during a human-confirmed batch send (default 3500). */
+    batchPaceMs?: number
+  }
+  /**
    * Public /calculator feature shell (Tier B tool page).
    * SSOT is top-level — do not nest under features.
    */

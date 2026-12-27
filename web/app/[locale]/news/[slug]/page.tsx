@@ -164,8 +164,19 @@ export async function generateMetadata({
   const article = await getArticleBySlug(slug);
   const newsBrand = `${getRingSeoBranding().siteName} News`;
 
-  // If not found, signal in the title
-  if (!article) {
+  // Drafts, archived and deleted posts must not leak title, excerpt or OG
+  // image through metadata. Same gate as the page body: only the author and
+  // platform admins may preview an unpublished post.
+  const metaSession = article ? await auth() : null;
+  const metaRole = metaSession?.user
+    ? assertKnownUserRole(metaSession.user.role as UserRolesArray)
+    : (UserRolesArray.visitor as UserRolesArray);
+  const hidden =
+    !article ||
+    !canViewNewsArticle(article, { userRole: metaRole, userId: metaSession?.user?.id });
+
+  // If not found or hidden from this viewer, signal in the title
+  if (hidden || !article) {
     return {
       title: `Article Not Found | ${newsBrand}`,
       robots: { index: false, follow: false },
@@ -273,7 +284,9 @@ export default async function NewsArticlePage(
     return notFound(); // TODO: Consider custom error/404 page in future.
   }
 
-  // --- Access control: enforce by canViewNewsArticle filter (based on role, etc)
+  // --- Access control: visibility ladder plus publication status. Drafts,
+  // archived and deleted posts 404 unless the viewer is the author or a
+  // platform admin (preview).
   if (!canViewNewsArticle(article, { userRole, userId: session?.user?.id })) {
     return notFound();
   }
